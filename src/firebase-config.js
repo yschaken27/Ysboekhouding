@@ -449,9 +449,13 @@
           if(!incl) return {ok:false, reden:'Factuurbedrag is leeg — niets te boeken.'};
 
           // --- Boeken: geld binnen, vordering weg (en andersom bij terugdraaien) ---
-          const rond2 = n => Math.round(n*100)/100;
-          bank.saldo = rond2((parseFloat(bank.saldo)||0) + incl);
-          deb.saldo  = rond2((parseFloat(deb.saldo)||0)  - incl);
+          // Mutatie afronden, niet het saldo: zelfde regel als saldoPlus() in
+          // state.js. Debiteuren kan een halve cent bevatten (factuur met halve
+          // centen, #30); `rond(saldo − incl)` rondde dan alleen die rekening af en
+          // zette de balans een halve cent scheef — zonder balanscontrole hier.
+          const plus = (s, d) => Math.round(((parseFloat(s)||0) + Math.sign(d)*Math.round(Math.abs(d)*100 + 1e-9)/100)*1e6)/1e6;
+          bank.saldo = plus(bank.saldo,  incl);
+          deb.saldo  = plus(deb.saldo,  -incl);
 
           // ÉÉN tijdstempel voor zowel de factuur als de logregel hieronder.
           // Twee keer new Date() geeft twee waarden die milliseconden schelen, en

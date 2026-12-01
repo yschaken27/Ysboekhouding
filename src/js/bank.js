@@ -527,8 +527,8 @@ function boekBetalingsverschil(t, f, factuurType){
     ? (DB.grootboek.find(g=>g.nummer==='1300')||DB.grootboek.find(g=>g.naam.toLowerCase().includes('debiteuren')))
     : (DB.grootboek.find(g=>g.nummer==='2100')||DB.grootboek.find(g=>g.naam.toLowerCase().includes('crediteur')));
   if(!rek || !post) return;
-  post.saldo = rond((parseFloat(post.saldo)||0) + verschil);
-  rek.saldo  = rond((parseFloat(rek.saldo)||0) + (factuurType==='verkoop' ? -verschil : verschil));
+  post.saldo = saldoPlus(post.saldo, verschil);
+  rek.saldo  = saldoPlus(rek.saldo, (factuurType==='verkoop' ? -verschil : verschil));
   t.betalingsverschil = verschil; // voor exacte spiegel bij ontkoppelen (#18)
   f.restBedrag = 0;
   f.status = 'betaald';
@@ -574,13 +574,13 @@ function _boekTegenrekening(g, bedrag, btwTarief, mult){
   const creditNorm = x => ['omzet','passiva','eigen_vermogen'].includes(x.type);
   const exclSigned = rond(btwTarief>0 ? bedrag/((100+btwTarief)/100) : bedrag);
   const btwSigned  = rond(bedrag - exclSigned);
-  g.saldo = rond((parseFloat(g.saldo)||0) + mult*(creditNorm(g) ? exclSigned : -exclSigned));
+  g.saldo = saldoPlus(g.saldo, mult*(creditNorm(g) ? exclSigned : -exclSigned));
   if(btwTarief>0 && Math.abs(btwSigned) > 0.001){
     const isInkomst = bedrag >= 0;
     const btwRek = isInkomst
       ? (DB.grootboek.find(x=>x.nummer==='1510') || DB.grootboek.find(x=>x.nummer==='1530') || DB.grootboek.find(x=>x.naam?.toLowerCase().includes('btw te betalen')))
       : (DB.grootboek.find(x=>x.nummer==='1500') || DB.grootboek.find(x=>x.nummer==='1520') || DB.grootboek.find(x=>x.naam?.toLowerCase().includes('btw te vorderen')));
-    if(btwRek) btwRek.saldo = rond((parseFloat(btwRek.saldo)||0) + mult*(creditNorm(btwRek) ? btwSigned : -btwSigned));
+    if(btwRek) btwRek.saldo = saldoPlus(btwRek.saldo, mult*(creditNorm(btwRek) ? btwSigned : -btwSigned));
   }
 }
 
@@ -588,7 +588,7 @@ function _boekTegenrekening(g, bedrag, btwTarief, mult){
 function boekBank(t, bedrag){
   const bank=getBankRekening();
   if(!bank) return;
-  bank.saldo=rond((parseFloat(bank.saldo)||0)+(parseFloat(bedrag)||0));
+  bank.saldo=saldoPlus(bank.saldo, (parseFloat(bedrag)||0));
   t.bankGbId=bank.id;
 }
 
@@ -1177,8 +1177,8 @@ function draaiBoekingTerug(t){
         ? (DB.grootboek.find(g=>g.nummer==='1300')||DB.grootboek.find(g=>g.naam.toLowerCase().includes('debiteuren')))
         : (DB.grootboek.find(g=>g.nummer==='2100')||DB.grootboek.find(g=>g.naam.toLowerCase().includes('crediteur')));
       if(rek && post){
-        post.saldo = rond((parseFloat(post.saldo)||0) - v);
-        rek.saldo  = rond((parseFloat(rek.saldo)||0) - (t.gekoppeldType==='verkoop' ? -v : v));
+        post.saldo = saldoPlus(post.saldo, -v);
+        rek.saldo  = saldoPlus(rek.saldo, -(t.gekoppeldType==='verkoop' ? -v : v));
       }
       delete t.betalingsverschil;
     }
@@ -1212,7 +1212,7 @@ function draaiBoekingTerug(t){
       // Oude boeking (vóór _boekTegenrekening): destijds stond het VOLLE bedrag op
       // de rekening, dus draai dat op dezelfde manier terug.
       const g=DB.grootboek.find(x=>(x.nummer+' — '+x.naam)===t.gekoppeldAan);
-      if(g) g.saldo=rond((parseFloat(g.saldo)||0)-bedrag);
+      if(g) g.saldo=saldoPlus(g.saldo, -bedrag);
     }
   } else if(t.gekoppeldType==='prive'){
     // Bank is al teruggedraaid hierboven, privérekening nog — exacte spiegel van
@@ -1223,8 +1223,8 @@ function draaiBoekingTerug(t){
       || DB.grootboek.find(g=>g.naam.toLowerCase().includes('privé'));
     if(priveRek){
       const abs=Math.abs(bedrag);
-      if(t.priveRichting==='opname') priveRek.saldo=rond((parseFloat(priveRek.saldo)||0)+abs);
-      else priveRek.saldo=rond((parseFloat(priveRek.saldo)||0)-abs);
+      if(t.priveRichting==='opname') priveRek.saldo=saldoPlus(priveRek.saldo, abs);
+      else priveRek.saldo=saldoPlus(priveRek.saldo, -abs);
     }
   }
 }

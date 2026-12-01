@@ -471,13 +471,43 @@ function toonSyncStatus(status){
 // checkBalansEvenwicht() (die waarschuwt en tegenhoudt) en door simulaties die
 // vooraf willen weten of een handeling de balans zou sluiten — zo'n simulatie
 // mag natuurlijk geen alert oproepen.
-function _balansVerschil(){
-  const som = types => DB.grootboek
+function _balansVerschil(grootboek){
+  const som = types => (grootboek||DB.grootboek||[])
     .filter(g=>types.includes(g.type))
     .reduce((a,g)=>a+parseFloat(g.saldo||0),0);
   const totActiva = som(['vaste_activa','vlottende_activa','activa']);
   const passivaPlusEV = som(['passiva']) + som(['eigen_vermogen']) + som(['omzet']) - som(['kosten']);
   return { totActiva, passivaPlusEV, verschil: Math.abs(totActiva - passivaPlusEV) };
+}
+
+// Grens voor "oud afrondingsrestje": alleen centen-ruis die al in de laatst
+// bewaarde stand zat. Alles daarboven (verkeerd rekeningtype, eenzijdige boeking)
+// blijft gewoon blokkeren, ook als het er al stond.
+const AFRONDINGSRESTJE_MAX = 0.05;
+
+// True als `verschil` al in de laatst bewaarde stand zat (localStorage — ook cloud-
+// snapshots komen daar terecht, zie verwerkCloudData) en deze handeling het niet
+// groter maakt. Types eerst rechtzetten zoals herstelGBTypes() bij het laden doet,
+// anders telt een oude verkeerde type-stand als "bestaand verschil".
+// Op het GETEKENDE verschil, zodat een handeling die +4 cent omdraait naar −4 cent
+// (een nieuwe fout die op het oude restje meelift) niet doorglipt.
+function _isOudAfrondingsrestje(huidig){
+  const verschil = Math.abs(huidig.totActiva - huidig.passivaPlusEV);
+  if(verschil > AFRONDINGSRESTJE_MAX) return false;
+  try{
+    const r = localStorage.getItem(storageKey());
+    if(!r) return false;
+    const gb = (JSON.parse(r).grootboek||[]).map(g=>{
+      const std = DEFAULT_GB.find(s=>String(s.nummer)===String(g.nummer));
+      return std ? {...g, type:std.type} : g;
+    });
+    const e = _balansVerschil(gb);
+    const eerderGetekend = e.totActiva - e.passivaPlusEV;
+    const nuGetekend = huidig.totActiva - huidig.passivaPlusEV;
+    return e.verschil > 0.005 && e.verschil <= AFRONDINGSRESTJE_MAX
+      && Math.sign(eerderGetekend) === Math.sign(nuGetekend)
+      && verschil <= e.verschil + 0.0005;
+  }catch(e){ return false; }
 }
 
 function checkBalansEvenwicht(){
@@ -487,6 +517,18 @@ function checkBalansEvenwicht(){
   const { totActiva, passivaPlusEV, verschil } = _balansVerschil();
   // Halve cent marge tegen afrondingsruis van kommagetallen — alleen een ÉCHTE
   // afwijking (≥ 1 cent) blokkeert, zodat er geen valse balansfouten ontstaan.
+  if(verschil > 0.005 && _isOudAfrondingsrestje({totActiva, passivaPlusEV})){
+    // Het verschil stond er al vóór deze handeling en deze handeling maakt het niet
+    // groter. Dan niet blokkeren: anders kan door één oude cent niets meer opgeslagen
+    // worden, ook niet iets dat het grootboek niet raakt (een opdrachtgever). Wel
+    // één keer per sessie melden waar het opgeruimd kan worden.
+    console.warn('Bestaand afrondingsverschil in de balans (niet door deze handeling):', verschil);
+    if(!window._afrondingsrestjeGemeld){
+      window._afrondingsrestjeGemeld = true;
+      toast(`Opgeslagen. Let op: de balans had al een oud afrondingsverschil van ${fmt(verschil)}. Ruim dat op via Grootboek → kaart van Debiteuren of Bank → regel "Niet-toegewezen / correctie".`,'warning',12000);
+    }
+    return true;
+  }
   if(verschil > 0.005){
     // De melding noemt niet alleen WAT er mis is maar ook waar je moet kijken.
     // Vuistregel uit #24: staat een bedrag aan de verkeerde kant van de balans, dan
@@ -1387,6 +1429,21 @@ function fmt(n){ return '€ '+parseFloat(n||0).toFixed(2).replace('.',',').repl
 function fmtRaw(n){ return parseFloat(n||0).toFixed(2).replace('.',','); }
 // Consistente afronding op 2 decimalen — voorkomt floating point fouten
 function rond(n){ return Math.round((parseFloat(n)||0)*100)/100; }
+// Nieuw saldo = oud saldo + de AFGERONDE mutatie. Nooit het hele saldo afronden
+// (`rond(saldo + x)`): factuurboekingen zetten bewust halve centen op een rekening
+// (#30, bv. 8,5 × € 22,35), en dan rondt `rond(saldo + x)` die ene rekening een halve
+// cent op of af terwijl de tegenrekening in dezelfde boeking niets verschuift — de
+// balans liep zo per boeking een halve cent scheef, tot save() alles blokkeerde.
+// Krijgen beide kanten dezelfde afgeronde mutatie, dan blijft de balans exact.
+// De mutatie wordt SYMMETRISCH afgerond (halve cent weg van nul): Math.round rondt
+// −0,5 naar boven, dus rond(−229,865) = −229,86 terwijl rond(229,865) = 229,87 — dan
+// krijgen debet- en creditkant van dezelfde boeking tóch een cent verschil.
+// De afronding op 6 decimalen haalt alleen float-ruis weg; halve centen blijven staan.
+function saldoPlus(saldo, delta){
+  const d = parseFloat(delta)||0;
+  const mutatie = Math.sign(d) * Math.round(Math.abs(d)*100 + 1e-9)/100;
+  return Math.round(((parseFloat(saldo)||0) + mutatie)*1e6)/1e6;
+}
 // Veilige optelling die floating point fouten voorkomt
 function telOp(...bedragen){ return rond(bedragen.reduce((a,b)=>a+(parseFloat(b)||0),0)); }
 // XSS escaping — gebruik altijd voor gebruikersinvoer in innerHTML

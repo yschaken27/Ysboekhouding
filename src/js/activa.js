@@ -312,8 +312,8 @@ function verwerkAfschrijving(activumId, maandKey, afschrBedrag){
   if(!DB.memoriaal) DB.memoriaal=[];
   const [jaar,maand]=maandKey.split('-');
   const datum=`${jaar}-${maand}-28`;
-  kostenRek.saldo=rond((parseFloat(kostenRek.saldo)||0)+afschrBedrag);
-  accumRek.saldo=rond((parseFloat(accumRek.saldo)||0)+afschrBedrag); // passiva verhoogt via credit
+  kostenRek.saldo=saldoPlus(kostenRek.saldo, afschrBedrag);
+  accumRek.saldo=saldoPlus(accumRek.saldo, afschrBedrag); // passiva verhoogt via credit
   DB.memoriaal.push({
     id:uid(),datum,
     oms:`Afschrijving ${a.naam} — ${maandKey}`,

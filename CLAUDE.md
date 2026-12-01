@@ -761,6 +761,23 @@ het BTW-kwartaal verschuift.
   snelKoppelGB, bulk, modal) vraagt eerst `_bevestigGeenGemeldeBetaling()` als er zo'n match is.
   Een nieuwe grootboek-koppelflow moet dat ook doen.
 
+### 34. Saldo muteren = `saldoPlus(g.saldo, mutatie)`, NOOIT `rond(g.saldo + mutatie)`
+Dec 2026: een balansverschil van € 0,01 blokkeerde elke `save()`, ook het opslaan van een
+opdrachtgever. Oorzaak: factuurboekingen zetten bewust halve centen op een rekening (#30,
+8,5 × € 22,35 = € 189,975), en daarna rondde elke boeking het héle saldo af. Op een rekening met
+een halve cent verschuift `rond(saldo + x)` die ene kant van de boeking een halve cent, de
+tegenrekening niet → per boeking een halve cent scheef.
+- **`saldoPlus(saldo, delta)`** (state.js) telt de afgeronde mutatie op en laat de halve cent op
+  het saldo staan. De mutatie wordt **symmetrisch** afgerond (halve cent weg van nul):
+  `Math.round(-22986.5)` = −22986, dus met kale `rond()` krijgen +x en −x tóch een cent verschil.
+  `markeerFactuurBetaald` (firebase-config.js) heeft dezelfde regel als lokale `plus`.
+- Elke nieuwe saldo-mutatie gebruikt `saldoPlus`. Uitzondering: `gbkVerwijderPost`/`Paar` (#19b)
+  ronden bewust het saldo af — die rúimen juist een restje op en simuleren eerst de balans.
+- **Oud restje blokkeert niet** (`_isOudAfrondingsrestje`, state.js): een verschil ≤ € 0,05 dat al
+  in de laatst bewaarde stand (localStorage) zat en door de handeling niet groeit, laat `save()`
+  door met één toast per sessie. Groter of groeiend verschil blokkeert zoals altijd. Opruimen gaat
+  via de sluitregel op de grootboekkaart (#19b).
+
 ## Losse eindjes (geen risico)
 - BTW-rubrieken bij terugbetalingen via de bank: een terugbetaalde kostenpost met BTW komt in
   rubriek 1a (omzet) i.p.v. als lagere voorbelasting in 5b, en een creditering op omzet in 5b.

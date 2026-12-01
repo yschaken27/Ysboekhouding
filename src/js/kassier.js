@@ -1968,7 +1968,7 @@ function _kassaRekeningen(btwBedrag, maakBtwAan){
 function _boekKassalijst(k, mult){
   const b = _kassaBedragen(k);
   const r = _kassaRekeningen(b.btw, mult > 0);
-  const muteer = (g, bedrag)=>{ if(g) g.saldo = rond((parseFloat(g.saldo)||0) + mult*bedrag); };
+  const muteer = (g, bedrag)=>{ if(g) g.saldo = saldoPlus(g.saldo, mult*bedrag); };
   muteer(r.kasRek,   b.kasMutatie);   // debet kas — fysiek geld, dus incl BTW, min uitgaven
   muteer(r.omzetRek, b.excl);         // credit omzet — alleen excl BTW
   if(b.btw > 0) muteer(r.btwRek, b.btw);

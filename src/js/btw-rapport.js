@@ -63,7 +63,7 @@ function slaGBOp(){
           const isDebet = ['vaste_activa','vlottende_activa','activa','kosten'].includes(g.type);
           const evEffect = isDebet ? saldoVerschil : -saldoVerschil;
           const rekDC = (isDebet === (saldoVerschil>=0)) ? 'debet' : 'credit';
-          evRek.saldo = rond((parseFloat(evRek.saldo)||0) + evEffect);
+          evRek.saldo = saldoPlus(evRek.saldo, evEffect);
           DB.memoriaal.push({
             id:uid(),
             datum:today(),
@@ -94,7 +94,7 @@ function slaGBOp(){
         const isDebet = ['vaste_activa','vlottende_activa','activa','kosten'].includes(type);
         const evEffect = isDebet ? saldo : -saldo;
         const rekDC = (isDebet === (saldo>=0)) ? 'debet' : 'credit';
-        evRek.saldo = rond((parseFloat(evRek.saldo)||0) + evEffect);
+        evRek.saldo = saldoPlus(evRek.saldo, evEffect);
         DB.memoriaal.push({
           id:uid(),
           datum:today(),
@@ -2131,11 +2131,11 @@ function inlineBevestigPrive(tId, bedrag){
   // Privé-opname:   Debet 3000 (EV −abs) / Credit Bank (−abs)
   // Privé-storting: Debet Bank (+abs) / Credit 3100 (EV +abs)
   if(type==='opname'){
-    priveRek.saldo = rond((parseFloat(priveRek.saldo)||0) - abs);
-    bankRek.saldo  = rond((parseFloat(bankRek.saldo)||0) - abs);
+    priveRek.saldo = saldoPlus(priveRek.saldo, -abs);
+    bankRek.saldo  = saldoPlus(bankRek.saldo, -abs);
   } else {
-    bankRek.saldo  = rond((parseFloat(bankRek.saldo)||0) + abs);
-    priveRek.saldo = rond((parseFloat(priveRek.saldo)||0) + abs);
+    bankRek.saldo  = saldoPlus(bankRek.saldo, abs);
+    priveRek.saldo = saldoPlus(priveRek.saldo, abs);
   }
 
   // Markeer transactie
@@ -2451,7 +2451,7 @@ function voegBankToe(){
   if(Math.abs(saldo) > 0.005){
     const evRek = DB.grootboek.find(r=>r.type==='eigen_vermogen'&&r.id!==id);
     if(evRek){
-      evRek.saldo = rond((parseFloat(evRek.saldo)||0) + saldo);
+      evRek.saldo = saldoPlus(evRek.saldo, saldo);
       if(!DB.memoriaal) DB.memoriaal=[];
       DB.memoriaal.push({
         id:uid(),
