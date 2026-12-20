@@ -331,6 +331,19 @@ if(typeof document !== 'undefined'){
 let _pendingSaveData = null;
 let _saveInFlight = null;
 function _heeftOnbevestigdeSave(){ return !!(_pendingSaveData || _saveInFlight); }
+// Generatie van de save-wachtrij. _kickSave legt hem vast bij het versturen; is hij bij
+// de afloop veranderd, dan raakt die afloop _saveInFlight/_pendingSaveData niet meer.
+let _saveEpoch = 0;
+// Alleen voor "Toch uitloggen" met offline wijzigingen (uitloggen, auth.js). Een write die
+// al aan Firestore is overgedragen kun je niet annuleren, maar zijn afloop mag de wachtrij
+// van de volgende sessie niet meer vullen (.catch zette hem anders terug) of diens lopende
+// write overschrijven (.then zette _saveInFlight op null) — dat brak de seriële save (#15).
+function _gooiOnbevestigdeSaveWeg(){
+  _saveEpoch++;
+  clearTimeout(_saveTimer);
+  _pendingSaveData = null;
+  _saveInFlight = null;
+}
 
 // ============================================================
 // CONTROLE OP VERLOREN KASSIER-BOEKINGEN (alleen eigenaar)
@@ -720,9 +733,11 @@ function _kickSave(){
   if(!checkOnline()){ toonSyncStatus('fout'); return Promise.resolve(); }
   const { bedrijf, data } = _pendingSaveData;
   _pendingSaveData = null;
+  const epoch = _saveEpoch; // zie _gooiOnbevestigdeSaveWeg
   toonSyncStatus('opslaan');
   _saveInFlight = fbAanroep(fb=>fb.slaAllesOp(bedrijf, data))
     .then(()=>{
+      if(epoch !== _saveEpoch) return; // weggegooid bij uitloggen: wachtrij niet meer aanraken
       toonSyncStatus('opgeslagen');
       _saveInFlight = null;
       // Kwam er tijdens het schrijven een nieuwere wijziging binnen? Direct wegschrijven.
@@ -732,6 +747,7 @@ function _kickSave(){
       else if(typeof controleerKassierBoekingen === 'function') controleerKassierBoekingen();
     })
     .catch(err=>{
+      if(epoch !== _saveEpoch){ console.warn('Weggegooide save (uitgelogd) mislukt:', err); return; }
       _saveInFlight = null;
       // Schrijven mislukt: zet de data terug in de wachtrij zodat niets verloren gaat
       // (tenzij er intussen al een nieuwere versie klaarstaat). GEEN automatische retry
@@ -800,7 +816,12 @@ function loadLokaal(bijOpstarten){
     if(_liveKassiers) DB.kassiers = _liveKassiers;
   }catch(e){ console.error('localStorage data corrupt:',e); toast('Lokale data kon niet worden geladen — data mogelijk corrupt.','error'); } }
   else {
+    // Geen cache voor dit bedrijf: alle per-bedrijf data leeg, anders bleef die van het
+    // vorige bedrijf staan tot de eerste snapshot, en een save() in dat venster schreef
+    // ze naar dit bedrijf. (Profiel en kassiers zet kiesBedrijfNaLogin vers uit de cloud;
+    // _wisselBedrijfKern leegt DB al volledig vóór load().)
     DB.verkoop=[]; DB.inkoop=[]; DB.transacties=[]; DB.regels=[]; DB.imports=[]; DB.btwNotities={};
+    DB.memoriaal=[]; DB.vasteActiva=[]; DB.kassalijsten=[]; DB.uren=[];
     DB.grootboek=JSON.parse(JSON.stringify(DEFAULT_GB));
   }
   // Ontbrekende standaardrekeningen aanvullen (bestaande, incomplete lokale set).

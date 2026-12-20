@@ -550,7 +550,36 @@ function pasNavAanRol(){
   }
 }
 
-function uitloggen(){
+// Eén tegelijk: flushSave kan even duren, een tweede klik gaf anders een tweede dialoog.
+let _bezigMetUitloggen = false;
+async function uitloggen(){
+  if(_bezigMetUitloggen) return;
+  _bezigMetUitloggen = true;
+  try{ await _uitloggenKern(); }
+  finally{ _bezigMetUitloggen = false; }
+}
+async function _uitloggenKern(){
+  // Eerst alles wegschrijven, net als bij bedrijf wisselen (#15). Zonder sessie weigeren
+  // de rules een save die nog in de wachtrij stond, en een volgende save() in een ander
+  // bedrijf zou die wachtende wijziging overschrijven.
+  // Maximaal 8 s: valt de verbinding weg terwijl een write onderweg is, dan lost die
+  // Firestore-promise pas op bij terugkeer van het netwerk en bleef uitloggen hangen
+  // vóór de dialoog hieronder. Na de timeout is _heeftOnbevestigdeSave() true → dialoog.
+  if(typeof flushSave === 'function'){
+    await Promise.race([flushSave(), new Promise(r=>setTimeout(r, 8000))]);
+  }
+  if(typeof _heeftOnbevestigdeSave === 'function' && _heeftOnbevestigdeSave()){
+    // Offline of opslaan mislukt: laat de gebruiker kiezen (#29), niet stil weggooien.
+    const toch = await bevestig(
+      'Er staan nog wijzigingen die niet in de cloud zijn opgeslagen (geen verbinding?). ' +
+      'Log je nu uit, dan kunnen die verloren gaan. Blijf ingelogd en probeer het opnieuw zodra je online bent.',
+      'Niet opgeslagen wijzigingen', 'Toch uitloggen');
+    if(!toch) return;
+    // Bewust weggegooid: anders blokkeert de wachtende save na opnieuw inloggen elke
+    // cloud-snapshot (listener-gate) en belandt hij later alsnog in de cloud. Ook een
+    // nog lopende write wordt losgekoppeld (state.js).
+    _gooiOnbevestigdeSaveWeg();
+  }
   _loginRol = null;
   _toegankelijkeRol = null;
   document.body.classList.remove('kassier-mobiel');
