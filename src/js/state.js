@@ -766,12 +766,20 @@ function _kickSave(){
 // gemaakte bewerking gegarandeerd in de cloud staat voordat er iets herladen of
 // gewisseld wordt. Zonder deze garantie kon een oude cloud-stand verse invoer
 // overschrijven ("data verdwijnt / komt later terug").
-async function flushSave(){
+// Begrensd (standaard 8 s): valt de verbinding weg terwijl een write onderweg is, dan lost
+// die Firestore-promise pas op als het netwerk terug is, en bleven wisselen en uitloggen
+// hangen. Na de grens geeft _heeftOnbevestigdeSave() nog true — de aanroeper beslist.
+async function flushSave(maxMs = 8000){
   clearTimeout(_saveTimer);
+  const deadline = Date.now() + maxMs;
+  const wacht = p => Promise.race([
+    Promise.resolve(p).catch(()=>{}),
+    new Promise(r=>setTimeout(r, Math.max(0, deadline - Date.now())))
+  ]);
   let pogingen = 0;
-  while(_heeftOnbevestigdeSave() && navigator.onLine && pogingen++ < 3){
-    if(_saveInFlight){ try{ await _saveInFlight; }catch(e){} }
-    if(_pendingSaveData){ try{ await _kickSave(); }catch(e){} }
+  while(_heeftOnbevestigdeSave() && navigator.onLine && pogingen++ < 3 && Date.now() < deadline){
+    if(_saveInFlight) await wacht(_saveInFlight);
+    if(_pendingSaveData) await wacht(_kickSave());
   }
 }
 
@@ -818,8 +826,8 @@ function loadLokaal(bijOpstarten){
   else {
     // Geen cache voor dit bedrijf: alle per-bedrijf data leeg, anders bleef die van het
     // vorige bedrijf staan tot de eerste snapshot, en een save() in dat venster schreef
-    // ze naar dit bedrijf. (Profiel en kassiers zet kiesBedrijfNaLogin vers uit de cloud;
-    // _wisselBedrijfKern leegt DB al volledig vóór load().)
+    // ze naar dit bedrijf. (Profiel en kassiers: kiesBedrijfNaLogin leegt het profiel bij een
+    // ander bedrijf en zet beide vers uit de cloud; _wisselBedrijfKern leegt DB al volledig.)
     DB.verkoop=[]; DB.inkoop=[]; DB.transacties=[]; DB.regels=[]; DB.imports=[]; DB.btwNotities={};
     DB.memoriaal=[]; DB.vasteActiva=[]; DB.kassalijsten=[]; DB.uren=[];
     DB.grootboek=JSON.parse(JSON.stringify(DEFAULT_GB));
@@ -955,6 +963,14 @@ async function _wisselBedrijfKern(naam){
   // wacht daarop. Pas daarna legen we DB en wisselen we. Zonder dit kon een net
   // gemaakte bewerking (bijv. verwerkte bankregels) verloren gaan bij het wisselen.
   await flushSave();
+  // Niet weggeschreven (offline, of de write hangt): NIET wisselen. Een save() in het nieuwe
+  // bedrijf zou de wachtende data van dit bedrijf vervangen, en een mislukte write van dit
+  // bedrijf kan dan niet meer terug in de wachtrij (.catch in _kickSave) — beide = verlies.
+  if(_heeftOnbevestigdeSave()){
+    toonSyncStatus('fout');
+    toast('Er staan nog wijzigingen die niet in de cloud zijn opgeslagen. Wisselen kan zodra je weer online bent.','warning');
+    return false;
+  }
   _stopCloudListeners();
   _stopCloudListeners = ()=>{};
   // Kassiers zijn globaal — bewaar ze zodat loadLokaal() (per-bedrijf cache) ze niet wist.

@@ -291,6 +291,10 @@ async function _kiesBedrijfNaLoginKern(bedrijf){
   if(bedrijf !== huidigBedrijf){
     huidigBedrijf = bedrijf;
     try{ localStorage.setItem('ledger_actief_bedrijf', bedrijf); }catch(e){}
+    // Profiel hoort bij het vorige bedrijf. Een cache-blob zonder profiel (of geen cache)
+    // liet het anders staan, en mislukt laadAlles hieronder, dan schreef een save() het
+    // naar dit bedrijf. Leeg tot de cloud het vult (_versProfiel of de #23-guard).
+    DB.profiel = {};
   }
   // Laad bedrijfsdata en gebruik het resultaat meteen om DB te vullen —
   // zodat verrijkActieveKassier() direct de modules kan lezen,
@@ -562,12 +566,8 @@ async function _uitloggenKern(){
   // Eerst alles wegschrijven, net als bij bedrijf wisselen (#15). Zonder sessie weigeren
   // de rules een save die nog in de wachtrij stond, en een volgende save() in een ander
   // bedrijf zou die wachtende wijziging overschrijven.
-  // Maximaal 8 s: valt de verbinding weg terwijl een write onderweg is, dan lost die
-  // Firestore-promise pas op bij terugkeer van het netwerk en bleef uitloggen hangen
-  // vóór de dialoog hieronder. Na de timeout is _heeftOnbevestigdeSave() true → dialoog.
-  if(typeof flushSave === 'function'){
-    await Promise.race([flushSave(), new Promise(r=>setTimeout(r, 8000))]);
-  }
+  // flushSave() is begrensd (8 s); lukt het niet, dan is _heeftOnbevestigdeSave() true → dialoog.
+  if(typeof flushSave === 'function') await flushSave();
   if(typeof _heeftOnbevestigdeSave === 'function' && _heeftOnbevestigdeSave()){
     // Offline of opslaan mislukt: laat de gebruiker kiezen (#29), niet stil weggooien.
     const toch = await bevestig(
