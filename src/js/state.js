@@ -477,7 +477,11 @@ function _balansVerschil(grootboek){
     .reduce((a,g)=>a+parseFloat(g.saldo||0),0);
   const totActiva = som(['vaste_activa','vlottende_activa','activa']);
   const passivaPlusEV = som(['passiva']) + som(['eigen_vermogen']) + som(['omzet']) - som(['kosten']);
-  return { totActiva, passivaPlusEV, verschil: Math.abs(totActiva - passivaPlusEV) };
+  // Op 6 decimalen afronden vóór elke vergelijking met de halve-cent-grens: een
+  // restje van precies € 0,005 viel door float-ruis (miljardsten van een cent) de
+  // ene keer net onder de grens ("klopt") en na een handeling net erboven, waarna
+  // elke save() bleef blokkeren met "€ 0,01" (dec 2026, #34).
+  return { totActiva, passivaPlusEV, verschil: Math.round(Math.abs(totActiva - passivaPlusEV)*1e6)/1e6 };
 }
 
 // Grens voor "oud afrondingsrestje": alleen centen-ruis die al in de laatst
@@ -492,7 +496,7 @@ const AFRONDINGSRESTJE_MAX = 0.05;
 // Op het GETEKENDE verschil, zodat een handeling die +4 cent omdraait naar −4 cent
 // (een nieuwe fout die op het oude restje meelift) niet doorglipt.
 function _isOudAfrondingsrestje(huidig){
-  const verschil = Math.abs(huidig.totActiva - huidig.passivaPlusEV);
+  const verschil = Math.round(Math.abs(huidig.totActiva - huidig.passivaPlusEV)*1e6)/1e6;
   if(verschil > AFRONDINGSRESTJE_MAX) return false;
   try{
     const r = localStorage.getItem(storageKey());
@@ -502,9 +506,12 @@ function _isOudAfrondingsrestje(huidig){
       return std ? {...g, type:std.type} : g;
     });
     const e = _balansVerschil(gb);
-    const eerderGetekend = e.totActiva - e.passivaPlusEV;
-    const nuGetekend = huidig.totActiva - huidig.passivaPlusEV;
-    return e.verschil > 0.005 && e.verschil <= AFRONDINGSRESTJE_MAX
+    const r6 = n => Math.round(n*1e6)/1e6;
+    const eerderGetekend = r6(e.totActiva - e.passivaPlusEV);
+    const nuGetekend = r6(huidig.totActiva - huidig.passivaPlusEV);
+    // Elk bestaand restje telt, ook een halve cent of minder: zo'n restje dat door
+    // ruis net over de grens gaat, is niet door deze handeling ontstaan.
+    return e.verschil > 0 && e.verschil <= AFRONDINGSRESTJE_MAX
       && Math.sign(eerderGetekend) === Math.sign(nuGetekend)
       && verschil <= e.verschil + 0.0005;
   }catch(e){ return false; }
@@ -587,8 +594,9 @@ function checkBalansEvenwicht(){
     // Per rekening wat deze handeling veranderde, en of het verschil er al stond.
     const mutaties = _balansMutaties();
     const eerderTekst = mutaties.eerder
-      ? (mutaties.eerder.verschil > 0.005
-          ? `Verschil dat er vóór deze handeling al stond: ${fmt(mutaties.eerder.verschil)}`
+      ? (mutaties.eerder.verschil > 0
+          // 3 decimalen: een halve cent toont fmt() als € 0,01 of € 0,00 en dat misleidt
+          ? `Verschil dat er vóór deze handeling al stond: € ${mutaties.eerder.verschil.toFixed(3).replace('.',',')}`
           : `Vóór deze handeling klopte de balans.`)
       : '';
     const mutatieTekst = mutaties.regels.length
