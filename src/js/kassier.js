@@ -253,7 +253,7 @@ function mobUrenVulTarieven(){
   const info = eenheidInfo(opdr?.eenheid);
   if(sel){
     sel.innerHTML = tarieven.map((t,i)=>
-      `<option value="${i}">${esc(t.naam||'Tarief')} — €${(t.bedrag||0).toFixed(2)}${info.per}</option>`
+      `<option value="${i}">${esc(t.naam||'Tarief')} — ${fmt(t.bedrag)}${info.per}</option>`
     ).join('');
   }
   if(wrap) wrap.style.display = tarieven.length > 1 ? 'block' : 'none';
@@ -366,7 +366,7 @@ function mobUrenHerbereken(){
   if(!el) return;
   if(!g || !aantal){ el.textContent = '—'; return; }
   const bedrag = aantal * (g.tarief.bedrag || 0);
-  el.textContent = '€ ' + bedrag.toFixed(2);
+  el.textContent = fmt(bedrag);
 }
 
 function mobSlaUrenOp(){
@@ -448,24 +448,24 @@ function renderMobUrenLijst(){
     .sort((a,b)=> (b.datum||'').localeCompare(a.datum||''));
 
   if(!lijst.length){
-    el.innerHTML = '<div style="font-size:13px;color:var(--text-dim);padding:8px 0;">Geen uren gevonden voor deze maand.</div>';
+    el.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;padding:16px 0;">Geen uren gevonden voor deze maand.</div>';
     return;
   }
   el.innerHTML = lijst.map(u=>{
     const dd = new Date(u.datum).toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
-    const status = u.status==='goedgekeurd' ? '<span style="color:var(--accent);">✓ goedgekeurd</span>' : u.status==='afgewezen' ? '<span style="color:#ef4444;">✗ afgewezen</span>' : 'ingediend';
+    const status = u.status==='goedgekeurd' ? '<span style="color:#34d399;">✓ goedgekeurd</span>' : u.status==='afgewezen' ? '<span style="color:#f87171;">✗ afgewezen</span>' : 'ingediend';
     const wijzigBtn = u.status==='ingediend'
-      ? `<button onclick="openEigenaarUrenModal('${u.id}')" style="font-size:11px;padding:2px 10px;border-radius:5px;border:1px solid var(--border);background:var(--surface);cursor:pointer;margin-top:6px;">Wijzigen</button>`
+      ? `<button onclick="openEigenaarUrenModal('${u.id}')" class="mob-uren-wijzig-btn">Wijzigen</button>`
       : '';
-    return `<div style="background:var(--surface2);border-radius:10px;padding:12px 14px;margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:14px;">${esc(u.opdrachtgever)}</strong>
-        <span style="font-family:var(--mono);font-weight:700;">€ ${(u.bedrag||0).toFixed(2)}</span>
+    return `<div class="mob-uren-kaart">
+      <div class="mob-uren-kaart-top">
+        <strong>${esc(u.opdrachtgever)}</strong>
+        <span class="mob-uren-kaart-bedrag">${fmt(u.bedrag)}</span>
       </div>
-      <div style="font-size:12px;color:var(--text-mid);margin-top:3px;">
+      <div class="mob-uren-kaart-meta">
         ${dd} · ${eenheidAantalTekst(u.uren, u.eenheid)}${u.tariefLabel?(' · '+esc(u.tariefLabel)):''}${u.wie?(' · '+esc(u.wie)):''} · ${status}
       </div>
-      ${u.notitie?`<div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${esc(u.notitie)}</div>`:''}
+      ${u.notitie?`<div class="mob-uren-kaart-notitie">${esc(u.notitie)}</div>`:''}
       ${wijzigBtn}
     </div>`;
   }).join('');
@@ -1318,7 +1318,7 @@ function renderMobSales(){
       <div class="mob-factuur-top">
         <div>
           <div class="mob-lijst-datum">${esc(u.opdrachtgever||'')} · ${esc(_salesMaandLabel(u.maand))}</div>
-          <div class="mob-lijst-bedrag" style="font-size:15px;">${mobFmtEur(u.bedrag||0)} <span style="font-size:11px;opacity:.6;font-weight:400;">excl. BTW</span></div>
+          <div class="mob-lijst-bedrag" style="font-size:15px;">${fmt(u.bedrag||0)} <span style="font-size:11px;opacity:.6;font-weight:400;">excl. BTW</span></div>
           ${u.notitie?`<div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">${esc(u.notitie)}</div>`:''}
         </div>
         <span class="mob-lijst-status ${st[0]}">${st[1]}</span>
@@ -1342,7 +1342,7 @@ function mobSlaSalesOp(){
   if(!(bedrag > 0)){ toast('Vul het bedrag excl. BTW in.','error'); return; }
   const dubbel = _salesDubbel(wieEmail, wie, opdr, maand, notitie);
   if(dubbel){
-    toast(`Je hebt voor ${opdr} over ${_salesMaandLabel(maand)} al ${mobFmtEur(dubbel.bedrag)} ingediend${notitie?` met notitie "${notitie}"`:' zonder notitie'}. `+
+    toast(`Je hebt voor ${opdr} over ${_salesMaandLabel(maand)} al ${fmt(dubbel.bedrag)} ingediend${notitie?` met notitie "${notitie}"`:' zonder notitie'}. `+
           (dubbel.status==='ingediend' ? 'Trek die eerst in, of geef dit bedrag een andere notitie (bv. "Promotievideo").' : 'Die is al goedgekeurd — vraag de eigenaar om het aan te passen, of geef dit bedrag een andere notitie.'),
           'error', 8000);
     return;
@@ -1360,7 +1360,7 @@ function mobSlaSalesOp(){
   localStorage.setItem(storageKey(), JSON.stringify(DB));
   slaUrenOpCloud(ingave);
 
-  toast(`Sales ${_salesMaandLabel(maand)} ingediend: ${mobFmtEur(bedrag)} excl. BTW.`,'success');
+  toast(`Sales ${_salesMaandLabel(maand)} ingediend: ${fmt(bedrag)} excl. BTW.`,'success');
   document.getElementById('mob-sales-bedrag').value = '';
   document.getElementById('mob-sales-notitie').value = '';
   renderMobSales();
@@ -1371,7 +1371,7 @@ async function mobTrekSalesIn(id){
   const u = (DB.uren||[]).find(x=>x.id===id);
   if(!u || !isSalesIngave(u)) return;
   if(u.status!=='ingediend'){ toast('Deze is al beoordeeld en kan niet meer ingetrokken worden.','error'); return; }
-  const ok = await bevestig(`Sales ${_salesMaandLabel(u.maand)} voor ${u.opdrachtgever} (${mobFmtEur(u.bedrag)}) intrekken?`, 'Intrekken', 'Intrekken');
+  const ok = await bevestig(`Sales ${_salesMaandLabel(u.maand)} voor ${u.opdrachtgever} (${fmt(u.bedrag)}) intrekken?`, 'Intrekken', 'Intrekken');
   if(!ok) return;
   // Dit scherm kan achterlopen (PWA in het geheugen, #9). De cloud controleert
   // in dezelfde transactie als het verwijderen of de status nog 'ingediend' is:

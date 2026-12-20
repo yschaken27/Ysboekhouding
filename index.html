@@ -260,9 +260,9 @@
     </div>
 
     <!-- Bedrag indicator -->
-    <div style="background:var(--surface2);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-size:14px;color:var(--text-mid);">Bedrag</span>
-      <span id="mob-uren-bedrag-val" style="font-family:var(--mono);font-weight:700;font-size:18px;">—</span>
+    <div class="mob-uren-bedrag">
+      <span>Bedrag</span>
+      <span id="mob-uren-bedrag-val">—</span>
     </div>
 
     <!-- Notitie -->
@@ -279,7 +279,7 @@
     <!-- Ingediende uren -->
     <div class="mob-section-title" style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;">
       <span>Ingediende uren</span>
-      <select id="mob-uren-maand-filter" onchange="renderMobUrenLijst()" style="font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);"></select>
+      <select id="mob-uren-maand-filter" class="mob-uren-maand-filter" onchange="renderMobUrenLijst()"></select>
     </div>
     <div id="mob-uren-lijst"></div>
   </div>

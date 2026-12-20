@@ -331,8 +331,44 @@ body.kassier-mobiel .mob-bottom-nav { display: flex; }
   -webkit-tap-highlight-color: transparent;
   transition: color 0.15s;
 }
-.mob-nav-btn .mob-nav-icon { font-size: 20px; line-height: 1; }
+.mob-nav-btn .mob-nav-icon { font-size: 20px; line-height: 1; opacity: 0.55; transition: opacity 0.15s; }
 .mob-nav-btn.active { color: #60a5fa; }
+.mob-nav-btn.active .mob-nav-icon { opacity: 1; }
+/* Gewone schrijfwijze: met 6 tabs liepen de labels in hoofdletters tegen elkaar.
+   Actieve tab: een streepje bovenaan, zodat hij ook zonder kleur te herkennen is. */
+body.kassier-mobiel .mob-nav-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.5);
+  position: relative;
+  min-width: 0;
+}
+body.kassier-mobiel .mob-nav-btn.active { color: #60a5fa; font-weight: 600; }
+body.kassier-mobiel .mob-nav-btn.active::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 25%; right: 25%;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: #60a5fa;
+}
+
+/* Meldingen en de opslagstatus boven de tabbalk, niet over de header of de tabs.
+   #sync-status krijgt zijn positie inline van toonSyncStatus() → !important nodig. */
+body.kassier-mobiel #toast-container {
+  top: auto;
+  left: 12px;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  align-items: stretch;
+}
+body.kassier-mobiel .toast { min-width: 0; max-width: none; }
+body.kassier-mobiel #sync-status {
+  bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  right: 12px !important;
+}
 
 /* ---- SCROLL AREA — body scrollt, pages stacked ---- */
 body.kassier-mobiel {
@@ -991,6 +1027,66 @@ body.kassier-mobiel .mob-notities-field textarea {
   font-size: 14px !important;
   border-radius: 0 !important;
 }
+/* Invoervelden en keuzelijsten in de kaarten (uren, sales): donker, zoals de rest
+   van de app — de algemene input-regel (components.css) gaf ze een witte achtergrond. */
+body.kassier-mobiel .mob-notities-field input[type="text"],
+body.kassier-mobiel .mob-notities-field select,
+body.kassier-mobiel .mob-uren-maand-filter {
+  background: #0f172a;
+  border: 1px solid rgba(255,255,255,0.12);
+  color: #fff;
+}
+body.kassier-mobiel .mob-notities-field input[type="text"]::placeholder { color: rgba(255,255,255,0.3); }
+body.kassier-mobiel .mob-notities-field select option,
+body.kassier-mobiel .mob-uren-maand-filter option { background: #1e293b; color: #fff; }
+body.kassier-mobiel .mob-uren-maand-filter {
+  width: auto;
+  min-height: 36px;
+  font-size: 13px !important;
+  padding: 4px 8px !important;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* Urenscherm: bedrag-vak en de ingediende uren */
+.mob-uren-bedrag {
+  background: #1e293b;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(255,255,255,0.6);
+  font-size: 14px;
+}
+#mob-uren-bedrag-val { color: #fff; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mob-uren-kaart {
+  background: #1e293b;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+}
+.mob-uren-kaart-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mob-uren-kaart-top strong { font-size: 15px; color: #fff; }
+.mob-uren-kaart-bedrag { font-weight: 700; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mob-uren-kaart-meta { font-size: 12px; color: rgba(255,255,255,0.45); margin-top: 4px; }
+.mob-uren-kaart-notitie { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+.mob-uren-wijzig-btn {
+  margin-top: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.85);
+  cursor: pointer;
+}
+
 /* Zorg dat kassa totaal getal niet gereset wordt */
 body.kassier-mobiel .mob-kassa-totaal {
   font-size: 38px !important;

@@ -506,6 +506,11 @@ function mobBouwNav(){
       <span class="mob-nav-icon">${t.icon}</span>${t.label}
     </button>`
   ).join('');
+  // De knoppen zijn net opnieuw gebouwd: markeer weer de tab van de open pagina
+  // (mobNav() kan al gedraaid hebben, dan was zijn .active hierboven weggevaagd).
+  const openPagina = document.querySelector('.mob-page.active');
+  const actieveKnop = openPagina && document.getElementById(openPagina.id.replace('mob-page-','mob-btn-'));
+  if(actieveKnop) actieveKnop.classList.add('active');
 }
 
 function mobNav(tab){
@@ -563,10 +568,6 @@ function _mobKortBedrag(v){
   return (v < 0 ? '−' : '') + t;
 }
 
-function mobFmtEur(val){
-  return '€ ' + parseFloat(val||0).toFixed(2).replace('.',',');
-}
-
 // ---- BTW per kwartaal (dashboard-blok) ----
 // Status van een kwartaal t.o.v. vandaag. Aangifte + betaling uiterlijk de
 // laatste dag van de maand ná het kwartaal (Q4 → 31 januari volgend jaar).
@@ -605,7 +606,7 @@ function _renderMobBtw(nu){
   if(grid){
     grid.innerHTML = kw.map(k=>{
       const toekomst = k.status.code === 'toekomst';
-      const bedrag = toekomst ? '–' : (k.saldo < 0 ? 'terug ' : '') + mobFmtEur(Math.abs(k.saldo));
+      const bedrag = toekomst ? '–' : (k.saldo < 0 ? 'terug ' : '') + fmt(Math.abs(k.saldo));
       return `<button class="mob-btw-kaart${k.q===sel?' sel':''}" onclick="mobKiesBtwKwartaal(${k.q})"${toekomst?' disabled':''}>` +
         `<div class="mob-btw-kw">Q${k.q+1} · ${periodes[k.q]}</div>` +
         `<div class="mob-btw-bedrag">${bedrag}</div>` +
@@ -620,12 +621,12 @@ function _renderMobBtw(nu){
   if(detail){
     detail.innerHTML =
       `<div class="mob-btw-titel">Q${k.q+1} ${_mobJaar} · ${periodes[k.q]}</div>` +
-      rij('BTW over omzet 21%', 'omzet ' + mobFmtEur(r.gs1a), mobFmtEur(r.btw1a)) +
-      rij('BTW over omzet 9%',  'omzet ' + mobFmtEur(r.gs1b), mobFmtEur(r.btw1b)) +
-      (r.gs1d ? rij('Omzet 0% / vrijgesteld', '', mobFmtEur(r.gs1d)) : '') +
-      rij('Voorbelasting (aftrekbaar)', 'BTW op kosten en inkoop', '− ' + mobFmtEur(r.btw5b), 'terug') +
+      rij('BTW over omzet 21%', 'omzet ' + fmt(r.gs1a), fmt(r.btw1a)) +
+      rij('BTW over omzet 9%',  'omzet ' + fmt(r.gs1b), fmt(r.btw1b)) +
+      (r.gs1d ? rij('Omzet 0% / vrijgesteld', '', fmt(r.gs1d)) : '') +
+      rij('Voorbelasting (aftrekbaar)', 'BTW op kosten en inkoop', '− ' + fmt(r.btw5b), 'terug') +
       `<div class="mob-btw-rij totaal"><span>${k.saldo>=0?'Te betalen':'Terug te krijgen'}</span>` +
-        `<span class="${k.saldo>=0?'betalen':'terug'}">${mobFmtEur(Math.abs(k.saldo))}</span></div>` +
+        `<span class="${k.saldo>=0?'betalen':'terug'}">${fmt(Math.abs(k.saldo))}</span></div>` +
       `<div class="mob-btw-deadline">Uiterlijk aangeven en betalen: ${k.status.deadline}</div>`;
   }
 
@@ -678,9 +679,9 @@ function renderMobDashboard(){
   const jaar = omzetVan(d=>_mobInJaar(d, _mobJaar));
   const jaarPL = plVoorMaanden(_mobJaar, null);
   set('mob-jaar-label', 'Omzet ' + _mobJaar);
-  set('mob-omzet', mobFmtEur(jaarPL.omzet));
+  set('mob-omzet', fmt(jaarPL.omzet));
   set('mob-jaar-sub', `${jaar.facturen.length} factu${jaar.facturen.length===1?'ur':'ren'}`
-    + (jaar.wachtExcl > 0.005 ? ` · nog goed te keuren ${mobFmtEur(jaar.wachtExcl)}` : ''));
+    + (jaar.wachtExcl > 0.005 ? ` · nog goed te keuren ${fmt(jaar.wachtExcl)}` : ''));
 
   // ---- Maandgrafiek: zes maanden, eindigend bij de huidige maand (of december
   // voor een eerder jaar). In januari t/m mei: jan–jun, toekomst grijs. ----
@@ -714,11 +715,11 @@ function renderMobDashboard(){
     + maand.facturen.filter(f=>f.status!=='betaald').length;
 
   set('mob-periode-label', MOB_MND_LANG[_mobMaand] + ' ' + _mobJaar);
-  set('mob-maand-omzet', mobFmtEur(maandPL.omzet));
-  set('mob-maand-omzet-incl', mobFmtEur(maand.wachtExcl));
+  set('mob-maand-omzet', fmt(maandPL.omzet));
+  set('mob-maand-omzet-incl', fmt(maand.wachtExcl));
   set('mob-maand-facturen', `${maand.facturen.length} factu${maand.facturen.length===1?'ur':'ren'}`);
-  set('mob-kosten', mobFmtEur(kosten));
-  set('mob-netto', mobFmtEur(netto));
+  set('mob-kosten', fmt(kosten));
+  set('mob-netto', fmt(netto));
   set('mob-aantal-lijsten', maand.lijsten.length);
   set('mob-openstaand', openstaand);
 
@@ -757,8 +758,8 @@ function renderMobDashboard(){
       const btwFactor = DB.profiel?.urenZonderBtw ? 0 : 0.21;
       const urenOmzetIncl = Math.round(urenOmzetExcl * (1 + btwFactor) * 100) / 100;
       const totaalUren = alleUren.reduce((s,u)=>s+(parseFloat(u.uren)||0),0);
-      set('mob-uren-omzet', mobFmtEur(urenOmzetExcl));
-      set('mob-uren-omzet-incl', mobFmtEur(urenOmzetIncl));
+      set('mob-uren-omzet', fmt(urenOmzetExcl));
+      set('mob-uren-omzet-incl', fmt(urenOmzetIncl));
       set('mob-uren-ingediend', alleUren.filter(u=>u.status==='ingediend').length);
       set('mob-uren-goedgekeurd', alleUren.filter(u=>u.status==='goedgekeurd').length);
       set('mob-uren-totaal', totaalUren % 1 === 0 ? totaalUren+'u' : totaalUren.toFixed(1)+'u');
@@ -777,7 +778,7 @@ function renderMobDashboard(){
     const statusClass = l.status==='goedgekeurd'?'goed':l.status==='afgekeurd'?'afgekeurd':l.status==='ingediend'?'ingediend':'open';
     const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}):'-';
-    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+mobFmtEur(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
+    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
   }).join('');
 }
 
@@ -823,8 +824,8 @@ function renderMobKassaHistorie(){
     const door  = l.ingevoerdDoor ? ' · '+esc(l.ingevoerdDoor) : '';
     // Oude lijsten hebben geen kastelling — toon dan gewoon de omzet.
     const bedrag = heeftTelling
-      ? mobFmtEur(begin)+' → '+mobFmtEur(eind)
-      : mobFmtEur(l.totaalOmzetIncl||l.totaalOmzet||0);
+      ? fmt(begin)+' → '+fmt(eind)
+      : fmt(l.totaalOmzetIncl||l.totaalOmzet||0);
     return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')">'
       +'<div><div class="mob-lijst-datum">'+datum+door+'</div>'
       +'<div class="mob-lijst-bedrag" style="font-size:14px;">'+bedrag+'</div></div>'
@@ -860,7 +861,7 @@ function mobHerbereken(){
   if(verschilEl){
     const v = eind - begin;
     const isNul = !document.getElementById('mob-eindsaldo')?.value;
-    verschilEl.textContent = isNul ? '—' : (v>=0?'+':'')+mobFmtEur(v);
+    verschilEl.textContent = isNul ? '—' : (v>=0?'+':'')+fmt(v);
     verschilEl.style.color = isNul ? 'rgba(255,255,255,0.45)' : v>=0 ? '#34d399' : '#f87171';
   }
 }
@@ -982,6 +983,13 @@ function renderMobFacturen(){
   }
 }
 
+// "27 nov" — dag-string (YYYY-MM-DD) of ISO-tijdstempel; leeg/ongeldig → ''.
+function _mobKorteDatum(s){
+  if(!s) return '';
+  const d = new Date(String(s).length === 10 ? s + 'T12:00:00' : s);
+  return isNaN(d) ? String(s) : d.toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
+}
+
 // Bouwt één factuurregel met knoppen eronder: altijd "Bekijk factuur", plus de
 // actieknop. `actie` is 'betaald', 'terugdraaien' of null (geen actieknop).
 function _mobFactuurRegel(f, {regel, bedragKleur, actie}){
@@ -997,7 +1005,7 @@ function _mobFactuurRegel(f, {regel, bedragKleur, actie}){
         <div class="mob-lijst-datum">${regel}</div>
         <div class="mob-lijst-bedrag" style="font-size:15px;">${esc(f.nummer||f.id)}</div>
       </div>
-      <span style="font-size:15px;font-weight:700;color:${bedragKleur};">${mobFmtEur(f.totaalIncl??f.totaal??0)}</span>
+      <span style="font-size:15px;font-weight:700;color:${bedragKleur};white-space:nowrap;flex-shrink:0;">${fmt(f.totaalIncl??f.totaal??0)}</span>
     </div>
     <div class="mob-factuur-knoppen">${bekijk}${knop}</div>
   </div>`;
@@ -1116,7 +1124,7 @@ function _renderMobFacturenIntern(){
             <div class="mob-lijst-datum">#${i+1}</div>
             <div class="mob-lijst-bedrag" style="font-size:15px;">${esc(naam)}</div>
           </div>
-          <span style="font-size:16px;font-weight:700;color:#34d399;">${mobFmtEur(totaal)}</span>
+          <span style="font-size:16px;font-weight:700;color:#34d399;white-space:nowrap;flex-shrink:0;margin-left:12px;">${fmt(totaal)}</span>
         </div>`).join('');
     }
   }
@@ -1156,7 +1164,7 @@ function _renderMobFacturenIntern(){
       openEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;padding:16px 0">Geen openstaande facturen.</div>';
     } else {
       openEl.innerHTML = open.slice(0,10).map(f=>_mobFactuurRegel(f, {
-        regel: `${esc(f.klant||'Onbekend')}${f.vervaldatum?' · vervalt '+new Date(f.vervaldatum).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}):''}`,
+        regel: `${esc(f.klant||'Onbekend')}${f.vervaldatum?' · vervalt '+_mobKorteDatum(f.vervaldatum):''}`,
         bedragKleur: '#60a5fa',
         actie: 'betaald'
       })).join('');
@@ -1183,7 +1191,7 @@ function _renderMobFacturenIntern(){
         const mij = doorMij(f);
         const door = mij ? ' door jou' : f.betaaldDoorKassier?.naam ? ' door '+esc(f.betaaldDoorKassier.naam) : '';
         return _mobFactuurRegel(f, {
-          regel: `${esc(f.klant||'Onbekend')} · betaald ${esc(f.betaaldOp||'')}${door}`,
+          regel: `${esc(f.klant||'Onbekend')} · betaald ${esc(_mobKorteDatum(f.betaaldOp))}${door}`,
           bedragKleur: '#34d399',
           actie: mij ? 'terugdraaien' : null
         });
@@ -1202,7 +1210,7 @@ async function _mobZetFactuurStatus(factuurId, richting){
   const f = (DB.verkoop||[]).find(x=>x.id===factuurId);
   if(!f){ toast('Factuur niet gevonden — ververs de lijst.','error'); return; }
 
-  const bedrag = mobFmtEur(f.totaalIncl||f.totaal||0);
+  const bedrag = fmt(f.totaalIncl||f.totaal||0);
   const ok = richting > 0
     ? await bevestig(
         `Factuur ${f.nummer||''} van ${f.klant||'onbekend'} — ${bedrag} — op betaald zetten?`,
@@ -1233,7 +1241,7 @@ async function _mobZetFactuurStatus(factuurId, richting){
     }
     toonSyncStatus('opgeslagen');
     toast(richting > 0
-      ? `Factuur betaald — ${mobFmtEur(res.bedrag)} van Debiteuren naar ${res.bankNaam}.`
+      ? `Factuur betaald — ${fmt(res.bedrag)} van Debiteuren naar ${res.bankNaam}.`
       : 'Betaling teruggedraaid — de factuur staat weer open.',
       'success', 5000);
   } catch(e){
@@ -1544,7 +1552,7 @@ function renderMobOverzichten(){
     const statusClass = l.status==='goedgekeurd'?'goed':l.status==='afgekeurd'?'afgekeurd':l.status==='ingediend'?'ingediend':'open';
     const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}):'-';
-    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+mobFmtEur(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
+    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
   }).join('');
 }
 
@@ -1561,7 +1569,7 @@ function mobOpenDetail(id){
     regelsHTML += '<div style="margin-top:16px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.35);margin-bottom:8px;">Diensten</div>';
     l.categorieen.forEach(c=>{
       if((parseFloat(c.contant)||0)+(parseFloat(c.pin)||0)>0){
-        regelsHTML += '<div class="mob-detail-row"><span>'+c.naam+'</span><span>'+mobFmtEur((parseFloat(c.contant)||0)+(parseFloat(c.pin)||0))+'</span></div>';
+        regelsHTML += '<div class="mob-detail-row"><span>'+c.naam+'</span><span>'+fmt((parseFloat(c.contant)||0)+(parseFloat(c.pin)||0))+'</span></div>';
       }
     });
   }
@@ -1571,17 +1579,17 @@ function mobOpenDetail(id){
   const dBegin = parseFloat(l.beginsaldo||0);
   const dEind  = parseFloat(l.eindsaldo||0);
   const saldoHTML = dHeeftTelling
-    ? '<div class="mob-detail-row"><span>Beginsaldo</span><span>'+mobFmtEur(dBegin)+'</span></div>'
-      +'<div class="mob-detail-row"><span>Eindsaldo</span><span>'+mobFmtEur(dEind)+'</span></div>'
-      +'<div class="mob-detail-row"><span>Verschil (eind − begin)</span><span>'+mobFmtEur(dEind-dBegin)+'</span></div>'
+    ? '<div class="mob-detail-row"><span>Beginsaldo</span><span>'+fmt(dBegin)+'</span></div>'
+      +'<div class="mob-detail-row"><span>Eindsaldo</span><span>'+fmt(dEind)+'</span></div>'
+      +'<div class="mob-detail-row"><span>Verschil (eind − begin)</span><span>'+fmt(dEind-dBegin)+'</span></div>'
     : '';
 
   contentEl.innerHTML = '<div class="mob-detail-titel">Kassalijst</div>'
     +'<div class="mob-detail-row"><span>Datum</span><span>'+datum+'</span></div>'
     +saldoHTML
-    +'<div class="mob-detail-row"><span>Omzet excl. BTW</span><span>'+mobFmtEur(l.totaalOmzet||0)+'</span></div>'
-    +(l.totaalOmzetIncl?'<div class="mob-detail-row"><span>Omzet incl. BTW</span><span>'+mobFmtEur(l.totaalOmzetIncl)+'</span></div>':'')
-    +(l.omzetBtw?'<div class="mob-detail-row"><span>BTW '+(l.btwTarief||9)+'%</span><span>'+mobFmtEur(l.omzetBtw)+'</span></div>':'')
+    +'<div class="mob-detail-row"><span>Omzet excl. BTW</span><span>'+fmt(l.totaalOmzet||0)+'</span></div>'
+    +(l.totaalOmzetIncl?'<div class="mob-detail-row"><span>Omzet incl. BTW</span><span>'+fmt(l.totaalOmzetIncl)+'</span></div>':'')
+    +(l.omzetBtw?'<div class="mob-detail-row"><span>BTW '+(l.btwTarief||9)+'%</span><span>'+fmt(l.omzetBtw)+'</span></div>':'')
     +'<div class="mob-detail-row"><span>Status</span><span>'+statusLabel+'</span></div>'
     +(l.ingevoerdDoor?'<div class="mob-detail-row"><span>Ingevoerd door</span><span>'+l.ingevoerdDoor+'</span></div>':'')
     +(l.notities?'<div class="mob-detail-row"><span>Notities</span><span style="max-width:180px;text-align:right;">'+l.notities+'</span></div>':'')
