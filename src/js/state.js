@@ -434,7 +434,7 @@ function toonSyncStatus(status){
   };
   const tekst = {
     opslaan:    'Opslaan...',
-    opgeslagen: 'Opgeslagen in Google Sheets',
+    opgeslagen: 'Opgeslagen in de cloud',
     laden:      'Data laden...',
     fout:       'Sync mislukt',
     lokaal:     'Lokaal opgeslagen',
@@ -1529,6 +1529,19 @@ function badge(s){
            gedeeltelijk:'badge-blue',ontvangen:'badge-blue','te betalen':'badge-orange',
            ingediend:'badge-orange',goedgekeurd:'badge-green',afgewezen:'badge-red'};
   return `<span class="badge ${m[s]||'badge-gray'}">${s}</span>`;
+}
+// Vervaldatum voorbij? Vergelijkt de dag-string met vandaag (lokale tijd), zodat een
+// factuur die vandaag vervalt nog niet verlopen is (#31: dag-strings mogen op <).
+function vervaldatumVerstreken(f){
+  if(!f || !f.vervaldatum) return false;
+  const vandaag = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD, lokale tijd
+  return String(f.vervaldatum).slice(0,10) < vandaag;
+}
+// Statusbadge van een verkoopfactuur: een openstaande factuur over de vervaldatum heet
+// overal "verlopen" (dashboard én facturenlijst). Alleen weergave: f.status blijft staan.
+function badgeFactuur(f){
+  const open = f.status==='verstuurd' || f.status==='gedeeltelijk';
+  return badge(open && vervaldatumVerstreken(f) ? 'verlopen' : (f.status||''));
 }
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }

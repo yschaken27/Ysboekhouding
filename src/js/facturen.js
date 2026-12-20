@@ -53,7 +53,10 @@ function renderDashboard(){
   // Stats vullen
   document.getElementById('s-omzet').textContent = fmt(omzet);
   document.getElementById('s-omzet-sub').textContent = vkPeriode.length + ' facturen';
-  document.getElementById('s-inkoop').textContent = fmt(inkoopTot);
+  const kel = document.getElementById('s-inkoop');
+  kel.textContent = fmt(inkoopTot);
+  // Rood alleen als er echt kosten zijn; € 0,00 is geen alarm
+  kel.className = 'value' + (Math.abs(inkoopTot) >= 0.005 ? ' red' : '');
   document.getElementById('s-inkoop-sub').textContent = ikPeriode.length + ' inkoopfacturen + bank/memoriaal';
   const mel = document.getElementById('s-marge');
   mel.textContent = fmt(marge);
@@ -95,7 +98,7 @@ function renderDashboard(){
         plugins:{legend:{labels:{color:'#8a8a96',font:{size:11}}}},
         scales:{
           x:{ticks:{color:'#5a5a62',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
-          y:{ticks:{color:'#5a5a62',font:{size:10},callback:v=>'€'+Math.round(v/1000)+'k'},grid:{color:'rgba(255,255,255,.04)'}}
+          y:{ticks:{color:'#5a5a62',font:{size:10},callback:_dashAsLabel},grid:{color:'rgba(255,255,255,.04)'}}
         }
       }
     });
@@ -116,7 +119,7 @@ function renderDashboard(){
       <div style="margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">${naam}</span>
-          <span style="font-family:var(--mono);color:var(--accent);">${fmt(val)}</span>
+          <span class="nowrap" style="font-family:var(--mono);color:var(--accent);">${fmt(val)}</span>
         </div>
         <div style="height:4px;background:var(--surface2);border-radius:2px;">
           <div style="height:100%;width:${(val/maxVal*100).toFixed(0)}%;background:var(--accent);border-radius:2px;"></div>
@@ -132,15 +135,14 @@ function renderDashboard(){
     else rEl.innerHTML=`<table style="font-size:12px;">
       <thead><tr><th>Nr</th><th>Partij</th><th>Bedrag</th><th>Status</th></tr></thead>
       <tbody>${recent.map(f=>`<tr>
-        <td class="mono" style="font-size:11px;">${f.nummer||''}</td>
+        <td class="mono nowrap" style="font-size:11px;">${f.nummer||''}</td>
         <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.klant||''}</td>
-        <td class="mono">${fmt(f.totaalIncl||0)}</td>
-        <td>${badge(f.status||'')}</td>
+        <td class="mono nowrap">${fmt(f.totaalIncl||0)}</td>
+        <td>${badgeFactuur(f)}</td>
       </tr>`).join('')}</tbody></table>`;
   }
 
   // Vervallen facturen
-  const nu = new Date();
   const binnenkort = new Date(); binnenkort.setDate(binnenkort.getDate()+7);
   const vervallen = DB.verkoop.filter(f=>f.status!=='betaald'&&f.vervaldatum&&new Date(f.vervaldatum)<binnenkort)
     .sort((a,b)=>a.vervaldatum.localeCompare(b.vervaldatum)).slice(0,5);
@@ -150,16 +152,22 @@ function renderDashboard(){
     else vEl.innerHTML=`<table style="font-size:12px;">
       <thead><tr><th>Nr</th><th>Klant</th><th>Bedrag</th><th>Vervalt</th></tr></thead>
       <tbody>${vervallen.map(f=>{
-        const verv = new Date(f.vervaldatum);
-        const verlopen = verv < nu;
+        const verlopen = vervaldatumVerstreken(f);
         return `<tr style="${verlopen?'background:rgba(255,82,82,.06);':''}">
-          <td class="mono" style="font-size:11px;">${f.nummer||''}</td>
+          <td class="mono nowrap" style="font-size:11px;">${f.nummer||''}</td>
           <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.klant||''}</td>
-          <td class="mono">${fmt(f.totaalIncl||0)}</td>
-          <td style="color:${verlopen?'var(--danger)':'var(--warning)'};font-family:var(--mono);font-size:11px;">${verlopen?'Verlopen':f.vervaldatum}</td>
+          <td class="mono nowrap">${fmt(f.totaalIncl||0)}</td>
+          <td class="nowrap" style="color:${verlopen?'var(--danger)':'var(--warning)'};font-family:var(--mono);font-size:11px;">${verlopen?'Verlopen':f.vervaldatum}</td>
         </tr>`;
       }).join('')}</tbody></table>`;
   }
+}
+
+// Label op de y-as van de maandgrafiek. Onder de € 1.000 in hele euro's (anders
+// werd elk label "€0k"), daarboven in duizendtallen met hooguit één decimaal.
+function _dashAsLabel(v){
+  if(Math.abs(v) >= 1000) return '€' + (v/1000).toLocaleString('nl-NL',{maximumFractionDigits:1}) + 'k';
+  return '€' + v.toLocaleString('nl-NL',{maximumFractionDigits:0});
 }
 
 let _dashPeriode = 'ytd';
@@ -1358,14 +1366,14 @@ function renderFacturen(type){
   // Zorg dat alle facturen geldige regels hebben
   list = list.map(f=>({...f, regels: Array.isArray(f.regels)?f.regels:[]}));
   tbody.innerHTML=list.map(f=>`<tr>
-    <td class="mono">${f.nummer||''}</td>
+    <td class="mono nowrap">${f.nummer||''}</td>
     <td>${f.klant||''}</td>
-    <td>${f.datum||''}</td>
-    <td>${f.vervaldatum||''}</td>
-    <td class="mono">${fmt(f.totaalExcl||0)}</td>
-    <td class="mono">${fmt(f.btwBedrag||0)}</td>
-    <td class="mono"><strong>${fmt(f.totaalIncl||0)}</strong></td>
-    <td>${badge(f.status||'')}${f.betaaldDoorKassier?.naam?`<div style="font-size:10px;color:var(--text-dim);margin-top:3px;" title="Op betaald gezet vanaf de app van deze medewerker — bank ↔ debiteuren is al geboekt.">👤 ${esc(f.betaaldDoorKassier.naam)}</div>`:''}</td>
+    <td class="nowrap">${f.datum||''}</td>
+    <td class="nowrap">${f.vervaldatum||''}</td>
+    <td class="mono nowrap">${fmt(f.totaalExcl||0)}</td>
+    <td class="mono nowrap">${fmt(f.btwBedrag||0)}</td>
+    <td class="mono nowrap"><strong>${fmt(f.totaalIncl||0)}</strong></td>
+    <td>${isVK?badgeFactuur(f):badge(f.status||'')}${f.betaaldDoorKassier?.naam?`<div style="font-size:10px;color:var(--text-dim);margin-top:3px;" title="Op betaald gezet vanuit de app van deze gebruiker — bank ↔ debiteuren is al geboekt.">👤 ${esc(f.betaaldDoorKassier.naam)}</div>`:''}</td>
     <td style="white-space:nowrap;">
       ${f.bijlagenMeta&&f.bijlagenMeta.length?`<span title="${f.bijlagenMeta.length} bijlage(n)" style="cursor:pointer;margin-right:6px;" onclick="openBijlagenModal('${type}','${f.id}')">📎<span style="font-size:10px;font-family:var(--mono);color:var(--accent);">${f.bijlagenMeta?.length||0}</span></span>`:''}
       ${!isVK&&f.status!=='betaald'?`<button class="btn btn-secondary btn-sm" onclick="openKoppelVanafFactuur('${f.id}')" style="background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.3);color:#60a5fa;">⇄ Koppel betaling</button>`:''}

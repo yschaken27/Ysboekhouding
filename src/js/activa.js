@@ -722,6 +722,10 @@ function renderMobDashboard(){
   set('mob-aantal-lijsten', maand.lijsten.length);
   set('mob-openstaand', openstaand);
 
+  // Kosten alleen rood als er kosten zijn; € 0,00 is geen alarm
+  const kostenEl = document.getElementById('mob-kosten');
+  if(kostenEl) kostenEl.className = 'mob-stat-val' + (Math.abs(kosten) >= 0.005 ? ' red' : '');
+
   // Netto kleur
   const nettoEl = document.getElementById('mob-netto');
   if(nettoEl){
@@ -786,7 +790,7 @@ function initMobKassa(){
   // Beginsaldo uit vorige dag
   const vorigeSaldo = berekenVorigEindsaldo();
   const beginEl = document.getElementById('mob-beginsaldo');
-  if(beginEl) beginEl.value = vorigeSaldo>0 ? vorigeSaldo.toFixed(2) : '';
+  if(beginEl) beginEl.value = vorigeSaldo>0 ? vorigeSaldo.toFixed(2).replace('.',',') : '';
 
   const eindsaldoEl = document.getElementById('mob-eindsaldo');
   if(eindsaldoEl) eindsaldoEl.value = '';
@@ -849,14 +853,15 @@ function mobUpdateCatBtn(cat){
 }
 
 function mobHerbereken(){
-  const begin = parseFloat(document.getElementById('mob-beginsaldo')?.value)||0;
-  const eind = parseFloat(document.getElementById('mob-eindsaldo')?.value)||0;
+  // Komma én punt: de velden zijn type="text" + inputmode="decimal" (zie CLAUDE.md)
+  const begin = _parseBedragInvoer(document.getElementById('mob-beginsaldo')?.value);
+  const eind = _parseBedragInvoer(document.getElementById('mob-eindsaldo')?.value);
   const verschilEl = document.getElementById('mob-kassa-verschil-val');
   if(verschilEl){
     const v = eind - begin;
     const isNul = !document.getElementById('mob-eindsaldo')?.value;
     verschilEl.textContent = isNul ? '—' : (v>=0?'+':'')+mobFmtEur(v);
-    verschilEl.style.color = isNul ? 'var(--text-mid)' : v>=0 ? '#059669' : '#dc2626';
+    verschilEl.style.color = isNul ? 'rgba(255,255,255,0.45)' : v>=0 ? '#34d399' : '#f87171';
   }
 }
 
@@ -913,8 +918,8 @@ function mobSlaKassaOp(){
   const datum = document.getElementById('mob-kassa-datum')?.value;
   if(!datum){ toast('Selecteer een datum.','error'); return; }
 
-  const begin = parseFloat(document.getElementById('mob-beginsaldo')?.value)||0;
-  const eindsaldo = parseFloat(document.getElementById('mob-eindsaldo')?.value)||0;
+  const begin = _parseBedragInvoer(document.getElementById('mob-beginsaldo')?.value);
+  const eindsaldo = _parseBedragInvoer(document.getElementById('mob-eindsaldo')?.value);
   const notities = document.getElementById('mob-notities')?.value||'';
   const naam = _actieveKassier?.naam||'Kassier';
 

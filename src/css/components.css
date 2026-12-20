@@ -194,12 +194,30 @@
   font-family:var(--mono);font-weight:500;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
+/* Een bedrag wordt nooit afgekapt: liever een smallere letter dan "€ 525,…".
+   De grids hieronder zorgen dat de tegel breed genoeg is; clamp vangt de rest op. */
 .stat-card .value{
-  font-size:15px;font-family:var(--mono);
+  font-size:clamp(13px,1.25vw,15px);font-family:var(--mono);
   font-weight:600;margin-top:4px;
   letter-spacing:-.02em;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
 }
+
+/* DASHBOARD GRIDS — tegels lopen door naar een volgende rij in plaats van te krimpen */
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;}
+.dash-prive{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;}
+.dash-rij2{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:12px;}
+/* Middenbreedte: grafiek over de volle breedte, de twee lijsten eronder naast elkaar */
+@media (max-width:1180px){
+  .dash-rij2{grid-template-columns:1fr 1fr;}
+  .dash-rij2 > :first-child{grid-column:1/-1;}
+}
+@media (max-width:700px){
+  .dash-rij2{grid-template-columns:1fr;}
+}
+/* Factuurnummers, datums en bedragen breken nooit halverwege af */
+.nowrap{white-space:nowrap;}
 .stat-card .value.green{color:#16a34a;}
 .stat-card .value.red{color:var(--danger);}
 .stat-card .value.blue{color:var(--accent);}

@@ -37,7 +37,7 @@
       </div>
 
       <!-- ROW 1: 6 stat cards compact -->
-      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px;">
+      <div class="dash-stats">
         <div class="stat-card" onclick="showPage('verkoop')" style="cursor:pointer;">
           <div class="label">Omzet</div>
           <div class="value" id="s-omzet" style="color:#16a34a;">€ 0,00</div>
@@ -45,7 +45,7 @@
         </div>
         <div class="stat-card" onclick="showPage('inkoop')" style="cursor:pointer;">
           <div class="label">Kosten</div>
-          <div class="value" id="s-inkoop" style="color:#dc2626;">€ 0,00</div>
+          <div class="value" id="s-inkoop">€ 0,00</div>
           <div id="s-inkoop-sub" style="font-size:10px;color:var(--text-dim);margin-top:2px;font-family:var(--mono);"></div>
         </div>
         <div class="stat-card">
@@ -68,7 +68,7 @@
         </div>
       </div>
       <!-- Privé row -->
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;" id="dash-prive-row">
+      <div class="dash-prive" id="dash-prive-row">
         <div class="stat-card" style="border-top:3px solid #7c3aed;">
           <div class="label" style="color:#7c3aed;">👤 Privé-opnames (YTD)</div>
           <div class="value" id="s-prive-opnames" style="color:#7c3aed;">€ 0,00</div>
@@ -84,7 +84,7 @@
       </div>
 
       <!-- ROW 2: Chart + Top klanten + Vervallen -->
-      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div class="dash-rij2">
         <div class="card" style="margin:0;">
           <div class="card-title">Omzet vs Kosten</div>
           <div style="position:relative;height:150px;">
