@@ -771,10 +771,22 @@ function load(){
   else loadLokaal();
 }
 
-function loadLokaal(){
+// Bij het openen van de app, vóór het inloggen (kassier.js): alleen de lokale cache,
+// zodat DB en de bedrijfsnamen gevuld zijn. Bewust geen loadCloud(): zonder login
+// weigert Firestore, en de pagina-HTML (laadAllePaginas) is er nog niet om te tekenen.
+// De sync start in kiesBedrijfNaLogin() via load().
+function laadBijOpstarten(){
+  laadProfielNamenCache();
+  const el=document.getElementById('sidebar-bedrijf-naam');
+  if(el) el.textContent=getBedrijfWeergavenaam(huidigBedrijf);
+  loadLokaal(true);
+}
+
+function loadLokaal(bijOpstarten){
   // WAARSCHUWING: loadLokaal wordt alleen aangeroepen als USE_CLOUD=false of als Firebase faalt
-  // Bij USE_CLOUD=true is Firebase altijd leidend — localStorage is alleen cache
-  if(USE_CLOUD) console.warn('[Data] loadLokaal aangeroepen terwijl USE_CLOUD=true — Firebase had prioriteit moeten hebben');
+  // Bij USE_CLOUD=true is Firebase altijd leidend — localStorage is alleen cache.
+  // Uitzondering: laadBijOpstarten() vult vóór het inloggen bewust alleen de cache.
+  if(USE_CLOUD && !bijOpstarten) console.warn('[Data] loadLokaal aangeroepen terwijl USE_CLOUD=true — Firebase had prioriteit moeten hebben');
   const r=localStorage.getItem(storageKey());
   if(r){ try{
     const p=_zonderUiToestand(JSON.parse(r)); // geen oude bewerk-toestand overnemen (#35)

@@ -2198,23 +2198,28 @@ async function trekKassaGBTerug(id){
 
 const _lijst=getBedrijven();
 if(!_lijst.includes(huidigBedrijf)){ _lijst.push(huidigBedrijf); saveBedrijven(_lijst); }
-// Toon bedrijfsnaam in login scherm direct
-// login-bedrijf element bestaat niet meer
-// Laad data op de achtergrond
-load();
-renderDashboard();
-renderGB();
-renderImports();
+// Opstarten vóór het inloggen: alleen de lokale cache. Geen load() (die start de
+// cloud-listener, en zonder login weigert Firestore) en niets tekenen (de pagina-HTML
+// is er nog niet). Vroeger gooide renderDashboard hier, waardoor de rest van dit
+// script — sessieherstel, visibilitychange, bijlage-listeners — nooit draaide.
+// kiesBedrijfNaLogin() roept na het inloggen load() aan; daar start de sync.
+laadBijOpstarten();
 
 // Herstel bestaande sessie bij opstarten via onAuthStateChanged.
+// Alleen de EERSTE melding telt (de herstelde sessie, of null). Latere meldingen
+// komen van inloggen() zelf, die de bedrijfskiezer al toont — anders liep die dubbel.
 (function _herstelSessie(){
   function afhandelen(){
     try{
+      let eersteMelding = true;
       firebase.auth().onAuthStateChanged(function(user){
+        if(!eersteMelding) return;
+        eersteMelding = false;
         if(user && user.email && typeof toonBedrijfsKiezer === 'function'){
           var overlay = document.getElementById('login-overlay');
           if(overlay && overlay.style.display !== 'none'){
-            toonBedrijfsKiezer(user.email.toLowerCase());
+            // Eén bedrijf (de meeste kassiers) → meteen openen, anders de kiezer
+            toonBedrijfsKiezer(user.email.toLowerCase(), {enkelDirectOpenen:true});
           }
         }
       });

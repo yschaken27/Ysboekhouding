@@ -200,7 +200,9 @@ async function _bepaalToegankelijkeBedrijven(email){
 }
 
 // Bouw de bedrijfskiezer op na succesvol inloggen.
-async function toonBedrijfsKiezer(email){
+// opties.enkelDirectOpenen: bij precies één bedrijf meteen openen (sessieherstel na
+// herladen, kassier.js). Na handmatig inloggen blijft de kiezer altijd staan.
+async function toonBedrijfsKiezer(email, opties){
   _toegankelijkeRol = null;
   const sub = document.getElementById('login-bedrijf-kiezer-sub');
   const lijstEl = document.getElementById('login-bedrijf-kiezer-lijst');
@@ -253,11 +255,24 @@ async function toonBedrijfsKiezer(email){
         + 'style="padding:16px;font-size:16px;border-radius:10px;text-align:left;">🏢 ' + weergave + '</button>';
     }).join('');
   }
+  // De knop hierboven blijft als terugval staan mocht openen mislukken.
+  if(opties && opties.enkelDirectOpenen && res.bedrijven.length === 1){
+    kiesBedrijfNaLogin(res.bedrijven[0]).catch(e=>console.warn('Automatisch openen mislukt:', e));
+  }
 }
 
 // De gebruiker koos een bedrijf in de kiezer → log werkelijk in.
-// Hergebruikt dezelfde "ingelogd"-stappen als de oude PIN-flow.
+// Eén tegelijk: bij automatisch openen (sessieherstel) staat de knop al in beeld
+// tijdens de awaits; een klik erop startte anders een tweede load() en dubbele toast.
+let _bezigMetOpenen = false;
 async function kiesBedrijfNaLogin(bedrijf){
+  if(_bezigMetOpenen) return;
+  _bezigMetOpenen = true;
+  try{ await _kiesBedrijfNaLoginKern(bedrijf); }
+  finally{ _bezigMetOpenen = false; }
+}
+// Hergebruikt dezelfde "ingelogd"-stappen als de oude PIN-flow.
+async function _kiesBedrijfNaLoginKern(bedrijf){
   const rol = _toegankelijkeRol || 'eigenaar';
   _loginRol = (rol === 'kassier') ? 'kassier' : 'eigenaar';
 
@@ -290,6 +305,9 @@ async function kiesBedrijfNaLogin(bedrijf){
     if(Array.isArray(d.kassiers)) _versKassiers = d.kassiers;
     if(d.profiel && Object.keys(d.profiel).length) _versProfiel = d.profiel;
   }catch(e){}
+  // load() tekent de pagina's; wacht tot hun HTML er is (ui.js). Mislukt het laden,
+  // dan toch door — inloggen mag daar niet op vastlopen.
+  try{ await window._paginasKlaar; }catch(e){ console.warn('Pagina\'s laden mislukt:', e); }
   load();
   // Firebase wint: het bedrijfsdocument bevat per design de VOLLEDIGE
   // gebruikerslijst (slaKassiersOpCloud schrijft naar alle bedrijven), dus
@@ -538,6 +556,9 @@ function uitloggen(){
   document.body.classList.remove('kassier-mobiel');
   _actieveKassier = null;
   document.body.classList.remove('kassier-modus');
+  // Eerst de cloud-listeners stoppen: zonder sessie weigeren de security rules ze,
+  // en dat gaf "Cloud laden mislukt" na het uitloggen. Inloggen start ze opnieuw (load()).
+  if(typeof _stopCloudListeners === 'function') _stopCloudListeners();
   // Beëindig de Firebase-sessie zodat je echt uitlogt.
   try{ if(window.FBAuth && FBAuth.uitloggen) FBAuth.uitloggen(); }catch(e){}
   // Reset alle login stappen

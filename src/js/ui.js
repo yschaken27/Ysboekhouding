@@ -82,6 +82,8 @@ async function laadAllePaginas() {
   }
 }
 
+// kiesBedrijfNaLogin() (auth.js) wacht hierop vóór load(): een herstelde sessie kan
+// sneller klaar zijn dan de pagina-HTML, en renderDashboard e.d. hebben die nodig.
 document.addEventListener('DOMContentLoaded', function() {
-  laadAllePaginas();
+  window._paginasKlaar = laadAllePaginas();
 });
