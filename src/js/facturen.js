@@ -547,6 +547,10 @@ function slaRelatiesModalOp(){
 
 function openFactuurModal(type, id){
   DB.editType=type; DB.editId=id||null;
+  // Het venster onthoudt zelf welke factuur het toont; slaFactuurOp() vergelijkt dit
+  // met DB.editType/editId, zodat opslaan nooit een ándere factuur raakt (#35).
+  const modalEl=document.getElementById('modal-factuur');
+  if(modalEl){ modalEl.dataset.type=type; modalEl.dataset.id=id||''; }
   const isVK=type==='verkoop';
   document.getElementById('f-modal-title').textContent=(id?'Bewerken: ':'Nieuwe ')+(isVK?'Verkoopfactuur':'Inkoopfactuur');
   document.getElementById('f-type-badge').innerHTML=isVK?'<span class="badge badge-green">↑ Verkoopfactuur</span>':'<span class="badge badge-orange">↓ Inkoopfactuur</span>';
@@ -676,6 +680,16 @@ function berekenTotalen(){
 }
 
 async function slaFactuurOp(){
+  // Vangnet (#35): klopt de interne bewerk-toestand niet meer met het venster dat de
+  // gebruiker ziet, dan niets opslaan. Anders kan een nieuwe verkoopfactuur over een
+  // bestaande inkoopfactuur heen geschreven worden.
+  const modalEl=document.getElementById('modal-factuur');
+  // Als tekst vergelijken: dataset is altijd een string, oude facturen kunnen een getal-id hebben.
+  if(modalEl && (modalEl.dataset.type!==String(DB.editType||'') || (modalEl.dataset.id||'')!==String(DB.editId||''))){
+    console.error('Factuurvenster en bewerk-toestand lopen uiteen:', {venster:{...modalEl.dataset}, editType:DB.editType, editId:DB.editId});
+    toast('Niet opgeslagen: de app wist niet meer zeker welke factuur je bewerkt. Sluit dit venster en open de factuur opnieuw — er is niets gewijzigd.','error',10000);
+    return;
+  }
   const regels=[];
   document.querySelectorAll('#f-regels .invoice-line').forEach(r=>{
     const inp=r.querySelectorAll('input');
@@ -839,14 +853,14 @@ async function slaFactuurOp(){
   try {
     const bijlagenMeta = await slaaBijlagenOp(f.id);
     f.bijlagenMeta = bijlagenMeta;
-    const targetArr = DB.editType==='verkoop'?DB.verkoop:DB.inkoop;
+    const targetArr = savedType==='verkoop'?DB.verkoop:DB.inkoop;
     const idx2 = targetArr.findIndex(x=>x.id===f.id);
     if(idx2>=0){ targetArr[idx2] = f; save(); }
   } catch(e){
     console.warn('Bijlagen opslaan mislukt:', e);
   }
   // Detecteer vaste activa per factuurregel — alleen inkoopfacturen, alleen nieuwe
-  if(isNieuw && DB.editType==='inkoop'){
+  if(isNieuw && savedType==='inkoop'){
     const vaRegels=f.regels.filter(r=>r.gbId&&DB.grootboek.find(g=>g.id===r.gbId&&g.type==='vaste_activa'));
     if(vaRegels.length>0){
       const alBestaand=(DB.vasteActiva||[]).some(a=>a.factuurId===f.id);

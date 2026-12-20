@@ -624,11 +624,25 @@ Standaardrekeningen worden automatisch goedgezet, dus kijk bij Grootboek naar re
 // Draait de laatste (balansverstorende) handeling volledig terug naar de laatst
 // opgeslagen, kloppende stand uit localStorage. Zo kan een scheve balans nooit
 // blijven staan of bewaard worden — de stap gaat gewoon niet door.
+// Schermtoestand die per ongeluk mee in de localStorage-blob staat (save() schrijft
+// JSON.stringify(DB) in zijn geheel). Bij terugzetten of opstarten NOOIT overnemen:
+// herstelNaLaatsteGoedeStand() zette editId/editType terug naar de factuur die bij de
+// laatste geslaagde save open stond, terwijl het factuurvenster open bleef. De volgende
+// klik op Opslaan schreef een nieuwe verkoopfactuur dan over een oude inkoopfactuur
+// heen (dec 2026, CLAUDE.md #35). huidigeBankId hoort er bewust niet bij: dat is een
+// bewaarde keuze per toestel.
+const UI_TOESTAND_VELDEN = ['editId','editType','koppelId','csvRaw','csvHeaders','fVK','fsVK','fIK','fsIK','fT','fsT'];
+function _zonderUiToestand(p){
+  const kopie = {...p};
+  UI_TOESTAND_VELDEN.forEach(k=>delete kopie[k]);
+  return kopie;
+}
+
 function herstelNaLaatsteGoedeStand(){
   const r = localStorage.getItem(storageKey());
   if(r){
     try{
-      const p = JSON.parse(r);
+      const p = _zonderUiToestand(JSON.parse(r));
       // Houd de live/globale kassiers vast (zelfde reden als in loadLokaal).
       const _liveKassiers = (DB.kassiers||[]).length ? DB.kassiers : null;
       DB = {...DB, ...p};
@@ -755,7 +769,7 @@ function loadLokaal(){
   if(USE_CLOUD) console.warn('[Data] loadLokaal aangeroepen terwijl USE_CLOUD=true — Firebase had prioriteit moeten hebben');
   const r=localStorage.getItem(storageKey());
   if(r){ try{
-    const p=JSON.parse(r);
+    const p=_zonderUiToestand(JSON.parse(r)); // geen oude bewerk-toestand overnemen (#35)
     // Kassiers: houd de in-memory lijst als die al gevuld is — die komt van de
     // live Firestore-listener en is dus verser dan de localStorage-blob. Zo kan
     // een save() in het herlaad-venster geen stale (bijv. elders verwijderde)

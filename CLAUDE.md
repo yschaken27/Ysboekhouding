@@ -785,6 +785,20 @@ tegenrekening niet → per boeking een halve cent scheef.
   door met één toast per sessie. Groter of groeiend verschil blokkeert zoals altijd. Opruimen gaat
   via de sluitregel op de grootboekkaart (#19b).
 
+### 35. Terugzetten mag de schermtoestand NOOIT overnemen (editId/editType)
+Dec 2026: een nieuwe verkoopfactuur werd bij de tweede klik op Opslaan over een oude
+inkoopfactuur (€ 75 kantoorkosten) heen geboekt. `save()` schrijft `JSON.stringify(DB)` in zijn
+geheel naar localStorage, dus ook `editId`/`editType` van de factuur die bij die save open stond.
+Blokkeerde een volgende save, dan zette `herstelNaLaatsteGoedeStand()` met `DB={...DB,...p}` die
+oude bewerk-toestand terug terwijl het factuurvenster open bleef → de volgende klik draaide de
+verkeerde factuur terug. Alleen de balanscontrole hield het tegen.
+- `_zonderUiToestand(p)` (state.js) haalt `UI_TOESTAND_VELDEN` (editId, editType, koppelId,
+  csvRaw/csvHeaders, zoekfilters) eruit vóór elke merge vanuit localStorage: in
+  `herstelNaLaatsteGoedeStand()` én `loadLokaal()`. Nieuwe schermtoestand in `DB`? Zet hem in die lijst.
+  `huidigeBankId` hoort er bewust niet in (bewaarde keuze per toestel).
+- `openFactuurModal()` zet `dataset.type`/`dataset.id` op `#modal-factuur`; `slaFactuurOp()` weigert
+  op te slaan als dat afwijkt van `DB.editType`/`DB.editId`. Niet weghalen.
+
 ## Losse eindjes (geen risico)
 - BTW-rubrieken bij terugbetalingen via de bank: een terugbetaalde kostenpost met BTW komt in
   rubriek 1a (omzet) i.p.v. als lagere voorbelasting in 5b, en een creditering op omzet in 5b.
