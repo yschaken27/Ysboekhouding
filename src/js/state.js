@@ -510,6 +510,46 @@ function _isOudAfrondingsrestje(huidig){
   }catch(e){ return false; }
 }
 
+// Wat heeft de handeling die nu geblokkeerd wordt per rekening veranderd? Vergelijkt
+// DB.grootboek met de laatst bewaarde stand (localStorage, dezelfde stand waar
+// herstelNaLaatsteGoedeStand() naar terugzet). Alleen voor de balansmelding: zo ziet
+// de gebruiker zonder console op welke rekening een bedrag aan de verkeerde kant
+// belandde. Geeft {regels:[tekst], eerder:{verschil, getekend}|null}.
+function _balansMutaties(){
+  try{
+    const r = localStorage.getItem(storageKey());
+    if(!r) return { regels:[], eerder:null };
+    const oud = JSON.parse(r).grootboek || [];
+    const oudPerId = {};
+    const sleutel = g => g.id || ('nr:'+g.nummer);
+    oud.forEach(g=>{ oudPerId[sleutel(g)] = parseFloat(g.saldo)||0; });
+    const mut = [];
+    (DB.grootboek||[]).forEach(g=>{
+      const delta = (parseFloat(g.saldo)||0) - (oudPerId[sleutel(g)]||0);
+      delete oudPerId[sleutel(g)];
+      if(Math.abs(delta) >= 0.005) mut.push({ g, delta });
+    });
+    // Rekeningen die in de bewaarde stand stonden maar nu weg zijn
+    Object.keys(oudPerId).forEach(id=>{
+      const delta = -oudPerId[id];
+      if(Math.abs(delta) >= 0.005){
+        const g = oud.find(x=>sleutel(x)===id) || {};
+        mut.push({ g:{...g, naam:(g.naam||'')+' (verwijderd)'}, delta });
+      }
+    });
+    mut.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+    const regels = mut.slice(0,12).map(m=>
+      `${m.delta>0?'+':'−'} ${fmt(Math.abs(m.delta))}   ${m.g.nummer||''} ${m.g.naam||''} (${m.g.type||'geen type'})`);
+    if(mut.length > 12) regels.push(`… en nog ${mut.length-12} rekening(en)`);
+    const gb = oud.map(g=>{
+      const std = DEFAULT_GB.find(s=>String(s.nummer)===String(g.nummer));
+      return std ? {...g, type:std.type} : g;
+    });
+    const e = _balansVerschil(gb);
+    return { regels, eerder:{ verschil:e.verschil, getekend:e.totActiva - e.passivaPlusEV } };
+  }catch(e){ return { regels:[], eerder:null }; }
+}
+
 function checkBalansEvenwicht(){
   // Balans moet altijd kloppen: Activa = Passiva + Eigen Vermogen + (Omzet - Kosten)
   // Geen enkele afwijking is acceptabel — bij verschil wordt opslaan geblokkeerd
@@ -544,13 +584,27 @@ function checkBalansEvenwicht(){
       .filter(g => !DEFAULT_GB.some(s => String(s.nummer) === String(g.nummer)))
       .map(g => `${g.nummer} ${g.naam} — nu type "${g.type}", saldo ${fmt(g.saldo||0)}`);
 
+    // Per rekening wat deze handeling veranderde, en of het verschil er al stond.
+    const mutaties = _balansMutaties();
+    const eerderTekst = mutaties.eerder
+      ? (mutaties.eerder.verschil > 0.005
+          ? `Verschil dat er vóór deze handeling al stond: ${fmt(mutaties.eerder.verschil)}`
+          : `Vóór deze handeling klopte de balans.`)
+      : '';
+    const mutatieTekst = mutaties.regels.length
+      ? `DEZE HANDELING VERANDERDE\n${mutaties.regels.join('\n')}`
+      : `Deze handeling veranderde geen enkel rekeningsaldo.`;
+
     const msg = `Niet opgeslagen — de balans klopt niet.
 
 Activa:                    ${fmt(totActiva)}
 Passiva + EV + resultaat:  ${fmt(passivaPlusEV)}
 Verschil:                  ${fmt(verschil)}
+${eerderTekst}
 
 Je laatste handeling is teruggedraaid, er is niets kwijtgeraakt.
+
+${mutatieTekst}
 
 WAT JE KUNT DOEN
 Meestal is niet de boeking fout, maar het type van een grootboekrekening: dan komt een correcte boeking aan de verkeerde kant van de balans terecht. Zo'n bedrag telt dubbel door, dus het gaat om ${fmt(helft)} — de helft van het verschil, of het verschil tussen twee bedragen die allebei verkeerd staan.
@@ -561,7 +615,7 @@ Standaardrekeningen worden automatisch goedgezet, dus kijk bij Grootboek naar re
     : `\n\nJe hebt geen eigen nummers, dus controleer de laatste handeling zelf — en open het Grootboek om te zien welke rekening eruit springt.`
 }`;
     alert(msg);
-    console.error('BALANS FOUT:', {totActiva, passivaPlusEV, verschil, helft, eigenNummers});
+    console.error('BALANS FOUT:', {totActiva, passivaPlusEV, verschil, helft, eigenNummers, mutaties});
     return false;
   }
   return true;
