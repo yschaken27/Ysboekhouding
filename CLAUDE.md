@@ -176,6 +176,13 @@ verwijderd. Een nieuw veld moet op drie plekken mee: `_tekenOpdrachtgeversModal`
 - `flexibelTarief` — kassier mag zélf het tarief invullen bij het schrijven van uren.
   Voorinvulling = het vaste tarief; wijkt het ingevulde bedrag af, dan krijgt de regel
   het label 'Eigen tarief'. Zichtbaar in het mobiele urenscherm én in de eigenaar-urenmodal.
+- **Toeslag per ingave** (dec 2026, geen opdrachtgever-instelling): vinkje "Toeslag" + percentage
+  VAN het tarief (150 = × 1,5) in het mobiele urenscherm én de eigenaar-urenmodal (`toggleToeslag`,
+  `_leesToeslag`, kassier.js). Het verhoogde tarief (`toeslagTarief`, op centen) wordt gewoon het
+  `tariefBedrag`, het label wordt "Standaard + 50% toeslag" (`toeslagLabel`) — `maakUrenFactuur` en
+  de boekingen hoeven er niets van te weten (aparte regel via groepering op label|tarief). Daarnaast
+  staan `toeslagPct`, `basisTarief` en `basisLabel` op de ingave voor het terugvullen bij wijzigen.
+  `updateUrenItem` merget, dus bewerken stuurt die drie velden altijd mee (0 = toeslag weggehaald).
 - `regelPerDienst` — factuur krijgt een regel per ingave (notitie, datum, aantal,
   tarief, bedrag) i.p.v. de standaard groepering per tarieftype. Lege notitie valt terug op
   het tarieflabel, zodat de factuur altijd geldig blijft.

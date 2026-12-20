@@ -274,6 +274,43 @@ function parseDecimaalInvoer(waarde){
   return parseFloat(String(waarde||'').trim().replace(',','.')) || 0;
 }
 
+// ── Toeslag (nachtdienst, feestdag) ──────────────────────────────────────────
+// Percentage VAN het tarief: 150 = tarief × 1,5. Het verhoogde tarief wordt op
+// centen afgerond en als gewoon tariefBedrag opgeslagen, zodat factuur en boeking
+// ongewijzigd aantal × tarief blijven. Op de ingave staan daarnaast basisTarief,
+// basisLabel en toeslagPct, zodat wijzigen het formulier weer goed invult.
+// prefix = 'mob-uren' (kassier-app) of 'eu' (urenmodal).
+function _leesToeslag(prefix){
+  if(!document.getElementById(prefix+'-toeslag-aan')?.checked) return 0;
+  const pct = parseDecimaalInvoer(document.getElementById(prefix+'-toeslag-pct')?.value);
+  return (pct > 0 && pct !== 100) ? pct : 0;
+}
+function toeslagTarief(basis, pct){
+  return pct > 0 ? rond((parseFloat(basis)||0) * pct / 100) : (parseFloat(basis)||0);
+}
+function toeslagLabel(label, pct){
+  if(!(pct > 0)) return label;
+  const getal = n => String(Math.round(n*100)/100).replace('.',',');
+  return pct > 100 ? `${label} + ${getal(pct-100)}% toeslag` : `${label} (${getal(pct)}% tarief)`;
+}
+// Vinkje aan/uit: veld tonen, voorvullen met 150 en het bedrag herberekenen.
+function toggleToeslag(prefix){
+  const aan = !!document.getElementById(prefix+'-toeslag-aan')?.checked;
+  const wrap = document.getElementById(prefix+'-toeslag-wrap');
+  const inp = document.getElementById(prefix+'-toeslag-pct');
+  if(wrap) wrap.style.display = aan ? '' : 'none';
+  if(aan && inp && !inp.value) inp.value = '150';
+  if(prefix === 'eu') eigenaarUrenHerbereken(); else mobUrenHerbereken();
+}
+function _zetToeslagVeld(prefix, pct){
+  const cb = document.getElementById(prefix+'-toeslag-aan');
+  const inp = document.getElementById(prefix+'-toeslag-pct');
+  const wrap = document.getElementById(prefix+'-toeslag-wrap');
+  if(cb) cb.checked = pct > 0;
+  if(inp) inp.value = pct > 0 ? String(pct).replace('.',',') : '';
+  if(wrap) wrap.style.display = pct > 0 ? '' : 'none';
+}
+
 function _mobUrenVulEigenTarief(){
   const inp = document.getElementById('mob-uren-eigen-tarief');
   if(!inp) return;
@@ -292,7 +329,19 @@ function mobUrenTariefGewijzigd(){
   mobUrenHerbereken();
 }
 
+// Gekozen tarief incl. eventuele toeslag (basisTarief/basisLabel/toeslagPct erbij).
 function _mobUrenGekozenTarief(){
+  const g = _mobUrenBasisTarief();
+  if(!g) return null;
+  const pct = _leesToeslag('mob-uren');
+  g.basisTarief = g.tarief.bedrag || 0;
+  g.basisLabel  = g.tarief.label || '';
+  g.toeslagPct  = pct;
+  if(pct) g.tarief = { label: toeslagLabel(g.basisLabel, pct), bedrag: toeslagTarief(g.basisTarief, pct) };
+  return g;
+}
+
+function _mobUrenBasisTarief(){
   const oi = parseInt(document.getElementById('mob-uren-opdrachtgever')?.value);
   const opdr = _mobUrenOpdrachtgevers()[oi];
   if(!opdr) return null;
@@ -347,6 +396,11 @@ function mobSlaUrenOp(){
     status: 'ingediend',
     aangemaakt: new Date().toISOString()
   };
+  if(g.toeslagPct){
+    ingave.toeslagPct = g.toeslagPct;
+    ingave.basisTarief = g.basisTarief;
+    ingave.basisLabel = g.basisLabel;
+  }
 
   if(!DB.uren) DB.uren = [];
   DB.uren.push(ingave);
@@ -355,9 +409,11 @@ function mobSlaUrenOp(){
   slaUrenOpCloud(ingave);
 
   toast('Uren ingediend.','success');
-  // Formulier deels resetten — datum en opdrachtgever laten staan voor snel volgende ingave
+  // Formulier deels resetten — datum en opdrachtgever laten staan voor snel volgende ingave.
+  // Toeslag gaat ook uit: anders krijgt de volgende gewone dienst per ongeluk 150%.
   document.getElementById('mob-uren-aantal').value = '';
   document.getElementById('mob-uren-notitie').value = '';
+  _zetToeslagVeld('mob-uren', 0);
   mobUrenHerbereken();
   renderMobUrenLijst();
 }
@@ -606,8 +662,10 @@ function openEigenaarUrenModal(editId){
     if(datumEl) datumEl.value = bestaand.datum || '';
     document.getElementById('eu-uren').value = bestaand.uren != null ? String(bestaand.uren).replace('.',',') : '';
     document.getElementById('eu-notitie').value = bestaand.notitie || '';
-    // Tarief-optie zoeken op opdrachtgever + label (flexibele entry: val terug op opdrachtgever)
-    let matchIdx = opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever && o.tariefLabel===bestaand.tariefLabel);
+    // Tarief-optie zoeken op opdrachtgever + label (flexibele entry: val terug op opdrachtgever).
+    // Bij een toeslag-ingave staat het oorspronkelijke label in basisLabel.
+    const zoekLabel = bestaand.toeslagPct ? bestaand.basisLabel : bestaand.tariefLabel;
+    let matchIdx = opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever && o.tariefLabel===zoekLabel);
     if(matchIdx < 0) matchIdx = opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever);
     if(matchIdx >= 0) tarSelect.value = matchIdx;
   } else {
@@ -615,7 +673,11 @@ function openEigenaarUrenModal(editId){
     document.getElementById('eu-uren').value = '';
     document.getElementById('eu-notitie').value = '';
   }
-  _euSyncEigenTarief(isEdit && bestaand ? bestaand.tariefBedrag : null);
+  // Eigen-tariefveld toont het tarief zónder toeslag; de toeslag komt in zijn eigen veld.
+  _euSyncEigenTarief(isEdit && bestaand
+    ? (bestaand.toeslagPct ? bestaand.basisTarief : bestaand.tariefBedrag)
+    : null);
+  _zetToeslagVeld('eu', isEdit && bestaand ? (parseFloat(bestaand.toeslagPct)||0) : 0);
   eigenaarUrenHerbereken();
   openModal('modal-eigenaar-uren');
 }
@@ -646,9 +708,10 @@ function eigenaarUrenHerbereken(){
   const idx = parseInt(tarSelect?.value||'0');
   const tarief = opties[idx] || {};
   const uren = parseDecimaalInvoer(document.getElementById('eu-uren')?.value);
-  const perEenheid = tarief.flexibel
+  const basis = tarief.flexibel
     ? parseDecimaalInvoer(document.getElementById('eu-eigen-tarief')?.value)
     : (tarief.tariefBedrag||0);
+  const perEenheid = toeslagTarief(basis, _leesToeslag('eu'));
   const bedrag = Math.round(uren * perEenheid * 100) / 100;
   const el = document.getElementById('eu-bedrag-preview');
   if(el) el.textContent = '€ ' + bedrag.toFixed(2).replace('.',',');
@@ -686,6 +749,17 @@ function eigenaarVoegUrenToe(){
     if(tariefBedrag !== tarief.tariefBedrag) tariefLabel = 'Eigen tarief';
   }
 
+  // Toeslag bovenop het (vaste of eigen) tarief. De drie toeslagvelden gaan bij
+  // bewerken ALTIJD mee: updateUrenItem merget, dus een weggehaalde toeslag moet
+  // expliciet op 0 gezet worden, anders blijft het oude percentage op de ingave staan.
+  const toeslagPct  = _leesToeslag('eu');
+  const basisTarief = tariefBedrag;
+  const basisLabel  = toeslagPct ? tariefLabel : '';
+  if(toeslagPct){
+    tariefBedrag = toeslagTarief(basisTarief, toeslagPct);
+    tariefLabel  = toeslagLabel(basisLabel, toeslagPct);
+  }
+
   const bedrag = Math.round(uren * tariefBedrag * 100) / 100;
   const eenheid = tarief.eenheid === 'dag' ? 'dag' : 'uur';
   // Uren gaan alleen via de losse cloud-write, niet via save() — offline zou de
@@ -696,9 +770,10 @@ function eigenaarVoegUrenToe(){
     // Bewerken
     const entry = (DB.uren||[]).find(u=>u.id===editId);
     if(!entry){ toast('Uren-entry niet gevonden.','error'); return; }
-    Object.assign(entry, { datum, wie, opdrachtgever: tarief.opdrachtgever, eenheid, tariefLabel, tariefBedrag, uren, bedrag, notitie });
+    const velden = { datum, wie, opdrachtgever: tarief.opdrachtgever, eenheid, tariefLabel, tariefBedrag, uren, bedrag, notitie, toeslagPct, basisTarief, basisLabel };
+    Object.assign(entry, velden);
     localStorage.setItem(storageKey(), JSON.stringify(DB));
-    _urenCloudWrite(fb=>fb.updateUrenItem(huidigBedrijf, editId, JSON.stringify({ datum, wie, opdrachtgever: tarief.opdrachtgever, eenheid, tariefLabel, tariefBedrag, uren, bedrag, notitie })), 'Opslaan mislukt — probeer opnieuw.');
+    _urenCloudWrite(fb=>fb.updateUrenItem(huidigBedrijf, editId, JSON.stringify(velden)), 'Opslaan mislukt — probeer opnieuw.');
     closeModal('modal-eigenaar-uren');
     if(isEigenaarView) renderUrenoverzicht(); else renderMobUrenLijst();
     toast('Uren bijgewerkt.','success');
@@ -716,6 +791,7 @@ function eigenaarVoegUrenToe(){
     status: isEigenaarView ? 'goedgekeurd' : 'ingediend',
     aangemaakt: new Date().toISOString()
   };
+  if(toeslagPct) Object.assign(ingave, { toeslagPct, basisTarief, basisLabel });
   if(!DB.uren) DB.uren = [];
   DB.uren.push(ingave);
   localStorage.setItem(storageKey(), JSON.stringify(DB));
@@ -886,7 +962,11 @@ async function maakUrenFactuur(opdrEnc){
   let regelLijst;
   if(perDienst){
     regelLijst = items.map(u=>({
-      label: u.notitie || u.tariefLabel || eInfo.gewerkt,
+      // Notitie vervangt het tarieflabel — bij een toeslag moet die er dan wél bij,
+      // anders ziet de klant alleen een hoger uurtarief zonder uitleg.
+      label: u.notitie
+        ? (u.toeslagPct ? toeslagLabel(u.notitie, u.toeslagPct) : u.notitie)
+        : (u.tariefLabel || eInfo.gewerkt),
       datum: u.datum || '',
       tarief: parseFloat(u.tariefBedrag)||0,
       uren: parseFloat(u.uren)||0,

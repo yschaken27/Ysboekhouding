@@ -248,6 +248,17 @@
       <input type="text" id="mob-uren-aantal" placeholder="0" inputmode="decimal" autocomplete="off" oninput="mobUrenHerbereken()">
     </div>
 
+    <!-- Toeslag (nachtdienst/feestdag) — toggleToeslag() in kassier.js -->
+    <div class="mob-notities-field">
+      <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin-bottom:0;">
+        <input type="checkbox" id="mob-uren-toeslag-aan" onchange="toggleToeslag('mob-uren')" style="width:auto;"> Toeslag (bijv. nachtdienst of feestdag)
+      </label>
+      <div id="mob-uren-toeslag-wrap" style="display:none;margin-top:12px;">
+        <label>Percentage van het tarief (150 = tarief × 1,5)</label>
+        <input type="text" id="mob-uren-toeslag-pct" placeholder="150" inputmode="decimal" autocomplete="off" oninput="mobUrenHerbereken()">
+      </div>
+    </div>
+
     <!-- Bedrag indicator -->
     <div style="background:var(--surface2);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
       <span style="font-size:14px;color:var(--text-mid);">Bedrag</span>
@@ -1124,6 +1135,15 @@
       <div id="eu-eigen-tarief-wrap" style="display:none;">
         <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Tarief (€)</label>
         <input type="text" id="eu-eigen-tarief" placeholder="0,00" inputmode="decimal" autocomplete="off" oninput="eigenaarUrenHerbereken()" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:14px;box-sizing:border-box;">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-dim);display:flex;gap:6px;align-items:center;cursor:pointer;">
+          <input type="checkbox" id="eu-toeslag-aan" onchange="toggleToeslag('eu')" style="width:auto;"> Toeslag (bijv. nachtdienst of feestdag)
+        </label>
+        <div id="eu-toeslag-wrap" style="display:none;margin-top:6px;">
+          <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Percentage van het tarief (150 = tarief × 1,5)</label>
+          <input type="text" id="eu-toeslag-pct" placeholder="150" inputmode="decimal" autocomplete="off" oninput="eigenaarUrenHerbereken()" style="width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:14px;box-sizing:border-box;">
+        </div>
       </div>
       <div>
         <label style="font-size:12px;color:var(--text-dim);display:block;margin-bottom:4px;">Notitie (optioneel)</label>
