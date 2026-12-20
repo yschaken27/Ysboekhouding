@@ -513,6 +513,17 @@ function mobBouwNav(){
   if(actieveKnop) actieveKnop.classList.add('active');
 }
 
+// Bedrijfsnaam onder de paginatitel. Met meer dan één bedrijf is het een knop die de
+// bedrijfskiezer opent (mobKiesAnderBedrijf, auth.js), anders een rustig label.
+function mobToonBedrijfInHeader(){
+  const el = document.getElementById('mob-topbar-bedrijf');
+  if(!el) return;
+  const kanWisselen = (typeof _kiezerBedrijven !== 'undefined') && _kiezerBedrijven.length > 1;
+  el.textContent = getBedrijfWeergavenaam(huidigBedrijf) + (kanWisselen ? ' ▾' : '');
+  el.disabled = !kanWisselen;
+  el.title = kanWisselen ? 'Ander bedrijf kiezen' : '';
+}
+
 function mobNav(tab){
   const allTabs = ['dashboard','kassa','uren','facturen','uploads','overzichten'];
   allTabs.forEach(t=>{
@@ -696,7 +707,11 @@ function renderMobDashboard(){
   const hoogste = Math.max(0, ...maanden.map(x=>x.excl));
   const chart = document.getElementById('mob-maand-chart');
   if(chart){
-    chart.innerHTML = maanden.map(x=>{
+    // Geen omzet in deze zes maanden: geen groot leeg vlak met nullen, maar een korte
+    // melding. De maandknoppen blijven (compact) staan om een maand te kiezen.
+    const leeg = hoogste <= 0;
+    chart.classList.toggle('leeg', leeg);
+    chart.innerHTML = (leeg ? '<div class="mob-maand-leeg">Nog geen omzet in deze maanden.</div>' : '') + maanden.map(x=>{
       const h = x.excl > 0 && hoogste > 0 ? Math.max(4, Math.round(x.excl/hoogste*100)) : 3;
       return `<button class="mob-maand-col${x.m===_mobMaand?' sel':''}" onclick="mobKiesMaand(${x.m})"${x.toekomst?' disabled':''}>` +
         `<span class="mob-maand-val">${x.toekomst ? '–' : _mobKortBedrag(x.excl)}</span>` +
@@ -732,10 +747,6 @@ function renderMobDashboard(){
   if(nettoEl){
     nettoEl.className = 'mob-stat-val ' + (netto>=0?'green':'red');
   }
-
-  // Topbar sub
-  const subEl = document.getElementById('mob-topbar-sub');
-  if(subEl) subEl.textContent = _actieveKassier?.naam||'';
 
   // BTW per kwartaal: alleen met module 'btw' (aan te vinken per gebruiker).
   const btwSectie = document.getElementById('mob-btw-sectie');
@@ -1087,12 +1098,27 @@ window.addEventListener('resize', ()=>{
   if(document.getElementById('mob-factuur-viewer')?.classList.contains('open')) _mobSchaalFactuur();
 });
 
+// Sales-formulier open/dicht. Zonder argument wisselen, met true/false vastzetten.
+function mobToggleSalesForm(open){
+  const form = document.getElementById('mob-sales-form');
+  const btn = document.getElementById('mob-sales-open-btn');
+  if(!form) return;
+  const toon = (typeof open === 'boolean') ? open : form.hidden;
+  form.hidden = !toon;
+  if(btn){
+    btn.textContent = toon ? 'Sluiten' : '+ Sales invullen';
+    btn.setAttribute('aria-expanded', String(toon));
+  }
+}
+
 function _renderMobFacturenIntern(){
   const modules = mobGetModules();
   const salesSectie = document.getElementById('mob-sales-sectie');
   if(salesSectie){
     salesSectie.style.display = modules.includes('sales') ? '' : 'none';
     if(modules.includes('sales')) renderMobSales();
+    // Zonder factuurlijsten is het formulier het enige op dit tabblad: dan open.
+    if(modules.includes('sales') && !modules.includes('facturen')) mobToggleSalesForm(true);
   }
   // De factuurlijsten tonen bedrijfsfacturen; wie alleen 'sales' heeft, ziet ze niet.
   const lijstenEl = document.getElementById('mob-facturen-lijsten');
@@ -1566,7 +1592,7 @@ function mobOpenDetail(id){
   const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
   let regelsHTML = '';
   if(l.categorieen?.length){
-    regelsHTML += '<div style="margin-top:16px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.35);margin-bottom:8px;">Diensten</div>';
+    regelsHTML += '<div class="mob-section-title" style="margin:16px 0 8px;">Diensten</div>';
     l.categorieen.forEach(c=>{
       if((parseFloat(c.contant)||0)+(parseFloat(c.pin)||0)>0){
         regelsHTML += '<div class="mob-detail-row"><span>'+c.naam+'</span><span>'+fmt((parseFloat(c.contant)||0)+(parseFloat(c.pin)||0))+'</span></div>';

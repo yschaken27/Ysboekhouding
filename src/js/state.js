@@ -954,11 +954,14 @@ async function laadGebruikersInDB(){
 // ============================================================
 // BEDRIJVEN — cloud + lokaal
 // ============================================================
-// Gedeelde kern van een bedrijfswissel. ELK pad dat huidigBedrijf wijzigt MOET hier
-// doorheen — anders wordt de flushSave-garantie uit punt 15 omzeild en kan een net
-// gemaakte wijziging verloren gaan of in het verkeerde bedrijf belanden. De aanroepers
-// verschillen alleen in wat ze daarna op het scherm doen.
-async function _wisselBedrijfKern(naam){
+// Gedeelde kern van een bedrijfswissel. ELK pad dat midden in een sessie huidigBedrijf
+// wijzigt MOET door _verlaatHuidigBedrijf() — anders wordt de flushSave-garantie uit punt 15
+// omzeild en kan een net gemaakte wijziging verloren gaan of in het verkeerde bedrijf
+// belanden. Eigenaar: _wisselBedrijfKern(); kassier-app: kiesBedrijfNaLogin() (auth.js).
+// Eerste helft van elke bedrijfswissel, ook die vanuit de kassier-app (kiesBedrijfNaLogin):
+// opslaan afronden, listeners stoppen, DB leeg. Geeft {kassiers} terug, of null als er nog
+// onopgeslagen wijzigingen zijn — dan NIET wisselen (DB en huidigBedrijf onaangeroerd).
+async function _verlaatHuidigBedrijf(){
   // Schrijf eerst alle nog niet verzonden wijzigingen van het HUIDIGE bedrijf weg en
   // wacht daarop. Pas daarna legen we DB en wisselen we. Zonder dit kon een net
   // gemaakte bewerking (bijv. verwerkte bankregels) verloren gaan bij het wisselen.
@@ -969,24 +972,30 @@ async function _wisselBedrijfKern(naam){
   if(_heeftOnbevestigdeSave()){
     toonSyncStatus('fout');
     toast('Er staan nog wijzigingen die niet in de cloud zijn opgeslagen. Wisselen kan zodra je weer online bent.','warning');
-    return false;
+    return null;
   }
   _stopCloudListeners();
   _stopCloudListeners = ()=>{};
-  // Kassiers zijn globaal — bewaar ze zodat loadLokaal() (per-bedrijf cache) ze niet wist.
-  // verwerkCloudData() vervangt ze zodra de cloud-lijst van het nieuwe bedrijf binnen is.
-  const _bewaardeKassiers = DB.kassiers ? [...DB.kassiers] : [];
+  // Kassiers zijn globaal — de aanroeper zet ze terug, zodat loadLokaal() (per-bedrijf
+  // cache) ze niet wist. verwerkCloudData() vervangt ze zodra de cloud-lijst binnen is.
+  const kassiers = DB.kassiers ? [...DB.kassiers] : [];
+  DB={ verkoop:[], inkoop:[], transacties:[], grootboek:[], regels:[], imports:[],
+       btwNotities:{}, profiel:{}, memoriaal:[], vasteActiva:[], kassalijsten:[], kassiers:[], uren:[],
+       editId:null, editType:null, koppelId:null,
+       csvRaw:[], csvHeaders:[], fVK:'', fsVK:'', fIK:'', fsIK:'', fT:'', fsT:'', huidigeBankId:null };
+  return { kassiers };
+}
+
+async function _wisselBedrijfKern(naam){
+  const verlaten = await _verlaatHuidigBedrijf(); // altijd eerst (#15)
+  if(!verlaten) return false;
   huidigBedrijf=naam;
   localStorage.setItem('ledger_actief_bedrijf', naam);
   // Alleen voor de sortering van de bedrijvenlijst — lokaal, buiten de cloud-save.
   // Staat hier ná de flushSave() hierboven; die volgorde mag nooit wijzigen (#15).
   _markeerBedrijfGeopend(naam);
-  DB={ verkoop:[], inkoop:[], transacties:[], grootboek:[], regels:[], imports:[],
-       btwNotities:{}, profiel:{}, memoriaal:[], vasteActiva:[], kassalijsten:[], kassiers:[], uren:[],
-       editId:null, editType:null, koppelId:null,
-       csvRaw:[], csvHeaders:[], fVK:'', fsVK:'', fIK:'', fsIK:'', fT:'', fsT:'', huidigeBankId:null };
   load(); // loadLokaal() kan DB.kassiers overschrijven met stale per-bedrijf data
-  DB.kassiers = _bewaardeKassiers; // herstel globale kassiers (verwerkCloudData vervangt ze zodra de cloud vuurt)
+  DB.kassiers = verlaten.kassiers; // herstel globale kassiers (verwerkCloudData vervangt ze zodra de cloud vuurt)
   const el=document.getElementById('sidebar-bedrijf-naam');
   if(el) el.textContent=getBedrijfWeergavenaam(naam);
 }

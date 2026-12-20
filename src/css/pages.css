@@ -288,7 +288,28 @@ body.kassier-mobiel {
 }
 body.kassier-mobiel .mob-topbar { display: flex; }
 .mob-topbar-left h1 { font-size: 18px; font-weight: 700; margin: 0; color: #fff; }
-.mob-topbar-left p { font-size: 11px; color: rgba(255,255,255,0.45); margin: 0; }
+.mob-topbar-left { min-width: 0; }
+/* Bedrijfsnaam onder de titel: knop als er gewisseld kan worden, anders een label. */
+.mob-topbar-bedrijf {
+  display: block;
+  max-width: 100%;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: #93c5fd;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mob-topbar-bedrijf:disabled { color: rgba(255,255,255,0.6); cursor: default; }
+body.kassier-mobiel .mob-topbar-bedrijf { min-height: 0 !important; }
 .mob-uitlog-btn {
   background: rgba(255,255,255,0.1);
   border: 1px solid rgba(255,255,255,0.15);
@@ -325,20 +346,16 @@ body.kassier-mobiel .mob-bottom-nav { display: flex; }
   font-family: inherit;
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   -webkit-tap-highlight-color: transparent;
   transition: color 0.15s;
 }
 .mob-nav-btn .mob-nav-icon { font-size: 20px; line-height: 1; opacity: 0.55; transition: opacity 0.15s; }
 .mob-nav-btn.active { color: #60a5fa; }
 .mob-nav-btn.active .mob-nav-icon { opacity: 1; }
-/* Gewone schrijfwijze: met 6 tabs liepen de labels in hoofdletters tegen elkaar.
+/* Met 6 tabs liepen de labels tegen elkaar: iets kleiner en rustiger.
    Actieve tab: een streepje bovenaan, zodat hij ook zonder kleur te herkennen is. */
 body.kassier-mobiel .mob-nav-btn {
-  text-transform: none;
-  letter-spacing: 0;
   font-size: 11px;
   font-weight: 500;
   color: rgba(255,255,255,0.5);
@@ -455,10 +472,8 @@ body.kassier-mobiel .app { display: none !important; }
   border-radius: 50%;
 }
 .mob-main-card-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: rgba(255,255,255,0.6);
   margin-bottom: 8px;
 }
@@ -489,11 +504,9 @@ body.kassier-mobiel .app { display: none !important; }
   border: 1px solid rgba(255,255,255,0.06);
 }
 .mob-stat-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   margin-bottom: 8px;
 }
 .mob-stat-val {
@@ -508,7 +521,7 @@ body.kassier-mobiel .app { display: none !important; }
 .mob-stat-val.blue { color: #60a5fa; }
 .mob-stat-sub {
   font-size: 11px;
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.6);
   margin-top: 6px;
 }
 
@@ -556,11 +569,18 @@ body.kassier-mobiel .app { display: none !important; }
 }
 .mob-maand-naam {
   font-size: 11px;
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.6);
 }
 .mob-maand-col.sel .mob-maand-bar { opacity: 1; }
 .mob-maand-col.sel .mob-maand-val,
 .mob-maand-col.sel .mob-maand-naam { color: #fff; }
+/* Lege grafiek: alleen de melding plus een compacte rij maandknoppen. */
+.mob-maand-chart.leeg { flex-wrap: wrap; align-items: center; row-gap: 12px; }
+.mob-maand-leeg { flex-basis: 100%; font-size: 14px; color: rgba(255,255,255,0.6); padding: 4px 4px 0; }
+.mob-maand-chart.leeg .mob-maand-col { height: auto; padding: 8px 0; border-radius: 8px; }
+.mob-maand-chart.leeg .mob-maand-val,
+.mob-maand-chart.leeg .mob-maand-bar { display: none; }
+.mob-maand-chart.leeg .mob-maand-col.sel { background: rgba(59,130,246,0.25); }
 
 /* BTW per kwartaal (dashboard-blok, module 'btw') */
 .mob-btw-grid {
@@ -585,9 +605,7 @@ body.kassier-mobiel .app { display: none !important; }
 .mob-btw-kw {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
 }
 .mob-btw-bedrag {
   font-size: 18px;
@@ -632,7 +650,7 @@ body.kassier-mobiel .app { display: none !important; }
 .mob-btw-rij small {
   display: block;
   font-size: 11px;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   margin-top: 2px;
 }
 .mob-btw-rij.totaal { border-top-color: rgba(255,255,255,0.18); font-weight: 700; color: #fff; }
@@ -645,18 +663,16 @@ body.kassier-mobiel .app { display: none !important; }
 }
 .mob-btw-noot {
   font-size: 11px;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   text-align: center;
   margin: 10px 0 20px;
 }
 
 /* Sectie titel */
 .mob-section-title {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   margin: 20px 0 12px;
 }
 
@@ -673,15 +689,13 @@ body.kassier-mobiel .app { display: none !important; }
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.mob-lijst-datum { font-size: 12px; color: rgba(255,255,255,0.4); margin-bottom: 3px; }
+.mob-lijst-datum { font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 3px; }
 .mob-lijst-bedrag { font-size: 18px; font-weight: 700; color: #fff; }
 .mob-lijst-status {
   font-size: 11px;
   font-weight: 700;
   padding: 5px 12px;
   border-radius: 20px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .mob-lijst-status.open { background: rgba(251,191,36,0.15); color: #fbbf24; }
 .mob-lijst-status.goed { background: rgba(52,211,153,0.15); color: #34d399; }
@@ -742,7 +756,23 @@ body.kassier-mobiel .app { display: none !important; }
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
+  margin-top: 10px;
 }
+.mob-sales-form[hidden] { display: none; } /* display:flex hierboven negeert anders [hidden] */
+.mob-sales-open-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px dashed rgba(96,165,250,0.5);
+  background: rgba(59,130,246,0.1);
+  color: #93c5fd;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mob-sales-open-btn[aria-expanded="true"] { border-style: solid; background: transparent; color: rgba(255,255,255,0.7); }
 .mob-sales-lbl {
   font-size: 12px;
   color: rgba(255,255,255,0.5);
@@ -844,11 +874,9 @@ body.kassier-mobiel .app { display: none !important; }
   border: 1px solid rgba(255,255,255,0.06);
 }
 .mob-kassa-header-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   margin-bottom: 6px;
 }
 .mob-kassa-totaal {
@@ -860,7 +888,7 @@ body.kassier-mobiel .app { display: none !important; }
 }
 .mob-kassa-sub {
   font-size: 13px;
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.6);
   margin-top: 4px;
 }
 
@@ -946,11 +974,9 @@ body.kassier-mobiel .app { display: none !important; }
   border: 1px solid rgba(255,255,255,0.06);
 }
 .mob-saldo-field label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   display: block;
   margin-bottom: 6px;
 }
@@ -977,11 +1003,9 @@ body.kassier-mobiel .app { display: none !important; }
   margin-bottom: 16px;
 }
 .mob-notities-field label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.35);
+  color: rgba(255,255,255,0.6);
   display: block;
   margin-bottom: 8px;
 }
@@ -1186,7 +1210,7 @@ body.kassier-mobiel .mob-kassa-totaal {
   font-size: 14px;
 }
 .mob-detail-row:last-child { border-bottom: none; }
-.mob-detail-row span:first-child { color: rgba(255,255,255,0.4); }
+.mob-detail-row span:first-child { color: rgba(255,255,255,0.6); }
 .mob-detail-row span:last-child { font-weight: 600; color: #fff; }
 
 /* Overzichten filter */
@@ -1209,9 +1233,7 @@ body.kassier-mobiel .mob-kassa-totaal {
   border: 1px solid rgba(255,255,255,0.1);
   cursor: pointer;
   background: transparent;
-  color: rgba(255,255,255,0.4);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: rgba(255,255,255,0.6);
   -webkit-tap-highlight-color: transparent;
 }
 .mob-filter-pill.active {

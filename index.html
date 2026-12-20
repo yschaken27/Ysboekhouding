@@ -69,7 +69,8 @@
 <div class="mob-topbar" id="mob-topbar">
   <div class="mob-topbar-left">
     <h1 id="mob-topbar-naam">Dashboard</h1>
-    <p id="mob-topbar-sub"></p>
+    <!-- Bedrijfsnaam; met meerdere bedrijven opent een tik de kiezer (mobToonBedrijfInHeader) -->
+    <button type="button" id="mob-topbar-bedrijf" class="mob-topbar-bedrijf" onclick="mobKiesAnderBedrijf()" disabled></button>
   </div>
   <button class="mob-uitlog-btn" onclick="uitloggen()">Uitloggen</button>
 </div>
@@ -288,8 +289,10 @@
   <div id="mob-page-facturen" class="mob-page">
     <!-- SALES INVULLEN — alleen met module 'sales' (renderMobSales in kassier.js) -->
     <div id="mob-sales-sectie" style="display:none;margin-bottom:20px;">
-      <div class="mob-section-title">Sales invullen</div>
-      <div class="mob-sales-form">
+      <!-- Formulier ingeklapt achter deze knop (mobToggleSalesForm), zodat de facturen
+           niet onder een groot formulier verdwijnen. Alleen-sales: staat open. -->
+      <button type="button" id="mob-sales-open-btn" class="mob-sales-open-btn" onclick="mobToggleSalesForm()" aria-expanded="false" aria-controls="mob-sales-form">+ Sales invullen</button>
+      <div class="mob-sales-form" id="mob-sales-form" hidden>
         <label class="mob-sales-lbl" for="mob-sales-opdrachtgever">Opdrachtgever</label>
         <select id="mob-sales-opdrachtgever" class="mob-sales-input"></select>
         <label class="mob-sales-lbl" for="mob-sales-maand">Maand</label>
@@ -306,14 +309,14 @@
 
     <!-- FACTUURLIJSTEN — alleen met module 'facturen' -->
     <div id="mob-facturen-lijsten">
-      <div class="mob-section-title">Top klanten</div>
-      <div id="mob-top-klanten"></div>
-      <div class="mob-section-title" style="margin-top:20px;">Vervallen facturen</div>
+      <div class="mob-section-title">Vervallen facturen</div>
       <div id="mob-vervallen"></div>
       <div class="mob-section-title" style="margin-top:20px;">Open facturen</div>
       <div id="mob-open-facturen"></div>
       <div class="mob-section-title" style="margin-top:20px;">Betaalde facturen</div>
       <div id="mob-betaald"></div>
+      <div class="mob-section-title" style="margin-top:20px;">Top klanten</div>
+      <div id="mob-top-klanten"></div>
     </div>
   </div>
 
@@ -470,6 +473,7 @@
       <div id="login-bedrijf-kiezer-sub" style="font-size:12px;color:var(--text-mid);margin-bottom:16px;">Welke administratie wil je openen?</div>
       <div id="login-bedrijf-kiezer-lijst" style="display:flex;flex-direction:column;gap:10px;"></div>
       <div id="login-bedrijf-kiezer-leeg" style="display:none;font-size:13px;color:var(--text-mid);margin-top:12px;"></div>
+      <button id="login-bedrijf-kiezer-terug" onclick="sluitBedrijfsKiezer()" class="btn btn-primary" style="display:none;width:100%;margin-top:16px;padding:12px;justify-content:center;text-align:center;">Terug zonder te wisselen</button>
       <button onclick="uitloggen()" style="background:none;border:none;color:var(--text-dim);font-size:13px;cursor:pointer;margin-top:16px;">← Uitloggen</button>
     </div>
 

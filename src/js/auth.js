@@ -4,6 +4,12 @@
 let _loginRol = null; // 'eigenaar' of 'kassier'
 let _actieveKassier = null;
 let _toegankelijkeRol = null;
+// De bedrijven uit de laatste bedrijfskiezer — de kassier-app toont alleen een
+// wisselknop als dit er meer dan één zijn (mobToonBedrijfInHeader, activa.js).
+let _kiezerBedrijven = [];
+// Telt sessies: uitloggen() hoogt hem op. Een kiesBedrijfNaLogin die tijdens zijn awaits
+// een uitlog meemaakte, stopt daarop — anders opende hij de app zonder sessie (als eigenaar).
+let _sessieNr = 0;
 
 // Dedupliceert een kassier-array op e-mailadres (laatste entry wint bij duplicaat-id).
 // Voorkomt dat dezelfde persoon met twee verschillende `id`s in de lijst belandt
@@ -204,6 +210,10 @@ async function _bepaalToegankelijkeBedrijven(email){
 // herladen, kassier.js). Na handmatig inloggen blijft de kiezer altijd staan.
 async function toonBedrijfsKiezer(email, opties){
   _toegankelijkeRol = null;
+  // Eerst weg; pas na het laden weer tonen als er een sessie is (anders kon hij blijven
+  // staan na uitloggen en de overlay sluiten zonder login).
+  const terugBtn = document.getElementById('login-bedrijf-kiezer-terug');
+  if(terugBtn) terugBtn.style.display = 'none';
   const sub = document.getElementById('login-bedrijf-kiezer-sub');
   const lijstEl = document.getElementById('login-bedrijf-kiezer-lijst');
   const leegEl = document.getElementById('login-bedrijf-kiezer-leeg');
@@ -213,6 +223,9 @@ async function toonBedrijfsKiezer(email, opties){
 
   const res = await _bepaalToegankelijkeBedrijven(email);
   _toegankelijkeRol = res.rol;
+  _kiezerBedrijven = res.bedrijven.slice();
+  // Geopend vanuit de app (al ingelogd): terug kunnen zonder te wisselen.
+  if(terugBtn) terugBtn.style.display = _loginRol ? '' : 'none';
 
   // Laad profielnamen voor bedrijven die nog niet in de map staan
   // (kassiers kunnen niet de volledige bedrijvenlijst ophalen, dus dit
@@ -261,6 +274,22 @@ async function toonBedrijfsKiezer(email, opties){
   }
 }
 
+// Kassier-app: de bedrijfskiezer openen om van bedrijf te wisselen (tik op de bedrijfsnaam).
+function mobKiesAnderBedrijf(){
+  const email = window.FBAuth && FBAuth.currentEmail && FBAuth.currentEmail();
+  if(!email || !_loginRol) return;
+  const overlay = document.getElementById('login-overlay');
+  if(overlay) overlay.style.display = 'flex';
+  toonBedrijfsKiezer(String(email).toLowerCase());
+}
+// Kiezer dicht zonder te wisselen; _toegankelijkeRol terug (toonBedrijfsKiezer leegt hem even).
+function sluitBedrijfsKiezer(){
+  if(!_loginRol) return; // zonder sessie blijft de kiezer staan
+  const overlay = document.getElementById('login-overlay');
+  if(overlay) overlay.style.display = 'none';
+  if(_loginRol) _toegankelijkeRol = _loginRol;
+}
+
 // De gebruiker koos een bedrijf in de kiezer → log werkelijk in.
 // Eén tegelijk: bij automatisch openen (sessieherstel) staat de knop al in beeld
 // tijdens de awaits; een klik erop startte anders een tweede load() en dubbele toast.
@@ -273,7 +302,19 @@ async function kiesBedrijfNaLogin(bedrijf){
 }
 // Hergebruikt dezelfde "ingelogd"-stappen als de oude PIN-flow.
 async function _kiesBedrijfNaLoginKern(bedrijf){
-  const rol = _toegankelijkeRol || 'eigenaar';
+  // Al ingelogd = wisselen vanuit de kassier-app (mobKiesAnderBedrijf). Hetzelfde bedrijf:
+  // alleen de kiezer dicht — nog een load() zou een tweede cloud-listener starten. Een ander
+  // bedrijf: eerst het huidige veilig verlaten (opslaan, listeners stoppen, DB leeg; #15).
+  const wissel = !!_loginRol;
+  const sessie = _sessieNr;
+  if(wissel){
+    if(bedrijf === huidigBedrijf){ sluitBedrijfsKiezer(); return; }
+    const verlaten = await _verlaatHuidigBedrijf();
+    if(!verlaten || sessie !== _sessieNr) return;
+    DB.kassiers = verlaten.kassiers;
+  }
+  // Bij wisselen blijft de rol die van de sessie (de kiezer zet _toegankelijkeRol even op null).
+  const rol = wissel ? _loginRol : (_toegankelijkeRol || 'eigenaar');
   _loginRol = (rol === 'kassier') ? 'kassier' : 'eigenaar';
 
   if(_loginRol === 'kassier'){
@@ -312,6 +353,7 @@ async function _kiesBedrijfNaLoginKern(bedrijf){
   // load() tekent de pagina's; wacht tot hun HTML er is (ui.js). Mislukt het laden,
   // dan toch door — inloggen mag daar niet op vastlopen.
   try{ await window._paginasKlaar; }catch(e){ console.warn('Pagina\'s laden mislukt:', e); }
+  if(sessie !== _sessieNr) return; // tijdens het laden uitgelogd: niets openen
   load();
   // Firebase wint: het bedrijfsdocument bevat per design de VOLLEDIGE
   // gebruikerslijst (slaKassiersOpCloud schrijft naar alle bedrijven), dus
@@ -335,7 +377,7 @@ async function _kiesBedrijfNaLoginKern(bedrijf){
   if(_loginRol === 'kassier'){
     const badge = document.getElementById('kassier-naam-badge');
     if(badge) badge.textContent = '👤 ' + _actieveKassier.naam;
-    toast('Welkom 👋','success');
+    toast(wissel ? 'Je zit nu in ' + getBedrijfWeergavenaam(bedrijf) : 'Welkom 👋','success');
   } else {
     toast('Ingelogd als eigenaar 🔑','success');
   }
@@ -543,6 +585,7 @@ function pasNavAanRol(){
   if(isKassier){
     // Altijd de volledige kassier-interface (dashboard, kassa, facturen, bonnen, lijsten)
     mobBouwNav();
+    mobToonBedrijfInHeader();
     const modules = _actieveKassier?.modules || ['dashboard','kassa','uploads'];
     // 'sales' is geen eigen tab maar zit in het Facturen-tabblad; 'btw' is een
     // blok op het dashboard (renderMobDashboard → _renderMobBtw).
@@ -580,6 +623,7 @@ async function _uitloggenKern(){
     // nog lopende write wordt losgekoppeld (state.js).
     _gooiOnbevestigdeSaveWeg();
   }
+  _sessieNr++;
   _loginRol = null;
   _toegankelijkeRol = null;
   document.body.classList.remove('kassier-mobiel');
