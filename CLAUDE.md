@@ -266,8 +266,22 @@ de module `kassa`.
    zet de cijfers klaar in een overzichtsdocument; klant-invoer loopt via Cloud Functions, nooit
    rechtstreeks in grootboek of facturen. Eerst fase 0–1 (backend veilig), dan pas de app.
 
-**Af sinds aug 2026:** wachtwoord-login (`inloggenMetWachtwoord`, `registrerenMetWachtwoord`,
-`wachtwoordResetten` in firebase-config.js) — magic-link is volledig verwijderd.
+**Af sinds aug 2026:** wachtwoord-login (`inloggenMetWachtwoord`, `wachtwoordResetten` in
+firebase-config.js) — magic-link is volledig verwijderd.
+
+## Accounts en uitnodigen (dec 2026)
+Klanten registreren zichzelf niet meer. De eigenaar voegt een gebruiker toe (`voegKassierToe`) →
+`FBAuth.nodigUit` roept de Cloud Function `maakAccount` aan (`functions/index.js`, regio europe-west1) en
+stuurt de wachtwoordmail. Wie via die link een wachtwoord kiest, heeft meteen een bevestigd adres.
+- **Elke login loopt via `naInloggen()`** (auth.js): niet bevestigd → bevestigscherm, anders de kiezer.
+  Na elke `await` in die flow eerst `_nogIngelogdAls(email)`: iemand kan intussen uitgelogd zijn.
+- **`behandelMailLink()`** vangt `?mode=…&oobCode=…` af vóór het sessieherstel (kassier.js). De code blijft
+  in de adresbalk tot hij gebruikt is, zodat verversen kan.
+- De functions eisen dat de eigenaar zelf een bevestigd adres heeft.
+- `syncToegangVoorEmail()` geeft `false` als er iets niet is weggeschreven; meld dan nooit succes.
+- **Proefdraaien zonder echte data:** `npm run emulator`, dan `npm run emulator:seed`, dan de app op localhost
+  met `?emulator` achter het adres. Zonder `?emulator` praat localhost met de ECHTE database.
+  `npm run test:functions` test de functions.
 
 ## Security rules
 De regels staan als `firestore.rules` en `storage.rules` in de repo. Ze zijn NIET automatisch

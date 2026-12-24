@@ -2210,16 +2210,17 @@ laadBijOpstarten();
 // komen van inloggen() zelf, die de bedrijfskiezer al toont — anders liep die dubbel.
 (function _herstelSessie(){
   function afhandelen(){
+    if(behandelMailLink()) return; // link uit een mail gaat voor
     try{
       let eersteMelding = true;
       firebase.auth().onAuthStateChanged(function(user){
         if(!eersteMelding) return;
         eersteMelding = false;
-        if(user && user.email && typeof toonBedrijfsKiezer === 'function'){
+        if(user && user.email && typeof naInloggen === 'function'){
           var overlay = document.getElementById('login-overlay');
           if(overlay && overlay.style.display !== 'none'){
             // Eén bedrijf (de meeste kassiers) → meteen openen, anders de kiezer
-            toonBedrijfsKiezer(user.email.toLowerCase(), {enkelDirectOpenen:true});
+            naInloggen(user.email.toLowerCase(), {enkelDirectOpenen:true});
           }
         }
       });

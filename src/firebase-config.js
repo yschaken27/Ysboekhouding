@@ -12,9 +12,38 @@
     messagingSenderId: "412388229605",
     appId: "1:412388229605:web:ea2b4fc84a68536706ef0c"
   };
+  // Proefdraaien op je eigen computer: met ?emulator achter het localhost-adres praat de app met de lokale
+  // emulator (npm run emulator) in plaats van met de echte database.
+  const _EMULATOR = ['localhost','127.0.0.1'].includes(location.hostname)
+    && new URLSearchParams(location.search).has('emulator');
+  if(_EMULATOR) _FB_CONFIG.projectId = 'demo-ys';
   firebase.initializeApp(_FB_CONFIG);
   const db      = firebase.firestore();
   const storage = firebase.storage();
+  firebase.auth().languageCode = 'nl'; // taal van de mails die Firebase verstuurt
+  if(_EMULATOR){
+    db.useEmulator('127.0.0.1', 8085);
+    firebase.auth().useEmulator('http://127.0.0.1:9099');
+    storage.useEmulator('127.0.0.1', 9199); // draait niet mee: uploaden mislukt dan, maar raakt nooit de echte bucket
+  }
+
+  // Cloud Function aanroepen (functions/index.js). Rechtstreeks met fetch volgens het
+  // "callable"-protocol, zodat er geen extra Firebase-script geladen hoeft te worden.
+  const _FUNCTIES_URL = _EMULATOR
+    ? 'http://127.0.0.1:5001/demo-ys/europe-west1/'
+    : 'https://europe-west1-' + _FB_CONFIG.projectId + '.cloudfunctions.net/';
+  async function _roepFunctie(naam, data){
+    const u = firebase.auth().currentUser;
+    if(!u) throw new Error('Je bent niet ingelogd.');
+    const antwoord = await fetch(_FUNCTIES_URL + naam, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + await u.getIdToken() },
+      body: JSON.stringify({ data: data }),
+    });
+    const json = await antwoord.json().catch(()=>({}));
+    if(!antwoord.ok || json.error) throw new Error((json.error && json.error.message) || 'Server gaf fout ' + antwoord.status);
+    return json.result;
+  }
 
   // ============================================================
   // AUTH — email + wachtwoord login
@@ -43,17 +72,40 @@
       return result.user && result.user.email ? result.user.email.toLowerCase() : adres;
     },
 
-    // Registreer een nieuw account met e-mailadres en wachtwoord.
-    // Voor kassiers die door de eigenaar op de toegangslijst zijn gezet maar
-    // nog geen Firebase Auth-account hebben (reset-mail werkt dan niet).
-    // Na registratie is de gebruiker direct ingelogd.
-    async registrerenMetWachtwoord(email, wachtwoord){
-      const adres = (email||'').trim().toLowerCase();
-      if(!adres || adres.indexOf('@') < 0) throw new Error('Ongeldig e-mailadres');
-      if(!wachtwoord || wachtwoord.length < 6) throw new Error('Wachtwoord moet minimaal 6 tekens zijn');
-      const result = await firebase.auth().createUserWithEmailAndPassword(adres, wachtwoord);
-      return result.user && result.user.email ? result.user.email.toLowerCase() : adres;
+    // Account voor een klant klaarzetten (alleen de eigenaar) en hem de mail sturen
+    // waarmee hij zijn wachtwoord kiest. Die link bevestigt meteen zijn e-mailadres.
+    async nodigUit(email){
+      await _roepFunctie('maakAccount', { email });
+      return this.wachtwoordResetten(email);
     },
+    // {email: 'geen' | 'open' | 'bevestigd'} — alleen de eigenaar.
+    async accountStatus(emails){
+      return (await _roepFunctie('accountStatus', { emails })).status;
+    },
+
+    // Is het e-mailadres van de ingelogde gebruiker bevestigd? Ververst zo nodig het
+    // token: de database kijkt naar het token, en dat loopt anders tot een uur achter.
+    async isBevestigd(){
+      const u = firebase.auth().currentUser;
+      if(!u) return false;
+      try{
+        if(!u.emailVerified) await u.reload();
+        if(u.emailVerified && !(await u.getIdTokenResult()).claims.email_verified) await u.getIdToken(true);
+      }catch(e){ console.warn('Bevestiging controleren mislukt (offline?):', e); }
+      return u.emailVerified;
+    },
+    // Wacht tot Firebase bij het opstarten weet of er nog een sessie is.
+    sessieKlaar(){
+      return new Promise(klaar=>{ const stop = firebase.auth().onAuthStateChanged(()=>{ stop(); klaar(); }); });
+    },
+    async stuurBevestiging(){
+      return firebase.auth().currentUser.sendEmailVerification();
+    },
+
+    // Links uit de mails van Firebase (?mode=…&oobCode=…), zie behandelMailLink (auth.js).
+    async emailBijWachtwoordLink(code){ return firebase.auth().verifyPasswordResetCode(code); },
+    async kiesWachtwoord(code, wachtwoord){ return firebase.auth().confirmPasswordReset(code, wachtwoord); },
+    async voltooiMailLink(code){ return firebase.auth().applyActionCode(code); },
 
     // Stuur een wachtwoord-reset mail (voor nieuwe of vergeten wachtwoorden).
     async wachtwoordResetten(email){

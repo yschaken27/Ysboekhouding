@@ -460,12 +460,40 @@
         style="width:100%;padding:14px;font-size:16px;border-radius:10px;border:2px solid var(--border);margin-bottom:10px;box-sizing:border-box;"
         onkeydown="if(event.key==='Enter') inloggen()">
       <button onclick="inloggen()" class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:10px;">Inloggen</button>
-      <div style="margin-top:10px;text-align:center;display:flex;justify-content:center;gap:16px;">
+      <div style="margin-top:10px;text-align:center;">
         <a href="#" onclick="wachtwoordVergeten();return false;" style="font-size:12px;color:var(--text-mid);text-decoration:underline;">Wachtwoord vergeten?</a>
-        <a href="#" onclick="registreren();return false;" style="font-size:12px;color:var(--text-mid);text-decoration:underline;">Nieuw? Account aanmaken</a>
       </div>
       <div id="login-status" style="font-size:13px;margin-top:10px;display:none;"></div>
+      <div style="font-size:12px;color:var(--text-mid);margin-top:16px;">Nog geen account? Vraag je boekhouder om een uitnodiging.</div>
     </div>
+
+    <!-- STAP: E-mailadres bevestigen (naInloggen in auth.js) -->
+    <div id="login-stap-bevestigen" style="display:none;">
+      <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;">Bevestig je e-mailadres</div>
+      <div style="font-size:13px;color:var(--text-mid);margin-bottom:16px;line-height:1.5;">Zo weten we zeker dat alleen jij bij je administratie kunt. Je hoeft dit maar één keer te doen. We sturen een link naar <strong id="login-bevestig-email" style="overflow-wrap:anywhere;"></strong>.</div>
+      <button id="login-bevestig-klaar" onclick="controleerBevestiging()" class="btn btn-primary" style="display:none;width:100%;padding:14px;font-size:16px;border-radius:10px;justify-content:center;margin-bottom:10px;">Ik heb op de link geklikt</button>
+      <button id="login-bevestig-stuur" onclick="stuurBevestigingsmail()" class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:10px;justify-content:center;">Stuur bevestigingsmail</button>
+      <div id="login-bevestig-status" role="status" style="font-size:13px;margin-top:10px;display:none;"></div>
+      <div style="margin-top:12px;display:flex;justify-content:center;gap:12px;">
+        <!-- "Later" weghalen zodra de live regels een bevestigd adres eisen (docs/app-roadmap.md, fase 1) -->
+        <button onclick="bevestigLater()" style="background:none;border:none;color:var(--text-mid);font-size:13px;cursor:pointer;text-decoration:underline;padding:8px;">Later</button>
+        <button onclick="uitloggen()" style="background:none;border:none;color:var(--text-mid);font-size:13px;cursor:pointer;text-decoration:underline;padding:8px;">Uitloggen</button>
+      </div>
+    </div>
+
+    <!-- STAP: Wachtwoord kiezen via de link uit de mail (behandelMailLink in auth.js) -->
+    <form id="login-stap-wachtwoord" style="display:none;" onsubmit="slaNieuwWachtwoordOp();return false;">
+      <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;">Kies je wachtwoord</div>
+      <div style="font-size:13px;color:var(--text-mid);margin-bottom:16px;line-height:1.5;">Hiermee log je voortaan in om je administratie te bekijken. Gebruik minimaal 8 tekens.</div>
+      <input id="login-nieuw-email" type="email" autocomplete="username" readonly aria-label="E-mailadres"
+        style="width:100%;padding:14px;font-size:16px;border-radius:10px;border:2px solid var(--border);margin-bottom:10px;box-sizing:border-box;background:var(--surface2);color:var(--text-mid);">
+      <input id="login-nieuw-ww" type="password" autocomplete="new-password" placeholder="Nieuw wachtwoord" aria-label="Nieuw wachtwoord"
+        style="width:100%;padding:14px;font-size:16px;border-radius:10px;border:2px solid var(--border);margin-bottom:10px;box-sizing:border-box;">
+      <input id="login-nieuw-ww2" type="password" autocomplete="new-password" placeholder="Herhaal wachtwoord" aria-label="Herhaal wachtwoord"
+        style="width:100%;padding:14px;font-size:16px;border-radius:10px;border:2px solid var(--border);margin-bottom:10px;box-sizing:border-box;">
+      <button id="login-nieuw-knop" type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:16px;border-radius:10px;justify-content:center;">Wachtwoord opslaan</button>
+      <div id="login-nieuw-status" role="status" style="font-size:13px;margin-top:10px;display:none;"></div>
+    </form>
 
     <!-- STAP: Bedrijf kiezen (na inloggen via e-mail) -->
     <div id="login-stap-bedrijf-kiezer" style="display:none;">
@@ -891,6 +919,12 @@
       <div style="margin-bottom:18px;">
         <div style="font-size:12px;font-weight:600;color:var(--text-mid);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">E-mailadres (inloggen)</div>
         <div id="gd-email-disp" style="font-size:13px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:var(--mono,monospace);"></div>
+      </div>
+
+      <!-- Account: status + (opnieuw) uitnodigen -->
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0 18px;">
+        <span id="gd-account-status"></span>
+        <button id="gd-uitnodigen" class="btn btn-secondary btn-sm" onclick="stuurUitnodiging()">Stuur wachtwoordmail</button>
       </div>
 
       <!-- Naam bewerken -->

@@ -59,9 +59,21 @@ bedrijvenlijst zonder uitleg. De eigenaar moet de klant buiten de app om vertell
    Scherm "Check je mail" met opnieuw-versturen-knop.
 4. Een Cloud Function koppelt de uitnodiging (toegangslijst + `bedrijven_toegang`) en markeert hem
    als gebruikt — de klant schrijft dat nooit zelf.
-5. Zonder uitnodiging: registreren kan niet meer vrij; het scherm zegt "Vraag je boekhouder om een
+5. (Zie de uitwerking hieronder.) Zonder uitnodiging: registreren kan niet meer vrij; het scherm zegt "Vraag je boekhouder om een
    uitnodiging". Bestaande klanten blijven gewoon inloggen.
 6. Status per gebruiker zichtbaar voor de eigenaar: uitgenodigd / account aangemaakt / bevestigd.
+
+**Gebouwd (25 dec 2026, branch `fase1-accounts`, nog niet live) — eenvoudiger dan hierboven:** geen
+uitnodigingscodes. De Cloud Function maakt het account aan, de klant krijgt de wachtwoordmail van Firebase
+en bevestigt daarmee meteen zijn adres. Toegang blijft via `syncToegangVoorEmail`.
+Volgorde om live te gaan (elke stap apart, met akkoord):
+1. Functions uitrollen (Blaze + budgetalarm nodig).
+2. `fase1-accounts` naar `main`; eigenaar bevestigt als eerste zijn eigen adres.
+3. Console → Authentication → Templates: actie-URL naar de app, zodat de link ons scherm opent
+   (tot die tijd werkt de standaardpagina van Firebase ook).
+4. Alle klanten bevestigen (status zichtbaar in Instellingen).
+5. Dan pas `fase1-verificatie-regels`: regels eisen een bevestigd adres; knop "Later" weghalen.
+6. Console: zelf registreren uitzetten, als die instelling er in dit project is.
 
 Let op: omdat klanten in de app een account kunnen aanmaken, eist Apple ook account verwijderen
 in de app (zit in fase 4).

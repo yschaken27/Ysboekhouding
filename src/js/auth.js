@@ -150,7 +150,7 @@ async function syncBedrijvenVanuitFirebase(){
 
 // Toon een specifieke login-stap, verberg de rest.
 function _toonLoginStap(id){
-  ['login-stap-rol','login-stap-bedrijf-kiezer'].forEach(function(s){
+  ['login-stap-rol','login-stap-bedrijf-kiezer','login-stap-bevestigen','login-stap-wachtwoord'].forEach(function(s){
     var el = document.getElementById(s);
     if(el) el.style.display = (s === id) ? 'block' : 'none';
   });
@@ -222,6 +222,7 @@ async function toonBedrijfsKiezer(email, opties){
   _toonLoginStap('login-stap-bedrijf-kiezer');
 
   const res = await _bepaalToegankelijkeBedrijven(email);
+  if(!_nogIngelogdAls(email)) return;
   _toegankelijkeRol = res.rol;
   _kiezerBedrijven = res.bedrijven.slice();
   // Geopend vanuit de app (al ingelogd): terug kunnen zonder te wisselen.
@@ -243,6 +244,7 @@ async function toonBedrijfsKiezer(email, opties){
     ));
   }
 
+  if(!_nogIngelogdAls(email)) return;
   if(sub){
     sub.textContent = res.rol === 'eigenaar'
       ? 'Je bent ingelogd als eigenaar. Kies welke administratie je wilt openen.'
@@ -409,7 +411,7 @@ async function inloggen(){
     const ingelogdAls = await FBAuth.inloggenMetWachtwoord(email, wachtwoord);
     toon('', '');
     status.style.display = 'none';
-    toonBedrijfsKiezer(ingelogdAls);
+    naInloggen(ingelogdAls);
   }catch(err){
     console.warn('Inloggen mislukt:', err);
     const code = err && err.code;
@@ -446,47 +448,154 @@ function wachtwoordVergeten(){
     });
 }
 
-// Registreren voor kassiers die door de eigenaar zijn toegevoegd maar nog
-// geen Firebase Auth-account hebben. Ze kiezen zelf een wachtwoord met de
-// gewone e-mail/wachtwoord-velden. Na registratie zijn ze direct ingelogd
-// en checkt toonBedrijfsKiezer() of hun e-mail op een toegangslijst staat —
-// zo niet, dan zien ze daar de melding om de eigenaar te vragen.
-async function registreren(){
-  const emailInp = document.getElementById('login-email');
-  const wachtwoordInp = document.getElementById('login-wachtwoord');
-  const status = document.getElementById('login-status');
-  const email = (emailInp && emailInp.value || '').trim().toLowerCase();
-  const wachtwoord = wachtwoordInp && wachtwoordInp.value || '';
-  function toon(tekst, kleur){
-    if(!status) return;
-    status.style.display = 'block';
-    status.style.color = kleur;
-    status.textContent = tekst;
+// ===== E-MAIL BEVESTIGEN EN WACHTWOORD KIEZEN =====
+function _loginMelding(id, tekst, kleur){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.style.display = tekst ? 'block' : 'none';
+  el.style.color = kleur || 'var(--text-mid)';
+  el.textContent = tekst || '';
+}
+
+// Elke login (ook sessieherstel) loopt hierlangs. Niet bevestigd → eerst het
+// bevestigscherm, anders meteen de bedrijfskiezer.
+let _naInloggenOpties = null;
+// Is dit na het wachten nog dezelfde login? Uitgelogd (of sessie verlopen, bv. omdat
+// elders een nieuw wachtwoord is gekozen) → inlogscherm. Ander account → niets doen,
+// dat account tekent zijn eigen scherm.
+function _nogIngelogdAls(email){
+  const nu = FBAuth.currentEmail();
+  if(nu && nu === email) return true;
+  if(!nu){
+    _toonLoginStap('login-stap-rol');
+    _loginMelding('login-status', 'Je bent uitgelogd. Log opnieuw in.');
   }
-  if(!email || email.indexOf('@') < 0){
-    toon('Vul een geldig e-mailadres in.', '#dc2626');
-    return;
-  }
-  if(!wachtwoord || wachtwoord.length < 6){
-    toon('Kies een wachtwoord van minimaal 6 tekens.', '#dc2626');
-    return;
-  }
-  toon('Account aanmaken…', 'var(--text-mid)');
+  return false;
+}
+async function naInloggen(email, opties){
+  _naInloggenOpties = opties || null;
+  const bevestigd = await FBAuth.isBevestigd();
+  if(!_nogIngelogdAls(email)) return;
+  if(bevestigd) return toonBedrijfsKiezer(email, opties);
+  document.getElementById('login-bevestig-email').textContent = email;
+  document.getElementById('login-bevestig-klaar').style.display = 'none';
+  const stuur = document.getElementById('login-bevestig-stuur');
+  stuur.textContent = 'Stuur bevestigingsmail';
+  stuur.className = 'btn btn-primary';
+  _loginMelding('login-bevestig-status', '');
+  _toonLoginStap('login-stap-bevestigen');
+}
+async function stuurBevestigingsmail(){
+  if(!_nogIngelogdAls(document.getElementById('login-bevestig-email').textContent)) return;
+  _loginMelding('login-bevestig-status', 'Mail versturen…');
   try{
-    const ingelogdAls = await FBAuth.registrerenMetWachtwoord(email, wachtwoord);
-    toon('', '');
-    status.style.display = 'none';
-    if(typeof toast === 'function') toast('Account aangemaakt 🎉','success');
-    toonBedrijfsKiezer(ingelogdAls);
-  }catch(err){
-    console.warn('Registreren mislukt:', err);
-    const code = err && err.code;
-    let msg = 'Registreren mislukt: ' + (err && err.message ? err.message : 'onbekende fout');
-    if(code === 'auth/email-already-in-use') msg = 'Er bestaat al een account met dit e-mailadres. Log gewoon in, of gebruik "Wachtwoord vergeten?".';
-    if(code === 'auth/weak-password') msg = 'Wachtwoord is te zwak. Kies minimaal 6 tekens.';
-    if(code === 'auth/invalid-email') msg = 'Dit e-mailadres is ongeldig.';
-    if(code === 'auth/too-many-requests') msg = 'Te veel pogingen. Probeer het later opnieuw.';
-    toon(msg, '#dc2626');
+    await FBAuth.stuurBevestiging();
+    _loginMelding('login-bevestig-status', 'Mail verstuurd. Klik op de link in die mail (kijk ook bij spam) en kom dan hier terug.', '#16a34a');
+    document.getElementById('login-bevestig-klaar').style.display = '';
+    const stuur = document.getElementById('login-bevestig-stuur');
+    stuur.textContent = 'Mail opnieuw sturen';
+    stuur.className = 'btn btn-secondary';
+  }catch(e){
+    console.warn('Bevestigingsmail mislukt:', e);
+    _loginMelding('login-bevestig-status', e.code === 'auth/too-many-requests'
+      ? 'Er is net al een mail verstuurd. Wacht een paar minuten en probeer het opnieuw.'
+      : 'Mail versturen lukt niet. Controleer je internet en probeer het opnieuw.', '#dc2626');
+  }
+}
+async function controleerBevestiging(){
+  _loginMelding('login-bevestig-status', 'Controleren…');
+  const email = document.getElementById('login-bevestig-email').textContent;
+  const bevestigd = await FBAuth.isBevestigd();
+  if(!_nogIngelogdAls(email)) return;
+  if(!bevestigd){
+    _loginMelding('login-bevestig-status', 'Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de mail.', '#dc2626');
+    return;
+  }
+  toonBedrijfsKiezer(email, _naInloggenOpties);
+}
+function bevestigLater(){
+  const email = document.getElementById('login-bevestig-email').textContent;
+  if(_nogIngelogdAls(email)) toonBedrijfsKiezer(email, _naInloggenOpties);
+}
+
+// Opent iemand een link uit een mail van Firebase (?mode=…&oobCode=…)? Dan tonen we
+// het bijbehorende scherm in plaats van de sessie te herstellen. Geeft true als dat zo is.
+let _wachtwoordLink = null; // {code, email}
+function behandelMailLink(){
+  const url = new URL(location.href);
+  const mode = url.searchParams.get('mode'), code = url.searchParams.get('oobCode');
+  if(!mode || !code) return false;
+  if(mode === 'resetPassword') _openWachtwoordLink(code);
+  else _voltooiMailLink(code);
+  return true;
+}
+// Code uit de adresbalk zodra hij gebruikt is: hij werkt maar één keer. Niet eerder,
+// dan kan iemand het wachtwoordscherm gewoon verversen.
+function _wisMailLink(){
+  const url = new URL(location.href);
+  ['mode','oobCode','apiKey','lang','continueUrl'].forEach(p=>url.searchParams.delete(p));
+  history.replaceState(null, '', url);
+}
+async function _openWachtwoordLink(code){
+  try{
+    const email = await FBAuth.emailBijWachtwoordLink(code);
+    _wachtwoordLink = { code, email };
+    document.getElementById('login-nieuw-email').value = email;
+    _toonLoginStap('login-stap-wachtwoord');
+  }catch(e){ _mailLinkMislukt(e); }
+}
+async function _voltooiMailLink(code){
+  await FBAuth.sessieKlaar();
+  try{
+    await FBAuth.voltooiMailLink(code);
+    _wisMailLink();
+    // Op dit toestel al ingelogd? Dan meteen door.
+    if(await FBAuth.isBevestigd()) return toonBedrijfsKiezer(FBAuth.currentEmail(), {enkelDirectOpenen:true});
+    _loginMelding('login-status', 'Gelukt, je e-mailadres is bevestigd. Log in om verder te gaan.', '#16a34a');
+  }catch(e){
+    _mailLinkMislukt(e);
+    // Tweede klik op dezelfde link, terwijl je hier al ingelogd bent: gewoon door.
+    if(FBAuth.currentEmail()) naInloggen(FBAuth.currentEmail(), {enkelDirectOpenen:true});
+  }
+}
+function _mailLinkMislukt(e){
+  console.warn('Link uit mail werkt niet:', e);
+  if(e.code !== 'auth/network-request-failed') _wisMailLink();
+  _toonLoginStap('login-stap-rol');
+  _loginMelding('login-status', e.code === 'auth/network-request-failed'
+    ? 'Geen internet. Open de link uit je mail opnieuw als je weer online bent.'
+    : 'Deze link is verlopen of al gebruikt. Vul je e-mailadres in en kies "Wachtwoord vergeten?" voor een nieuwe.', '#dc2626');
+}
+async function slaNieuwWachtwoordOp(){
+  const een = document.getElementById('login-nieuw-ww').value;
+  const twee = document.getElementById('login-nieuw-ww2').value;
+  const fout = tekst => _loginMelding('login-nieuw-status', tekst, '#dc2626');
+  if(een.length < 8) return fout('Kies een wachtwoord van minimaal 8 tekens.');
+  if(een !== twee) return fout('De twee wachtwoorden zijn niet hetzelfde.');
+  const knop = document.getElementById('login-nieuw-knop');
+  knop.disabled = true;
+  _loginMelding('login-nieuw-status', 'Opslaan…');
+  try{
+    await FBAuth.kiesWachtwoord(_wachtwoordLink.code, een);
+  }catch(e){
+    knop.disabled = false;
+    if(e.code === 'auth/expired-action-code' || e.code === 'auth/invalid-action-code') return _mailLinkMislukt(e);
+    console.warn('Wachtwoord opslaan mislukt:', e);
+    return fout(e.code === 'auth/weak-password' ? 'Dit wachtwoord is te zwak. Kies een langer wachtwoord.'
+      : 'Opslaan lukt niet. Controleer je internet en probeer het opnieuw.');
+  }
+  knop.disabled = false;
+  _wisMailLink();
+  // Het wachtwoord staat; mislukt het inloggen hierna, dan kan het gewoon met de hand.
+  const email = _wachtwoordLink.email;
+  _wachtwoordLink = null;
+  document.getElementById('login-nieuw-ww').value = document.getElementById('login-nieuw-ww2').value = '';
+  try{ naInloggen(await FBAuth.inloggenMetWachtwoord(email, een)); }
+  catch(e){
+    console.warn('Inloggen na wachtwoord kiezen mislukt:', e);
+    document.getElementById('login-email').value = email;
+    _toonLoginStap('login-stap-rol');
+    _loginMelding('login-status', 'Je wachtwoord is opgeslagen. Log hiermee in.', '#16a34a');
   }
 }
 
@@ -634,11 +743,7 @@ async function _uitloggenKern(){
   if(typeof _stopCloudListeners === 'function') _stopCloudListeners();
   // Beëindig de Firebase-sessie zodat je echt uitlogt.
   try{ if(window.FBAuth && FBAuth.uitloggen) FBAuth.uitloggen(); }catch(e){}
-  // Reset alle login stappen
-  const stapKiezer = document.getElementById('login-stap-bedrijf-kiezer');
-  if(stapKiezer) stapKiezer.style.display = 'none';
-  const stapRol = document.getElementById('login-stap-rol');
-  if(stapRol) stapRol.style.display = 'block';
+  _toonLoginStap('login-stap-rol');
   // Reset velden
   const emailVeld = document.getElementById('login-email');
   if(emailVeld) emailVeld.value = '';
@@ -671,7 +776,12 @@ function renderGebruikersBeheer(){
       </label>`).join('');
   }
 
-  // Render bestaande kassiers als klikbare naamkaarten
+  renderGebruikersLijst();
+}
+
+// Bestaande gebruikers als klikbare naamkaarten. Los van het formulier hierboven, zodat
+// het binnenkomen van de accountstatus geen aangevinkte bedrijven terugzet.
+function renderGebruikersLijst(){
   const el = document.getElementById('kassiers-lijst');
   if(!el) return;
   const kassiers = DB.kassiers||[];
@@ -697,6 +807,7 @@ function renderGebruikersBeheer(){
               <div class="entity-sub">${esc(k.email||'(geen e-mail)')}</div>
               <div class="entity-meta">${modLabels}${bedrijven?' · '+esc(bedrijven):''}</div>
             </div>
+            ${_accountStatusLabel(k.email)}
             <div class="entity-acties"><span class="entity-chevron">›</span></div>
           </div>`;
       }).join('')}
@@ -717,6 +828,8 @@ function openGebruikerDetail(id){
   document.getElementById('gd-naam-input').value = k.naam;
   const emailDisp = document.getElementById('gd-email-disp');
   if(emailDisp) emailDisp.textContent = k.email || '(geen e-mail — opnieuw toevoegen)';
+  document.getElementById('gd-account-status').innerHTML = _accountStatusLabel(k.email);
+  document.getElementById('gd-uitnodigen').style.display = k.email ? '' : 'none';
 
   // Bedrijven checkboxes
   document.getElementById('gd-bedrijven').innerHTML = bedrijven.map(b=>`
@@ -776,7 +889,10 @@ async function slaGebruikerDetailOp(){
   localStorage.setItem('ledger_kassiers_cache', JSON.stringify(DB.kassiers));
 
   // Laat de toegangslijsten op de server meebewegen met de gekozen bedrijven.
-  if(k.email) await syncToegangVoorEmail(k.email, gekozenBedrijven);
+  if(k.email && !await syncToegangVoorEmail(k.email, gekozenBedrijven)){
+    toast('De toegang is niet volledig opgeslagen. Controleer je internet en klik nog een keer op Opslaan.','error');
+    return;
+  }
 
   closeModal('modal-gebruiker-detail');
   renderGebruikersBeheer();
@@ -790,7 +906,11 @@ async function verwijderKassierViaDetail(){
   const ok = await bevestig(`Gebruiker "${k.naam}" verwijderen? Zij kunnen daarna niet meer inloggen.`,'Gebruiker verwijderen','Ja, verwijder deze gebruiker');
   if(!ok) return;
   // Haal het e-mailadres van alle toegangslijsten af (lege selectie = overal weg).
-  if(k.email) await syncToegangVoorEmail(k.email, []);
+  // Lukt dat niet, dan blijft de gebruiker staan: anders lijkt de toegang weg terwijl die er nog is.
+  if(k.email && !await syncToegangVoorEmail(k.email, [])){
+    toast('De toegang is niet volledig ingetrokken, de gebruiker is daarom niet verwijderd. Controleer je internet en probeer het opnieuw.','error');
+    return;
+  }
   DB.kassiers = DB.kassiers.filter(k=>k.id!==_gdKassierId);
   save();
   await slaKassiersOpCloud();
@@ -804,10 +924,12 @@ async function verwijderKassierViaDetail(){
 // en haal het weg bij bedrijven die niet (meer) in de lijst staan.
 // Schrijft ook naar bedrijven_toegang/{email} zodat kassiers bij login
 // hun eigen bedrijvenlijst kunnen ophalen zonder de hele collectie te hoeven lezen.
+// Geeft false als er iets niet weggeschreven is; de aanroeper meldt dat.
 async function syncToegangVoorEmail(email, gekozenBedrijven){
   const adres = String(email||'').trim().toLowerCase();
-  if(!adres) return;
+  if(!adres) return true;
   const alle = getBedrijven();
+  let gelukt = true;
 
   // 1. Werk per-bedrijf de gastenlijst bij (voor de security rules check bij data-toegang).
   for(const b of alle){
@@ -825,7 +947,7 @@ async function syncToegangVoorEmail(email, gekozenBedrijven){
         lijst = lijst.filter(x=>x!==adres);
         await fbAanroep(fb=>fb.setGastenlijst(b, JSON.stringify(lijst)));
       }
-    }catch(e){ console.warn('Toegang sync mislukt voor bedrijf', b, e); }
+    }catch(e){ gelukt = false; console.warn('Toegang sync mislukt voor bedrijf', b, e); }
   }
 
   // 2. Schrijf de volledige bedrijvenlijst naar bedrijven_toegang/{email}.
@@ -833,7 +955,8 @@ async function syncToegangVoorEmail(email, gekozenBedrijven){
   //    de hele bedrijven-collectie te hoeven lezen (wat Firestore weigert).
   try{
     await fbAanroep(fb=>fb.setBedrijvenVoorKassier(adres, JSON.stringify(gekozenBedrijven)));
-  }catch(e){ console.warn('setBedrijvenVoorKassier mislukt:', e); }
+  }catch(e){ gelukt = false; console.warn('setBedrijvenVoorKassier mislukt:', e); }
+  return gelukt;
 }
 
 async function voegKassierToe(){
@@ -841,7 +964,8 @@ async function voegKassierToe(){
   const naam  = document.getElementById('nk-naam')?.value.trim();
   const email = document.getElementById('nk-email')?.value.trim().toLowerCase();
   if(!naam){ toast('Vul een naam in.','error'); return; }
-  if(!email || email.indexOf('@')<0){ toast('Vul een geldig e-mailadres in.','error'); return; }
+  // Zelfde controle als leesEmail() in functions/index.js.
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||'')){ toast('Vul een geldig e-mailadres in.','error'); return; }
 
   const checks = document.querySelectorAll('#nk-bedrijven input[type="checkbox"]:checked');
   const bedrijven = [...checks].map(c=>c.value);
@@ -866,20 +990,62 @@ async function voegKassierToe(){
 
   // Schrijf het e-mailadres naar de toegangslijst van de gekozen bedrijven,
   // zodat de server deze gebruiker laat inloggen.
-  await syncToegangVoorEmail(email, bedrijven);
+  const toegangOk = await syncToegangVoorEmail(email, bedrijven);
 
   document.getElementById('nk-naam').value = '';
   document.getElementById('nk-email').value = '';
   renderGebruikersBeheer();
 
-  // Stuur wachtwoord-instellen mail zodat de kassier direct kan inloggen.
-  try{
-    await FBAuth.wachtwoordResetten(email);
-    toast(`Gebruiker "${naam}" toegevoegd. Wachtwoord-mail verstuurd naar ${email}.`, 'success');
-  }catch(e){
-    console.warn('Wachtwoord-mail mislukt:', e);
-    toast(`Gebruiker "${naam}" toegevoegd. Stuur handmatig een uitnodiging naar ${email}.`, 'success');
+  if(!toegangOk){
+    toast(`Gebruiker "${naam}" is toegevoegd, maar de toegang is niet opgeslagen. Open de gebruiker, klik op Opslaan en stuur daarna de wachtwoordmail.`, 'error');
+    return;
   }
+  // Account klaarzetten + mail waarmee de klant zijn wachtwoord kiest.
+  try{
+    await FBAuth.nodigUit(email);
+    toast(`Gebruiker "${naam}" toegevoegd. Uitnodiging verstuurd naar ${email}.`, 'success');
+  }catch(e){
+    console.warn('Uitnodiging mislukt:', e);
+    toast(`Gebruiker "${naam}" is toegevoegd, maar de uitnodiging is niet verstuurd: ${e.message} Open de gebruiker om het opnieuw te proberen.`, 'error');
+  }
+  laadAccountStatus();
+}
+
+// Accountstatus per e-mailadres, voor de gebruikerslijst. Leeg zolang hij niet geladen is.
+let _accountStatus = {};
+const ACCOUNT_STATUS_LABEL = {
+  geen:      '<span class="badge badge-gray">Nog geen account</span>',
+  open:      '<span class="badge badge-orange">Nog niet bevestigd</span>',
+  bevestigd: '<span class="badge badge-green">Bevestigd</span>',
+};
+function _accountStatusLabel(email){
+  return ACCOUNT_STATUS_LABEL[_accountStatus[String(email||'').trim().toLowerCase()]] || '';
+}
+async function laadAccountStatus(){
+  const emails = (DB.kassiers||[]).map(k=>String(k.email||'').trim().toLowerCase()).filter(Boolean);
+  if(!emails.length) return;
+  try{
+    _accountStatus = await FBAuth.accountStatus(emails);
+    renderGebruikersLijst();
+  }catch(e){ console.warn('Accountstatus laden mislukt:', e); }
+}
+
+// Knop in de gebruiker-detail modal: (opnieuw) uitnodigen, of een nieuw wachtwoord laten kiezen.
+async function stuurUitnodiging(){
+  if(!checkOnline()) return;
+  const k = (DB.kassiers||[]).find(k=>k.id===_gdKassierId);
+  if(!k || !k.email) return;
+  const knop = document.getElementById('gd-uitnodigen');
+  knop.disabled = true;
+  try{
+    await FBAuth.nodigUit(k.email);
+    toast('Mail verstuurd naar ' + k.email, 'success');
+    laadAccountStatus();
+  }catch(e){
+    console.warn('Uitnodiging mislukt:', e);
+    toast('Mail niet verstuurd: ' + e.message, 'error');
+  }
+  knop.disabled = false;
 }
 
 function openInstellingenModal(){
@@ -889,6 +1055,7 @@ function openInstellingenModal(){
     return;
   }
   renderGebruikersBeheer();
+  laadAccountStatus();
   openModal('modal-instellingen');
 }
 

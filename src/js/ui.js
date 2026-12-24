@@ -17,7 +17,9 @@ if('serviceWorker' in navigator){
   }).catch(e=>console.warn('[SW] registratie mislukt:',e));
 
   // Fallback: herlaad als een nieuwe SW het overneemt (bijv. via skipWaiting)
-  let _swRefreshing=false;
+  // Niet bij het allereerste bezoek (nog geen controller): dan is er niets ouds om te
+  // vervangen, en raakte een nieuwe klant het scherm achter zijn mail-link kwijt.
+  let _swRefreshing=!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(!_swRefreshing){ _swRefreshing=true; window.location.reload(); }
   });
