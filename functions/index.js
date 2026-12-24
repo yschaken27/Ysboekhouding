@@ -4,6 +4,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
+const { randomBytes } = require('node:crypto');
 
 initializeApp();
 // maxInstances begrenst de kosten als er iets misgaat of iemand gaat hameren.
@@ -31,17 +32,28 @@ function leesEmail(waarde) {
   return waarde.trim().toLowerCase();
 }
 
-// Maakt het account van een klant aan, zonder wachtwoord. De app stuurt daarna
-// de wachtwoord-mail; wie via die link een wachtwoord kiest, heeft meteen een
-// bevestigd e-mailadres. Bestaat het account al, dan verandert er niets.
+// Willekeurig, wordt nergens bewaard of getoond: de klant kiest zelf een nieuw via de mail.
+const tijdelijkWachtwoord = () => randomBytes(32).toString('base64url');
+
+// Maakt het account van een klant aan. De app stuurt daarna de wachtwoord-mail; wie via
+// die link een wachtwoord kiest, heeft meteen een bevestigd e-mailadres.
+// Het account krijgt een tijdelijk wachtwoord: bij een account zonder wachtwoord kwam de
+// mail niet aan (dec 2026). Heeft een bestaand account al een wachtwoord, dan verandert er niets.
 exports.maakAccount = onCall(async (request) => {
   eisEigenaar(request);
   const email = leesEmail(request.data && request.data.email);
   try {
-    await getAuth().createUser({ email });
-    return { nieuw: true };
+    const bestaand = await getAuth().getUserByEmail(email).catch(e => {
+      if (e.code === 'auth/user-not-found') return null;
+      throw e;
+    });
+    if (!bestaand) {
+      await getAuth().createUser({ email, password: tijdelijkWachtwoord() });
+    } else if (!bestaand.providerData.some(p => p.providerId === 'password')) {
+      await getAuth().updateUser(bestaand.uid, { password: tijdelijkWachtwoord() });
+    }
+    return { nieuw: !bestaand };
   } catch (e) {
-    if (e.code === 'auth/email-already-exists') return { nieuw: false };
     console.error('Account aanmaken mislukt:', e.code);
     throw new HttpsError('internal', 'Account aanmaken mislukt.');
   }

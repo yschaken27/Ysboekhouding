@@ -57,3 +57,22 @@ test('hele route: account, wachtwoordlink, bevestigd, inloggen', async () => {
   const inlog = await auth('accounts:signInWithPassword', { email, password: 'gekozen-123', returnSecureToken: true });
   assert.ok(inlog.idToken);
 });
+
+test('account zonder wachtwoord krijgt er een, een bestaand wachtwoord blijft', async () => {
+  const t = await inlogToken(EIGENAAR, true);
+  const heeftWachtwoord = async email => (await auth('projects/demo-ys/accounts:lookup', { email: [email] }, 'owner'))
+    .users[0].providerUserInfo?.some(p => p.providerId === 'password') ?? false;
+
+  await roep('maakAccount', { email: 'nieuw@test.nl' }, t);
+  assert.equal(await heeftWachtwoord('nieuw@test.nl'), true);
+
+  await auth('projects/demo-ys/accounts', { email: 'leeg@test.nl' }, 'owner');
+  assert.equal(await heeftWachtwoord('leeg@test.nl'), false);
+  assert.deepEqual((await roep('maakAccount', { email: 'leeg@test.nl' }, t)).result, { nieuw: false });
+  assert.equal(await heeftWachtwoord('leeg@test.nl'), true);
+
+  await inlogToken(KLANT_A, true);
+  assert.deepEqual((await roep('maakAccount', { email: KLANT_A }, t)).result, { nieuw: false });
+  const inlog = await auth('accounts:signInWithPassword', { email: KLANT_A, password: 'test-1234', returnSecureToken: true });
+  assert.ok(inlog.idToken, 'bestaande klant kan nog inloggen met zijn eigen wachtwoord');
+});
