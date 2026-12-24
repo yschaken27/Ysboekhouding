@@ -261,6 +261,10 @@ de module `kassa`.
 
 ## Planning
 1. **Maandfacturen-mailflow** — goedgekeurde uren per beveiliger groeperen per opdrachtgever, per opdrachtgever een factuur (PDF) maken, als bijlage mailen én in Storage archiveren. Mailen via Firebase Trigger Email-extensie (schrijf doc naar `mail`-collectie; die collectie bestaat nog niet). Vereist Blaze-plan + SMTP-provider + geverifieerd afzenderdomein. PDF-library moet nog toegevoegd worden.
+2. **Native klant-app (iOS + Android, Expo)** — volledige roadmap, besluiten en bestandsstructuur in
+   [`docs/app-roadmap.md`](docs/app-roadmap.md). Kern (optie A, dec 2026): de app rekent niets, de desktop
+   zet de cijfers klaar in een overzichtsdocument; klant-invoer loopt via Cloud Functions, nooit
+   rechtstreeks in grootboek of facturen. Eerst fase 0–1 (backend veilig), dan pas de app.
 
 **Af sinds aug 2026:** wachtwoord-login (`inloggenMetWachtwoord`, `registrerenMetWachtwoord`,
 `wachtwoordResetten` in firebase-config.js) — magic-link is volledig verwijderd.
