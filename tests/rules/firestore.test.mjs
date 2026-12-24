@@ -16,7 +16,7 @@ const als = (email, geverifieerd = true) =>
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-ys',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+    firestore: { rules: readFileSync(process.env.RULES_FILE || 'firestore.rules', 'utf8') },
   });
 });
 after(async () => { await env?.cleanup(); });
@@ -43,6 +43,9 @@ test('klant ziet alleen zijn eigen bedrijvenlijst', async () => {
 test('klant kan zichzelf geen toegang tot een ander bedrijf geven', async () => {
   await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_B}/toegang/lijst`).set({ emails: [KLANT_A] }));
   await assertFails(als(KLANT_A).doc(`bedrijven_toegang/${KLANT_A}`).set({ bedrijven: [BEDRIJF_A, BEDRIJF_B] }));
+});
+test('klant kan geen anderen toegang tot zijn eigen bedrijf geven', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/toegang/lijst`).set({ emails: [KLANT_A, 'vreemde@test.nl'] }));
 });
 test('klant kan het bedrijfsprofiel niet wijzigen', async () => {
   await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/main`).update({ 'profiel.naam': 'Gehackt' }));
