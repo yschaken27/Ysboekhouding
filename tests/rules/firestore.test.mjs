@@ -89,8 +89,9 @@ test('klant-app: betaling melden (verkoop + logboek + alleen grootboek in main)'
 });
 
 // ---------- Fase 1: gaat dicht ----------
-test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
+test('zonder geverifieerd e-mailadres geen toegang', async () => {
   await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+  await assertFails(als(EIGENAAR, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
 });
 test('fase 1: klant schrijft facturen niet rechtstreeks (via Cloud Function)', { todo: true }, async () => {
   await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/verkoop`).set({ items: [] }));

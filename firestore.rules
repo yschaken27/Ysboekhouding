@@ -28,7 +28,8 @@ service cloud.firestore {
     // ---------- helpers ----------
 
     function ingelogd() {
-      return request.auth != null && request.auth.token.email != null;
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
     }
 
     function mijnEmail() {

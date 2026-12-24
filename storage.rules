@@ -20,7 +20,8 @@ service firebase.storage {
   match /b/{bucket}/o {
 
     function ingelogd() {
-      return request.auth != null && request.auth.token.email != null;
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
     }
 
     // Zelfde adres als _HOOFD_EIGENAAR in firebase-config.js en firestore.rules.
