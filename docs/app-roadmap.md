@@ -23,10 +23,10 @@ Lees dit vóór je aan de app, de Cloud Functions of de klant-invoer begint.
 - Emulator-tests voor de rules (`tests/rules/`).
 - Blaze-plan + budgetalarm (nodig voor Functions).
 
-## Fase 1 — Backend veilig maken (XL, 8–12 dagen) — vóór de app
+## Fase 1 — Backend veilig maken (XL, 12–18 dagen incl. klantaccount) — vóór de app
 Verbetert ook de huidige PWA meteen.
 1. E-mailverificatie verplicht (rules + login-flow); bestaande klanten eerst een verificatiemail.
-2. Uitnodigingsflow: eigenaar voegt e-mail toe → klant registreert → verifieert → pas dan toegang.
+2. Klantaccount aanmaken via uitnodiging — zie het aparte onderdeel hieronder.
 3. Cloud Functions (EU-regio) voor alle klant-writes:
    - `meldBetaling` → doc in `betaalmeldingen/`; factuur toont "betaling gemeld", eigenaar bevestigt
      en boekt op de desktop (vervangt de grootboek-write van `markeerFactuurBetaald` door klanten).
@@ -40,6 +40,31 @@ Verbetert ook de huidige PWA meteen.
 6. App Check op Firestore, Storage en Functions.
 7. Desktop: inbox voor betaalmeldingen/kassalijsten verwerken (enige functionele desktopwijziging).
 8. Controleren: datalocatie Firebase-project (EU), verwerkersovereenkomst klanten (AVG).
+
+### Onderdeel van fase 1: klantaccount aanmaken (M/L, 4–6 dagen)
+**Nu (dec 2026):** er is geen eigen scherm. Onder het inlogformulier staat een klein linkje
+"Nieuw? Account aanmaken" (`registreren()` in auth.js) dat dezelfde twee velden gebruikt: geen
+wachtwoord herhalen, geen uitleg, geen e-mailverificatie. Iedereen kan zo een account maken.
+Toegang krijgt een klant pas als de eigenaar zijn e-mail vooraf in Gebruikers heeft gezet
+(`syncToegangVoorEmail`); registreert hij eerder of met een ander adres, dan ziet hij een lege
+bedrijvenlijst zonder uitleg. De eigenaar moet de klant buiten de app om vertellen wat hij moet doen.
+
+**Nieuw (zelfde flow in de huidige PWA én straks in de app):**
+1. Eigenaar: in Gebruikers → "Uitnodigen" (e-mail + bedrijven + modules). Maakt een uitnodiging
+   aan (`uitnodigingen/{id}`: e-mail, bedrijven, verloopt na bv. 14 dagen, eenmalig) en geeft een
+   link om te delen (kopiëren / WhatsApp). Mailen vanuit de app kan later (Trigger Email, Blaze).
+2. Klant opent de link → eigen scherm **"Account aanmaken"**: e-mailadres vooringevuld en vast,
+   wachtwoord twee keer, link naar privacybeleid, korte uitleg wat er nu gebeurt.
+3. Na registreren: verificatiemail → pas na bevestigen toegang (rules eisen `email_verified`).
+   Scherm "Check je mail" met opnieuw-versturen-knop.
+4. Een Cloud Function koppelt de uitnodiging (toegangslijst + `bedrijven_toegang`) en markeert hem
+   als gebruikt — de klant schrijft dat nooit zelf.
+5. Zonder uitnodiging: registreren kan niet meer vrij; het scherm zegt "Vraag je boekhouder om een
+   uitnodiging". Bestaande klanten blijven gewoon inloggen.
+6. Status per gebruiker zichtbaar voor de eigenaar: uitgenodigd / account aangemaakt / bevestigd.
+
+Let op: omdat klanten in de app een account kunnen aanmaken, eist Apple ook account verwijderen
+in de app (zit in fase 4).
 
 ## Fase 2 — Overzichtsdocument (M, 3–4 dagen)
 - Desktop schrijft na elke geslaagde `save()` `bedrijven/{b}/overzicht/{jaar}`: per maand omzet,
@@ -75,7 +100,7 @@ account met D-U-N-S heeft dat niet).
 Privacybeleid, supportpagina, App Privacy (Apple) en Data safety (Google), verwijder-URL (Google),
 demo-account met fictief bedrijf (Apple 2.1), screenshots, iconen, launch screen.
 
-**Totaal:** ± 45–70 werkdagen + wachttijd van de stores.
+**Totaal:** ± 50–75 werkdagen + wachttijd van de stores.
 
 ## Bestandsstructuur
 
