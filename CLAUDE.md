@@ -271,9 +271,18 @@ de module `kassa`.
 
 ## Security rules
 De regels staan als `firestore.rules` en `storage.rules` in de repo. Ze zijn NIET automatisch
-actief: plak ze in de Firebase Console (Firestore → Regels, Storage → Regels) en publiceer.
-Zolang dat niet gebeurd is staat de database open voor iedereen die de config uit de browser
-plukt — die config staat inline in `firebase-config.js` en is dus openbaar.
+actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
+`npx firebase deploy --only firestore:rules --project prod`). De Firebase-config in
+`firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
+- **Live sinds 2026-12-24 19:00 = exact `firestore.rules` uit de repo** (nagelezen na publicatie).
+  Daarvoor stond er sinds aug 2026 een ruimere versie live. Wijzig je `firestore.rules`, publiceer
+  dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
+- Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
+  (in de Console-URL `/u/1/`), en op het **Spark**-abonnement: Storage is niet actief
+  (`storage.rules` staat dus nergens live) en Cloud Functions kunnen pas na Blaze.
+- **Tests:** `npm run test:rules` (emulator, Java nodig) controleert de regels, inclusief wat de
+  klant-app moet kunnen. `RULES_FILE=<pad> npm run test:rules` test een andere versie (bv. een
+  kopie van wat live staat). Zie `tests/rules/` en `docs/app-roadmap.md` (fase 0/1).
 
 Wat de regels toestaan, kort:
 - Hoofdeigenaar (`ymeraldo@hotmail.com`, hardgecodeerd op drie plekken — wijzig je het adres,

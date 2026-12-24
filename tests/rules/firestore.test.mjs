@@ -61,6 +61,33 @@ test('eigenaar mag alles lezen en schrijven', async () => {
   await assertSucceeds(als(EIGENAAR).doc(`bedrijven/${BEDRIJF_B}/data/main`).update({ 'profiel.naam': 'Nieuw' }));
 });
 
+// ---------- Wat de klant-app NU doet moet blijven werken ----------
+// (In fase 1 verhuizen betaling melden en kassalijsten naar Cloud Functions;
+//  dan worden die twee tests hieronder omgedraaid, samen met de todo's.)
+test('klant-app: bedrijf openen leest alle documenten (laadAlles)', async () => {
+  const db = als(KLANT_A);
+  for (const d of ['main', 'verkoop', 'inkoop', 'transacties', 'kassalijsten', 'uren', 'kassierboekingen']) {
+    await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/data/${d}`).get());
+  }
+  await assertSucceeds(db.collection(`bedrijven/${BEDRIJF_A}/uploads`).get());
+  await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/toegang/lijst`).get());
+});
+test('klant-app: uren/sales indienen', async () => {
+  await assertSucceeds(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/uren`).set({ items: [{ id: 'u1', uren: 8 }] }));
+});
+test('klant-app: kassalijst indienen', async () => {
+  await assertSucceeds(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/kassalijsten`).set({ items: [{ id: 'k1' }] }));
+});
+test('klant-app: bon uploaden', async () => {
+  await assertSucceeds(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/uploads/bon1`).set({ naam: 'bon.jpg', status: 'nieuw' }));
+});
+test('klant-app: betaling melden (verkoop + logboek + alleen grootboek in main)', async () => {
+  const db = als(KLANT_A);
+  await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/data/verkoop`).set({ items: [{ id: 'f1', status: 'betaald' }] }));
+  await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/data/kassierboekingen`).set({ items: [{ factuurId: 'f1' }] }));
+  await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/data/main`).update({ grootboek: [] }));
+});
+
 // ---------- Fase 1: gaat dicht ----------
 test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
   await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
