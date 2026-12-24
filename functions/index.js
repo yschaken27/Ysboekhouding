@@ -32,30 +32,49 @@ function leesEmail(waarde) {
   return waarde.trim().toLowerCase();
 }
 
-// Willekeurig, wordt nergens bewaard of getoond: de klant kiest zelf een nieuw via de mail.
+// Willekeurig, wordt nergens bewaard of getoond: de klant kiest zelf een nieuw via de link.
 const tijdelijkWachtwoord = () => randomBytes(32).toString('base64url');
 
-// Maakt het account van een klant aan. De app stuurt daarna de wachtwoord-mail; wie via
-// die link een wachtwoord kiest, heeft meteen een bevestigd e-mailadres.
-// Het account krijgt een tijdelijk wachtwoord: bij een account zonder wachtwoord kwam de
-// mail niet aan (dec 2026). Heeft een bestaand account al een wachtwoord, dan verandert er niets.
+// Zorgt dat er een account is waarvoor een wachtwoord gekozen kan worden; geeft true als
+// het nieuw is. Heeft een bestaand account al een wachtwoord, dan verandert er niets.
+async function zorgVoorAccount(email) {
+  const bestaand = await getAuth().getUserByEmail(email).catch(e => {
+    if (e.code === 'auth/user-not-found') return null;
+    throw e;
+  });
+  if (!bestaand) {
+    await getAuth().createUser({ email, password: tijdelijkWachtwoord() });
+  } else if (!bestaand.providerData.some(p => p.providerId === 'password')) {
+    await getAuth().updateUser(bestaand.uid, { password: tijdelijkWachtwoord() });
+  }
+  return !bestaand;
+}
+
+// Account klaarzetten; de app stuurt daarna zelf de wachtwoordmail van Firebase.
 exports.maakAccount = onCall(async (request) => {
   eisEigenaar(request);
   const email = leesEmail(request.data && request.data.email);
   try {
-    const bestaand = await getAuth().getUserByEmail(email).catch(e => {
-      if (e.code === 'auth/user-not-found') return null;
-      throw e;
-    });
-    if (!bestaand) {
-      await getAuth().createUser({ email, password: tijdelijkWachtwoord() });
-    } else if (!bestaand.providerData.some(p => p.providerId === 'password')) {
-      await getAuth().updateUser(bestaand.uid, { password: tijdelijkWachtwoord() });
-    }
-    return { nieuw: !bestaand };
+    return { nieuw: await zorgVoorAccount(email) };
   } catch (e) {
     console.error('Account aanmaken mislukt:', e.code);
     throw new HttpsError('internal', 'Account aanmaken mislukt.');
+  }
+});
+
+// Zelfde, maar geeft de code voor een uitnodigingslink terug, zodat de eigenaar hem zelf
+// kan sturen (de mail van Firebase kwam niet betrouwbaar aan, dec 2026). Wie de code heeft
+// kan het wachtwoord kiezen: nooit loggen. Hij werkt één keer en verloopt na ongeveer een uur.
+exports.uitnodigingscode = onCall(async (request) => {
+  eisEigenaar(request);
+  const email = leesEmail(request.data && request.data.email);
+  try {
+    await zorgVoorAccount(email);
+    const link = new URL(await getAuth().generatePasswordResetLink(email));
+    return { code: link.searchParams.get('oobCode') };
+  } catch (e) {
+    console.error('Uitnodigingscode maken mislukt:', e.code);
+    throw new HttpsError('internal', 'Link maken mislukt.');
   }
 });
 

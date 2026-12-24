@@ -26,6 +26,9 @@ test('niet ingelogd, klant en onbevestigde eigenaar mogen geen account maken', a
   assert.equal((await roep('maakAccount', { email: 'x@test.nl' }, klant)).error.status, 'PERMISSION_DENIED');
   assert.equal((await roep('accountStatus', { emails: [KLANT_A] }, klant)).error.status, 'PERMISSION_DENIED');
   assert.equal((await roep('maakAccount', { email: 'x@test.nl' }, eigenaar)).error.status, 'FAILED_PRECONDITION');
+  assert.equal((await roep('uitnodigingscode', { email: KLANT_A })).error.status, 'PERMISSION_DENIED');
+  assert.equal((await roep('uitnodigingscode', { email: KLANT_A }, klant)).error.status, 'PERMISSION_DENIED');
+  assert.equal((await roep('uitnodigingscode', { email: KLANT_A }, eigenaar)).error.status, 'FAILED_PRECONDITION');
 });
 
 test('ongeldige invoer wordt geweigerd', async () => {
@@ -75,4 +78,14 @@ test('account zonder wachtwoord krijgt er een, een bestaand wachtwoord blijft', 
   assert.deepEqual((await roep('maakAccount', { email: KLANT_A }, t)).result, { nieuw: false });
   const inlog = await auth('accounts:signInWithPassword', { email: KLANT_A, password: 'test-1234', returnSecureToken: true });
   assert.ok(inlog.idToken, 'bestaande klant kan nog inloggen met zijn eigen wachtwoord');
+});
+
+test('uitnodigingscode: nieuw account, wachtwoord kiezen, bevestigd, daarna niet nog eens', async () => {
+  const t = await inlogToken(EIGENAAR, true);
+  const email = 'link@test.nl';
+  const { code } = (await roep('uitnodigingscode', { email }, t)).result;
+  assert.ok(code);
+  assert.equal((await auth('accounts:resetPassword', { oobCode: code, newPassword: 'gekozen-123' })).email, email);
+  assert.equal((await roep('accountStatus', { emails: [email] }, t)).result.status[email], 'bevestigd');
+  assert.ok((await auth('accounts:resetPassword', { oobCode: code, newPassword: 'nog-een-keer' })).error);
 });

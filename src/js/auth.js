@@ -564,7 +564,7 @@ function _mailLinkMislukt(e){
   _toonLoginStap('login-stap-rol');
   _loginMelding('login-status', e.code === 'auth/network-request-failed'
     ? 'Geen internet. Open de link uit je mail opnieuw als je weer online bent.'
-    : 'Deze link is verlopen of al gebruikt. Vul je e-mailadres in en kies "Wachtwoord vergeten?" voor een nieuwe.', '#dc2626');
+    : 'Deze link is verlopen of al gebruikt. Vraag je boekhouder om een nieuwe, of vul je e-mailadres in en kies "Wachtwoord vergeten?".', '#dc2626');
 }
 async function slaNieuwWachtwoordOp(){
   const een = document.getElementById('login-nieuw-ww').value;
@@ -830,6 +830,9 @@ function openGebruikerDetail(id){
   if(emailDisp) emailDisp.textContent = k.email || '(geen e-mail — opnieuw toevoegen)';
   document.getElementById('gd-account-status').innerHTML = _accountStatusLabel(k.email);
   document.getElementById('gd-uitnodigen').style.display = k.email ? '' : 'none';
+  document.getElementById('gd-link-knop').style.display = k.email ? '' : 'none';
+  document.getElementById('gd-link-blok').style.display = 'none';
+  document.getElementById('gd-link').value = '';
 
   // Bedrijven checkboxes
   document.getElementById('gd-bedrijven').innerHTML = bedrijven.map(b=>`
@@ -981,7 +984,8 @@ async function voegKassierToe(){
   }
 
   if(!DB.kassiers) DB.kassiers = [];
-  DB.kassiers.push({ id:uid(), naam, email, bedrijven, modules });
+  const nieuweId = uid();
+  DB.kassiers.push({ id:nieuweId, naam, email, bedrijven, modules });
   // Kassiers gaan via een eigen directe Firebase-write, los van save() en de
   // balanscheck (anders kon een scheve balans het opslaan stilletjes blokkeren).
   save();
@@ -997,18 +1001,12 @@ async function voegKassierToe(){
   renderGebruikersBeheer();
 
   if(!toegangOk){
-    toast(`Gebruiker "${naam}" is toegevoegd, maar de toegang is niet opgeslagen. Open de gebruiker, klik op Opslaan en stuur daarna de wachtwoordmail.`, 'error');
+    toast(`Gebruiker "${naam}" is toegevoegd, maar de toegang is niet opgeslagen. Open de gebruiker, klik op Opslaan en stuur daarna de uitnodigingslink.`, 'error');
     return;
   }
-  // Account klaarzetten + mail waarmee de klant zijn wachtwoord kiest.
-  try{
-    await FBAuth.nodigUit(email);
-    toast(`Gebruiker "${naam}" toegevoegd. Uitnodiging verstuurd naar ${email}.`, 'success');
-  }catch(e){
-    console.warn('Uitnodiging mislukt:', e);
-    toast(`Gebruiker "${naam}" is toegevoegd, maar de uitnodiging is niet verstuurd: ${e.message} Open de gebruiker om het opnieuw te proberen.`, 'error');
-  }
+  toast(`Gebruiker "${naam}" toegevoegd. Stuur nu de uitnodigingslink.`, 'success');
   laadAccountStatus();
+  openGebruikerDetail(nieuweId);
 }
 
 // Accountstatus per e-mailadres, voor de gebruikerslijst. Leeg zolang hij niet geladen is.
@@ -1028,6 +1026,33 @@ async function laadAccountStatus(){
     _accountStatus = await FBAuth.accountStatus(emails);
     renderGebruikersLijst();
   }catch(e){ console.warn('Accountstatus laden mislukt:', e); }
+}
+
+// Knop in de gebruiker-detail modal: link maken die de eigenaar zelf verstuurt (WhatsApp).
+async function maakUitnodigingslink(){
+  if(!checkOnline()) return;
+  const id = _gdKassierId;
+  const k = (DB.kassiers||[]).find(k=>k.id===id);
+  if(!k || !k.email) return;
+  const knop = document.getElementById('gd-link-knop');
+  knop.disabled = true;
+  try{
+    const link = await FBAuth.uitnodigingslink(k.email);
+    laadAccountStatus();
+    // Intussen een andere gebruiker geopend? Dan nooit de verkeerde link tonen.
+    if(_gdKassierId === id){
+      const veld = document.getElementById('gd-link');
+      veld.value = link;
+      document.getElementById('gd-link-blok').style.display = '';
+      // Kopiëren kan geweigerd worden door de browser; het veld blijft dan de terugval.
+      try{ await navigator.clipboard.writeText(link); toast('Link gekopieerd. Plak hem in WhatsApp.', 'success'); }
+      catch(e){ veld.select(); toast('Kopieer de link uit het veld.', 'info'); }
+    }
+  }catch(e){
+    console.warn('Uitnodigingslink mislukt:', e);
+    toast('Link maken mislukt: ' + e.message, 'error');
+  }
+  knop.disabled = false;
 }
 
 // Knop in de gebruiker-detail modal: (opnieuw) uitnodigen, of een nieuw wachtwoord laten kiezen.

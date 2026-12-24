@@ -78,6 +78,12 @@
       await _roepFunctie('maakAccount', { email });
       return this.wachtwoordResetten(email);
     },
+    // Link waarmee de klant zijn wachtwoord kiest, om zelf te versturen (alleen de eigenaar).
+    async uitnodigingslink(email){
+      const { code } = await _roepFunctie('uitnodigingscode', { email });
+      const app = _EMULATOR ? location.origin + location.pathname + '?emulator&' : 'https://yschaken27.github.io/Ysboekhouding/?';
+      return app + 'mode=resetPassword&oobCode=' + encodeURIComponent(code);
+    },
     // {email: 'geen' | 'open' | 'bevestigd'} — alleen de eigenaar.
     async accountStatus(emails){
       return (await _roepFunctie('accountStatus', { emails })).status;

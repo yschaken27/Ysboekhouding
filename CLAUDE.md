@@ -270,15 +270,16 @@ de module `kassa`.
 firebase-config.js) — magic-link is volledig verwijderd.
 
 ## Accounts en uitnodigen (dec 2026)
-Klanten registreren zichzelf niet meer. De eigenaar voegt een gebruiker toe (`voegKassierToe`) →
-`FBAuth.nodigUit` roept de Cloud Function `maakAccount` aan (`functions/index.js`, regio europe-west1) en
-stuurt de wachtwoordmail. Wie via die link een wachtwoord kiest, heeft meteen een bevestigd adres.
+Klanten registreren zichzelf niet meer. De eigenaar voegt een gebruiker toe (`voegKassierToe`) en stuurt
+zelf de **uitnodigingslink** (`maakUitnodigingslink` → Cloud Function `uitnodigingscode`, `functions/index.js`,
+regio europe-west1; één keer te gebruiken, ongeveer een uur geldig). De knop "Stuur wachtwoordmail"
+(`FBAuth.nodigUit` → `maakAccount`) is de tweede weg: die mails kwamen dec 2026 niet betrouwbaar aan. Wie via die link een wachtwoord kiest, heeft meteen een bevestigd adres.
 - **Elke login loopt via `naInloggen()`** (auth.js): niet bevestigd → bevestigscherm, anders de kiezer.
   Na elke `await` in die flow eerst `_nogIngelogdAls(email)`: iemand kan intussen uitgelogd zijn.
 - **`behandelMailLink()`** vangt `?mode=…&oobCode=…` af vóór het sessieherstel (kassier.js). De code blijft
   in de adresbalk tot hij gebruikt is, zodat verversen kan.
 - De functions eisen dat de eigenaar zelf een bevestigd adres heeft. Live sinds 25 dec 2026. Uitrollen, altijd
-  op naam en pas na akkoord: `npx firebase deploy --only functions:maakAccount,functions:accountStatus --project prod`.
+  op naam en pas na akkoord: `npx firebase deploy --only functions:maakAccount,functions:accountStatus,functions:uitnodigingscode --project prod`.
 - `syncToegangVoorEmail()` geeft `false` als er iets niet is weggeschreven; meld dan nooit succes.
 - **Proefdraaien zonder echte data:** `npm run emulator`, dan `npm run emulator:seed`, dan de app op localhost
   met `?emulator` achter het adres. Zonder `?emulator` praat localhost met de ECHTE database.

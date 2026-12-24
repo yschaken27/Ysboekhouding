@@ -922,9 +922,16 @@
       </div>
 
       <!-- Account: status + (opnieuw) uitnodigen -->
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0 18px;">
-        <span id="gd-account-status"></span>
-        <button id="gd-uitnodigen" class="btn btn-secondary btn-sm" onclick="stuurUitnodiging()">Stuur wachtwoordmail</button>
+      <div style="margin:-8px 0 18px;">
+        <div id="gd-account-status" style="margin-bottom:10px;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="gd-link-knop" class="btn btn-primary btn-sm" onclick="maakUitnodigingslink()">Kopieer uitnodigingslink</button>
+          <button id="gd-uitnodigen" class="btn btn-secondary btn-sm" onclick="stuurUitnodiging()">Stuur wachtwoordmail</button>
+        </div>
+        <div id="gd-link-blok" style="display:none;margin-top:10px;">
+          <input id="gd-link" type="text" readonly aria-label="Uitnodigingslink" onclick="this.select()" style="width:100%;font-size:12px;">
+          <div style="font-size:12px;color:var(--text-mid);margin-top:4px;">Werkt één keer en ongeveer een uur. Stuur hem alleen naar deze klant: wie de link heeft, kan het wachtwoord kiezen.</div>
+        </div>
       </div>
 
       <!-- Naam bewerken -->
