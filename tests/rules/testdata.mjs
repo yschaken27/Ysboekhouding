@@ -1,0 +1,33 @@
+// Fictieve testdata voor de rules-tests. Draait alleen in de emulator (een
+// nepdatabase op je eigen computer) — raakt nooit de echte Firebase.
+export const EIGENAAR = 'ymeraldo@hotmail.com'; // zelfde adres als in firestore.rules
+export const KLANT_A = 'klant.a@test.nl';        // eigenaar van "Bakkerij Test"
+export const KLANT_B = 'klant.b@test.nl';        // eigenaar van "Kapper Test"
+
+export const BEDRIJF_A = 'BakkerijTest';
+export const BEDRIJF_B = 'KapperTest';
+
+export async function vulTestdata(db) {
+  const bedrijf = (naam, klant, profielNaam) => [
+    db.doc(`bedrijven/${naam}`).set({ naam: profielNaam }),
+    db.doc(`bedrijven/${naam}/toegang/lijst`).set({ emails: [klant] }),
+    db.doc(`bedrijven/${naam}/data/main`).set({
+      profiel: { naam: profielNaam, btwStandaard: '21' },
+      grootboek: [
+        { id: 'g1100', nummer: '1100', naam: 'Bank', type: 'activa', saldo: 1210 },
+        { id: 'g8000', nummer: '8000', naam: 'Omzet', type: 'omzet', saldo: 1000 },
+      ],
+      kassiers: [{ email: klant, naam: 'Testklant', bedrijven: [naam] }],
+    }),
+    db.doc(`bedrijven/${naam}/data/verkoop`).set({
+      items: [{ id: 'f1', nummer: 'VK-2026-001', klant: 'Fictieve Klant BV', totaalExcl: 1000, totaalIncl: 1210, status: 'open' }],
+    }),
+    db.doc(`bedrijven/${naam}/data/uren`).set({ items: [] }),
+    db.doc(`bedrijven/${naam}/data/kassalijsten`).set({ items: [] }),
+    db.doc(`bedrijven_toegang/${klant}`).set({ bedrijven: [naam] }),
+  ];
+  await Promise.all([
+    ...bedrijf(BEDRIJF_A, KLANT_A, 'Bakkerij Test'),
+    ...bedrijf(BEDRIJF_B, KLANT_B, 'Kapper Test'),
+  ]);
+}

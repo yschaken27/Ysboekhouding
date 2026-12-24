@@ -5,3 +5,10 @@ _backup/
 # Werkmappen van Claude Code-sessies
 .claude/worktrees/
 .claude/settings.local.json
+
+# Node-gereedschap voor rules-tests (package.json)
+node_modules/
+firebase-debug.log
+firestore-debug.log
+storage-debug.log
+ui-debug.log

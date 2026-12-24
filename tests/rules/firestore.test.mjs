@@ -1,0 +1,73 @@
+// Automatische controle van firestore.rules in de emulator.
+// Draaien: npm run test:rules   (vraagt Java)
+//
+// Gewone tests  = wat nu al goed beveiligd is en zo moet blijven.
+// "todo"-tests  = wat in fase 1 van docs/app-roadmap.md dichtgaat. Ze falen nu
+//                 nog, maar tellen niet als fout. Zet na de fix `todo` weg.
+import { test, before, after, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { EIGENAAR, KLANT_A, KLANT_B, BEDRIJF_A, BEDRIJF_B, vulTestdata } from './testdata.mjs';
+
+let env;
+const als = (email, geverifieerd = true) =>
+  env.authenticatedContext(email, { email, email_verified: geverifieerd }).firestore();
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-ys',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+});
+after(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(ctx => vulTestdata(ctx.firestore()));
+});
+
+// ---------- Moet zo blijven ----------
+test('niet ingelogd: kan geen bedrijfsdata lezen', async () => {
+  await assertFails(env.unauthenticatedContext().firestore().doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+});
+test('klant leest zijn eigen bedrijf', async () => {
+  await assertSucceeds(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+});
+test('klant kan een ander bedrijf niet lezen', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_B}/data/main`).get());
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_B}/data/verkoop`).get());
+});
+test('klant ziet alleen zijn eigen bedrijvenlijst', async () => {
+  await assertSucceeds(als(KLANT_A).doc(`bedrijven_toegang/${KLANT_A}`).get());
+  await assertFails(als(KLANT_A).doc(`bedrijven_toegang/${KLANT_B}`).get());
+});
+test('klant kan zichzelf geen toegang tot een ander bedrijf geven', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_B}/toegang/lijst`).set({ emails: [KLANT_A] }));
+  await assertFails(als(KLANT_A).doc(`bedrijven_toegang/${KLANT_A}`).set({ bedrijven: [BEDRIJF_A, BEDRIJF_B] }));
+});
+test('klant kan het bedrijfsprofiel niet wijzigen', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/main`).update({ 'profiel.naam': 'Gehackt' }));
+});
+test('klant kan niets verwijderen', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/verkoop`).delete());
+});
+test('klant kan niet in een ander bedrijf schrijven', async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_B}/data/uren`).set({ items: [] }));
+});
+test('eigenaar mag alles lezen en schrijven', async () => {
+  await assertSucceeds(als(EIGENAAR).doc(`bedrijven/${BEDRIJF_B}/data/main`).get());
+  await assertSucceeds(als(EIGENAAR).doc(`bedrijven/${BEDRIJF_B}/data/main`).update({ 'profiel.naam': 'Nieuw' }));
+});
+
+// ---------- Fase 1: gaat dicht ----------
+test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
+  await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+});
+test('fase 1: klant schrijft facturen niet rechtstreeks (via Cloud Function)', { todo: true }, async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/verkoop`).set({ items: [] }));
+});
+test('fase 1: klant schrijft het grootboek niet rechtstreeks', { todo: true }, async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/main`).update({ grootboek: [] }));
+});
+test('fase 1: klant schrijft kassalijsten niet rechtstreeks', { todo: true }, async () => {
+  await assertFails(als(KLANT_A).doc(`bedrijven/${BEDRIJF_A}/data/kassalijsten`).set({ items: [] }));
+});
