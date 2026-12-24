@@ -67,7 +67,7 @@ bedrijvenlijst zonder uitleg. De eigenaar moet de klant buiten de app om vertell
 uitnodigingscodes. De Cloud Function maakt het account aan, de klant krijgt de wachtwoordmail van Firebase
 en bevestigt daarmee meteen zijn adres. Toegang blijft via `syncToegangVoorEmail`.
 Volgorde om live te gaan (elke stap apart, met akkoord):
-1. Functions uitrollen (Blaze + budgetalarm nodig).
+1. ✅ Functions uitrollen — live sinds 25 dec 2026 (`maakAccount`, `accountStatus`).
 2. `fase1-accounts` naar `main`; eigenaar bevestigt als eerste zijn eigen adres.
 3. Console → Authentication → Templates: actie-URL naar de app, zodat de link ons scherm opent
    (tot die tijd werkt de standaardpagina van Firebase ook).

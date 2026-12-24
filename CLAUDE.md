@@ -277,7 +277,8 @@ stuurt de wachtwoordmail. Wie via die link een wachtwoord kiest, heeft meteen ee
   Na elke `await` in die flow eerst `_nogIngelogdAls(email)`: iemand kan intussen uitgelogd zijn.
 - **`behandelMailLink()`** vangt `?mode=…&oobCode=…` af vóór het sessieherstel (kassier.js). De code blijft
   in de adresbalk tot hij gebruikt is, zodat verversen kan.
-- De functions eisen dat de eigenaar zelf een bevestigd adres heeft.
+- De functions eisen dat de eigenaar zelf een bevestigd adres heeft. Live sinds 25 dec 2026. Uitrollen, altijd
+  op naam en pas na akkoord: `npx firebase deploy --only functions:maakAccount,functions:accountStatus --project prod`.
 - `syncToegangVoorEmail()` geeft `false` als er iets niet is weggeschreven; meld dan nooit succes.
 - **Proefdraaien zonder echte data:** `npm run emulator`, dan `npm run emulator:seed`, dan de app op localhost
   met `?emulator` achter het adres. Zonder `?emulator` praat localhost met de ECHTE database.
@@ -292,8 +293,8 @@ actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels
   Daarvoor stond er sinds aug 2026 een ruimere versie live. Wijzig je `firestore.rules`, publiceer
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
-  (in de Console-URL `/u/1/`), en op het **Spark**-abonnement: Storage is niet actief
-  (`storage.rules` staat dus nergens live) en Cloud Functions kunnen pas na Blaze.
+  (in de Console-URL `/u/1/`), en sinds 25 dec 2026 op **Blaze**. De Firestore-database staat in `eur3`.
+  Storage was op 24 dec 2026 nog niet actief (`storage.rules` stond nergens live).
 - **Tests:** `npm run test:rules` (emulator, Java nodig) controleert de regels, inclusief wat de
   klant-app moet kunnen. `RULES_FILE=<pad> npm run test:rules` test een andere versie (bv. een
   kopie van wat live staat). Zie `tests/rules/` en `docs/app-roadmap.md` (fase 0/1).
