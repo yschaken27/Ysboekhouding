@@ -24,8 +24,8 @@ maar door één aanroeper niet gevuld worden — dat is net zo goed een fout. Me
 factuursoort een eis niet haalt.
 
 Bestanden:
-- `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\src\js\facturen.js`
-- `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\src\js\kassier.js`
+- `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\src\js\boekhouding\facturen.js`
+- `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\src\js\klant\kassier.js`
 
 ## Verplichte elementen volgens Nederlandse wet
 
@@ -66,7 +66,8 @@ Controleer: staan al deze velden in de HTML-template? Worden ze alleen getoond a
 - [ ] Totaal incl. BTW
 - [ ] **Meerdere tarieven apart**: bevat een verkoopfactuur regels met 21%, 9% én 0%, dan moet
       elk tarief een eigen regel in het totaalblok krijgen (`btwRegels`) — één opgeteld
-      BTW-bedrag is wettelijk niet voldoende. Controleer de groepering in `toonVerkoopFactuur`.
+      BTW-bedrag is wettelijk niet voldoende. Per tarief moet ook het bedrag excl. BTW
+      zichtbaar zijn. Controleer de groepering in `bouwVerkoopFactuurDocument`.
 
 Controleer ook: wordt het BTW-bedrag correct berekend?
 Formule moet zijn: `Math.round(bedragExcl * btwPct) / 100`

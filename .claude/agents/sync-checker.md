@@ -58,9 +58,15 @@ Lees `src/js/basis/auth.js` en `src/js/basis/state.js` volledig en controleer:
 9. **Uren en sales staan BUITEN `save()`** (okt 2026)
    - `_bouwSaveData()` en `slaAllesOp()` mogen `uren` NIET bevatten. Lezen (`laadAlles`/`luisterAlles`/`verwerkCloudData`) wél — die asymmetrie is bewust, geen #22-fout.
    - Elke lokale mutatie van `DB.uren` moet gevolgd worden door één van de transactionele writes (`voegUrenToe`, `updateUrenStatus`, `updateUrenItem`, `verwijderUrenItem`), met `checkOnline()` vóór de lokale wijziging. Een mutatie die op `save()` rekent, gaat verloren → RISICO.
-   - Bekend open punt (geen nieuwe fout melden tenzij het erger wordt): kassalijsten gaan nog wél via `save()` én `voegKassalijstToe` zonder transactie — zie CLAUDE.md Architectuur.
+   - Een klant dient uren en sales in via de server (`functions/uren.js`), niet via die vier functies.
 
-10. **Kassiers zijn de bedrijfseigenaren** — er is geen opdrachtgever-filter per gebruiker meer. Code die `k.opdrachtgevers` leest of facturen per gebruiker verbergt, is een regressie.
+10. **Gegevens buiten `save()` en `DB`** (dec 2026) — geen #22-fout:
+   - `betaalmeldingen`: het document gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp`).
+   - `kassa_ingediend`: goedkeuren neemt de lijst eerst over uit de cloud (`neemKassalijstOver`), dan `save()`; verwerkt = het id staat in `DB.kassalijsten`.
+   - `overzicht`: `werkOverzichtBij` draait na een bevestigde save, `planOverzicht` na clouddata. Mislukken mag het opslaan nooit raken. Controleer dat `_overzichtGeschreven` gelijk blijft met wat er in de cloud staat (ook na verwijderen van een jaar) en dat oude cijfers nooit over nieuwe gaan.
+   - Bonnen zitten bewust niet in `laadAlles()`.
+
+11. **Kassiers zijn de bedrijfseigenaren** — er is geen opdrachtgever-filter per gebruiker meer. Code die `k.opdrachtgevers` leest of facturen per gebruiker verbergt, is een regressie.
 
 ## Rapporteer
 

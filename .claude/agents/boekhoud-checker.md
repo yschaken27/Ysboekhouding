@@ -378,11 +378,21 @@ wat er in dezelfde periode op 1510 geboekt is, en 5b op 1500.
 ## Check 15 — Kassier-dashboard (activa.js `renderMobDashboard`)
 
 Het dashboard is een weergave, geen boeking — het muteert nooit DB of saldi. Controleer:
-- Omzet = kassalijsten (status ≠ afgewezen) + ALLE verkoopfacturen; excl. via `totaalExcl` /
-  `totaalOmzet`, incl. via `totaalIncl ?? totaal` / `totaalOmzetIncl`; excl. en incl. nooit gemengd.
-- Kosten = kassa-uitgaven + inkoop `totaalExcl`; netto = omzet excl. − kosten excl.
-- Jaartotaal = som van de maanden; datums via de `'YYYY-MM'`-prefix.
-- Bewust (geen fout): telt op factuurdatum, ook bij kasstelsel; ingediende kassalijsten tellen mee.
+- Omzet, kosten en netto komen uit `plVoorMaanden` / `plPerMaand` (CLAUDE.md #32), BTW uit `berekenBtwPeriode`.
+  Zelf optellen uit facturen of kassalijsten is een fout.
+- Ingediende kassalijsten tellen pas na goedkeuring mee; ze staan apart als "Nog goed te keuren".
+- Bewust (geen fout): omzet telt op factuurdatum, ook bij kasstelsel.
+
+## Check 16 — Invoer van klanten en het klant-overzicht (dec 2026)
+
+- **Betaling melden** boekt niets. Pas bij bevestigen door de eigenaar: `zetFactuurBetaald` of een bankkoppeling.
+- **Ingediende kassalijst**: BTW en boeking pas bij goedkeuren (`_kassalijstUitInzending`, `_boekKassalijst`).
+- **Uren en sales**: tarief, toeslag en bedrag rekent de server (`functions/uren.js`); die formules moeten gelijk zijn
+  aan `toeslagTarief` / `toeslagLabel` in `kassier.js`.
+- **`overzicht.js`** rekent niets zelf: alles uit `plVoorMaanden`, `plPerMaand`, `berekenBtwPeriode`,
+  `dashboardSaldi`; het open bedrag per factuur uit `_getBetalingen`. Het muteert DB nooit.
+- `_betalingenCache` mag alleen gevuld zijn tijdens `bouwOverzicht()`.
+- Saldo muteren alleen met `saldoPlus` (#34).
 
 ## Uitvoer formaat
 

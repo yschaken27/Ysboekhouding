@@ -40,6 +40,8 @@ Controleer met Grep of ze allemaal aanwezig zijn:
 **Gedefinieerd in `src/js/basis/auth.js`:**
 - `inloggen`, `uitloggen`, `toonBedrijfsKiezer`, `verrijkActieveKassier`
 
+**Gedefinieerd in `src/js/boekhouding/overzicht.js`:** `bouwOverzicht`, `werkOverzichtBij`, `planOverzicht`
+
 **Gedeelde rekenfuncties die op meerdere plekken gebruikt worden (niet dupliceren):**
 - `berekenBtwPeriode` (btw-rapport.js) — BTW-aangifte én het BTW-blok op het kassier-dashboard
 - `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` (facturen.js) — alle factuurdocumenten
@@ -85,11 +87,14 @@ Lees `index.html` en zoek alle `<script src="...">` tags.
 3. src/js/basis/state.js               (DB, save/load, alle helpers — moet als eerste)
 4. src/js/basis/ui.js
 5. src/js/basis/auth.js
-6. src/js/boekhouding/facturen.js            (bouwFactuurHtml — vóór kassier.js)
-7. src/js/boekhouding/bank.js                (_boekTegenrekening — vóór btw-rapport.js)
-8. src/js/boekhouding/btw-rapport.js
-9. src/js/klant/kassier.js
-10. src/js/klant/activa.js
+6. src/js/klant/betaalmeldingen.js
+7. src/js/klant/kassa-ingediend.js
+8. src/js/boekhouding/facturen.js            (bouwFactuurHtml — vóór kassier.js)
+9. src/js/boekhouding/bank.js                (_boekTegenrekening — vóór btw-rapport.js)
+10. src/js/boekhouding/btw-rapport.js
+11. src/js/boekhouding/overzicht.js          (gebruikt de berekeningen uit btw-rapport.js)
+12. src/js/klant/kassier.js
+13. src/js/klant/activa.js
 ```
 
 Als een bestand eerder geladen wordt dan zijn afhankelijkheden:
@@ -97,6 +102,9 @@ Als een bestand eerder geladen wordt dan zijn afhankelijkheden:
 ❌ Laadvolgorde: src/js/klant/kassier.js staat vóór facturen.js,
    maar gebruikt bouwFactuurHtml() daaruit.
 ```
+
+Controleer ook dat elk `src="..."`-pad echt bestaat. De mappen (`basis/`, `boekhouding/`, `klant/`) bepalen
+de laadvolgorde NIET. `functions/*.js` is servercode (Node, `require`), los van deze volgorde.
 
 ## Check 5 — Bekende datastructuur-valkuilen
 
