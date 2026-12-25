@@ -298,7 +298,8 @@ De regels staan als `firestore.rules` en `storage.rules` in de repo. Ze zijn NIE
 actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
 `npx firebase deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
-- **Live sinds 2026-12-24 19:00 = exact `firestore.rules` uit de repo** (nagelezen na publicatie).
+- **Live sinds 2026-12-25 = exact `firestore.rules` uit de repo** (nagelezen na publicatie; met leesrecht
+  op `betaalmeldingen`).
   Daarvoor stond er sinds aug 2026 een ruimere versie live. Wijzig je `firestore.rules`, publiceer
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**

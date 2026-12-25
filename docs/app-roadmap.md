@@ -30,8 +30,8 @@ Verbetert ook de huidige PWA meteen.
 3. Cloud Functions (EU-regio) voor alle klant-writes:
    - `meldBetaling` → doc in `betaalmeldingen/`; factuur toont "betaling gemeld", eigenaar bevestigt
      en boekt op de desktop (vervangt de grootboek-write van `markeerFactuurBetaald` door klanten).
-     **Gebouwd 25 dec 2026 op `fase1-betaling-melden`, nog niet live.** Volgorde, elk met akkoord:
-     functions (`meldBetaling`, `trekBetaalmeldingIn`) → Firestore-regels (leesrecht) → schermen → na
+     **Gebouwd 25 dec 2026 op `fase1-betaling-melden`.** Volgorde, elk met akkoord:
+     ✅ functions (`meldBetaling`, `trekBetaalmeldingIn`) en Firestore-regels (leesrecht) live → schermen → na
      een paar dagen de oude schrijfrechten dicht (punt 4).
    - `dienKassalijstIn` → alleen begin/eind; BTW-splitsing pas bij goedkeuring (`keurKassaGoed`).
      Lost ook het kassalijst-lek uit CLAUDE.md op (eigen doc per lijst, buiten `save()`).
