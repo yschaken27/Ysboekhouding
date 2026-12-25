@@ -42,6 +42,7 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 | `state.js` | `DB`-object, `save()`, `load()`, helpers (`fmt`, `uid`, `esc`, `rond`, `toast`, `bevestig`, `badge`), **`openModal`/`closeModal`**, `fbAanroep`, `wisselBedrijf`, factuurnummers, bedrijfsprofiel, opdrachtgever-register (centraal) |
 | `ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
 | `auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
+| `betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
 | `facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
 | `bank.js` | Banktransacties, CSV-import, reconciliatie |
 | `btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
@@ -109,13 +110,20 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   vastgepinde `DB.kassalijsten` — een kassalijst die een kassier indient terwijl een save van de
   eigenaar onbevestigd is, wordt overschreven. Niet simpelweg uit `save()` te halen: `keurKassaGoed`,
   `wijsKassaAf` en `verwijderKassalijst` wijzigen de status samen met het grootboek via `save()`.
-  Een fix vraagt een eigen transactie (kassalijst + grootboek), naar het model van `markeerFactuurBetaald`.
+  Een fix vraagt een eigen transactie (kassalijst + grootboek), of een eigen document per lijst zoals `betaalmeldingen`.
 - **`kassierboekingen`** is een ZEVENDE document en staat bewust BUITEN `slaAllesOp()`:
   een append-only logboek (max 200 regels) van facturen die een gebruiker in de kassier-app op betaald
   heeft gezet. Omdat `save()` het niet overschrijft, blijft het spoor staan als een
   save van de eigenaar een kassier-boeking wegdrukt. `controleerKassierBoekingen()`
   (state.js) vergelijkt dit na elke geslaagde save met `DB.verkoop` en waarschuwt.
   Voeg hier nooit velden aan toe die `save()` óók schrijft — dan is het nut weg.
+- **`betaalmeldingen/{factuurId}`** (dec 2026): een klant meldt dat een factuur betaald is, via de Cloud
+  Functions `meldBetaling` / `trekBetaalmeldingIn` (`functions/betaalmeldingen.js`). Dat boekt NIETS. De
+  eigenaar bevestigt op het dashboard → `zetFactuurBetaald('verkoop', id, meldingsdatum)`, of koppelt de
+  factuur aan een bankregel. Een melding is afgehandeld zodra de factuur op betaald staat; het document
+  gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp` in `_kickSave`). Buiten `save()` en `DB`.
+  Laat een klant nooit meer rechtstreeks in facturen of grootboek schrijven. `kassierboekingen` en
+  `betaaldDoorKassier` bestaan alleen nog voor betalingen van vóór deze wijziging.
 - Bonnen gaan als base64 naar `bedrijven/{bedrijf}/uploads/{id}` (Firestore, ~1 MB-limiet);
   factuurbijlagen gaan wél naar Storage via `uploadBijlage`.
 
@@ -256,8 +264,8 @@ de module `kassa`.
   "Nog goed te keuren". Aantallen (facturen, lijsten) vergelijken datums op de
   `'YYYY-MM'`-prefix, niet via `new Date()` (tijdzone).
 - **BTW-blok** rekent via `berekenBtwPeriode` — exact dezelfde berekening als het BTW-rapport (#26).
-- **Facturen-tab**: open, vervallen en ALLE betaalde facturen; "Terugdraaien" alleen bij een
-  betaling die de gebruiker zelf meldde (`markeerFactuurBetaald`, één transactie, #31).
+- **Facturen-tab**: open, vervallen en ALLE betaalde facturen; bij open facturen
+  "Betaling melden" / "Melding intrekken" (betaalmeldingen.js). Terugdraaien doet alleen de eigenaar.
 
 ## Planning
 1. **Maandfacturen-mailflow** — goedgekeurde uren per beveiliger groeperen per opdrachtgever, per opdrachtgever een factuur (PDF) maken, als bijlage mailen én in Storage archiveren. Mailen via Firebase Trigger Email-extensie (schrijf doc naar `mail`-collectie; die collectie bestaat nog niet). Vereist Blaze-plan + SMTP-provider + geverifieerd afzenderdomein. PDF-library moet nog toegevoegd worden.
@@ -307,7 +315,8 @@ Wat de regels toestaan, kort:
   (veld `emails`) staat, en schrijft daarbinnen alleen `data/uren`, `data/kassalijsten`,
   `data/verkoop`, `data/kassierboekingen` en het veld `grootboek` van `data/main`, plus
   `create`/`update` in de collectie `uploads` (bonnen).
-  Het grootboek-veld is precies wat `markeerFactuurBetaald()` nodig heeft.
+  De rechten op `verkoop`, `kassierboekingen` en `grootboek` zijn alleen nog voor oudere versies van de
+  app en gaan dicht zodra de nieuwe overal draait. `betaalmeldingen` mag hij alleen lezen.
 - Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}`. De `**` is nodig voor
   `listAll` bij bedrijf verwijderen (okt 2026) — terugzetten naar `{factuurId}/{bestand}` breekt
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).
@@ -754,7 +763,7 @@ slaat het memoriaal van type `kassalijst` over — anders telde die BTW dubbel.
 
 ### 33. Bankafstemming — de bankrekening wordt tegen de boekingen én het afschrift gecontroleerd
 Okt 2026: het saldo van 1100 werd nergens vergeleken met de echte bank. Een betaling die de klant in
-de kassier-app meldde (`markeerFactuurBetaald`) of die handmatig op betaald stond, boekte bank ↔
+de kassier-app meldde of die handmatig op betaald stond, boekte bank ↔
 debiteuren zonder banktransactie; kwam diezelfde betaling later via de CSV binnen, dan stelde
 `getSuggestie` alleen niet-betaalde facturen voor en viel hij door naar een regel/historie (vaak een
 omzetrekening) → geld én omzet dubbel. De koppel-modal (`bevestigKoppeling`) toonde zelfs álle
@@ -805,8 +814,7 @@ een halve cent verschuift `rond(saldo + x)` die ene kant van de boeking een halv
 tegenrekening niet → per boeking een halve cent scheef.
 - **`saldoPlus(saldo, delta)`** (state.js) telt de afgeronde mutatie op en laat de halve cent op
   het saldo staan. De mutatie wordt **symmetrisch** afgerond (halve cent weg van nul):
-  `Math.round(-22986.5)` = −22986, dus met kale `rond()` krijgen +x en −x tóch een cent verschil.
-  `markeerFactuurBetaald` (firebase-config.js) heeft dezelfde regel als lokale `plus`.
+  `Math.round(-22986.5)` = −22986, dus met kale `rond()` krijgen +x en −x tóch een cent verschil.
 - Elke nieuwe saldo-mutatie gebruikt `saldoPlus`. Uitzondering: `gbkVerwijderPost`/`Paar` (#19b)
   ronden bewust het saldo af — die rúimen juist een restje op en simuleren eerst de balans.
 - **Oud restje blokkeert niet** (`_isOudAfrondingsrestje`, state.js): een verschil ≤ € 0,05 dat al

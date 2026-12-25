@@ -88,6 +88,16 @@ test('klant-app: betaling melden (verkoop + logboek + alleen grootboek in main)'
   await assertSucceeds(db.doc(`bedrijven/${BEDRIJF_A}/data/main`).update({ grootboek: [] }));
 });
 
+test('betaalmeldingen: klant leest die van zijn eigen bedrijf en schrijft niet zelf; eigenaar wel', async () => {
+  const pad = b => `bedrijven/${b}/betaalmeldingen/f1`;
+  await assertSucceeds(als(EIGENAAR).doc(pad(BEDRIJF_A)).set({ status: 'open' }));
+  await assertSucceeds(als(KLANT_A).collection(`bedrijven/${BEDRIJF_A}/betaalmeldingen`).get());
+  await assertFails(als(KLANT_A).doc(pad(BEDRIJF_B)).get());
+  await assertFails(als(KLANT_A).doc(pad(BEDRIJF_A)).set({ status: 'open' }));
+  await assertFails(als(KLANT_A).doc(pad(BEDRIJF_A)).delete());
+  await assertSucceeds(als(EIGENAAR).doc(pad(BEDRIJF_A)).delete());
+});
+
 // ---------- Fase 1: gaat dicht ----------
 test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
   await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());

@@ -53,8 +53,8 @@ service cloud.firestore {
     }
 
     // Een medewerker mag van data/main UITSLUITEND het veld grootboek wijzigen.
-    // markeerFactuurBetaald() schrijft precies dat (tx.update(mainRef,{grootboek}))
-    // om Bank en Debiteuren bij te werken. profiel, kassiers, imports, memoriaal,
+    // Alleen nog voor oudere versies van de app, die een betaling zelf boekten;
+    // nieuwe versies melden via betaalmeldingen. Gaat dicht in fase 1. profiel, kassiers, imports, memoriaal,
     // vasteActiva en btwNotities blijven van de eigenaar.
     function alleenGrootboek() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grootboek']);
@@ -76,7 +76,7 @@ service cloud.firestore {
 
         // Wat een medewerker zelf wegschrijft:
         //   uren, kassalijsten  → eigen invoer (voegUrenToe / voegKassalijstToe)
-        //   verkoop             → factuur op betaald zetten (markeerFactuurBetaald)
+        //   verkoop             → factuur op betaald zetten (alleen oudere app-versies)
         //   kassierboekingen    → het logboek van diezelfde handeling
         allow create, update: if isGast(bedrijf)
           && docId in ['uren', 'kassalijsten', 'verkoop', 'kassierboekingen'];
@@ -93,6 +93,13 @@ service cloud.firestore {
         allow read: if magBedrijf(bedrijf);
         allow create, update: if magBedrijf(bedrijf);
         allow delete: if isEigenaar();
+      }
+
+      // Betaalmeldingen. Een klant leest ze, maar schrijft alleen via de Cloud
+      // Functions meldBetaling / trekBetaalmeldingIn (die gaan langs deze regels).
+      match /betaalmeldingen/{factuurId} {
+        allow read: if magBedrijf(bedrijf);
+        allow write: if isEigenaar();
       }
 
       // De gastenlijst zelf. Lezen mag wie toegang heeft (de regels hierboven

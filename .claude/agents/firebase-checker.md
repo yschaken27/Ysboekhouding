@@ -23,7 +23,7 @@ bedrijven/{bedrijf}/data/inkoop          — { items: [...] }
 bedrijven/{bedrijf}/data/transacties     — { items: [...] }
 bedrijven/{bedrijf}/data/kassalijsten    — { items: [...] }
 bedrijven/{bedrijf}/data/uren            — { items: [...] }  (uren én sales-ingaves, soort:'sales')
-bedrijven/{bedrijf}/data/kassierboekingen — append-only logboek (markeerFactuurBetaald)
+bedrijven/{bedrijf}/data/kassierboekingen — append-only logboek (oude app-versies; nieuw: betaalmeldingen)
 bedrijven/{bedrijf}/uploads/{id}         — bonnen (base64 in Firestore)
 bedrijven/{bedrijf}/toegang/lijst        — gastenlijst per bedrijf
 bedrijven_toegang                        — top-level, welke bedrijven een gebruiker mag zien
@@ -79,7 +79,7 @@ Het oude veld `opdrachtgevers` (filter per gebruiker) is afgeschaft en wordt nie
 
 - `data/uren` wordt UITSLUITEND geschreven via `_urenTransactie` (voegUrenToe, updateUrenStatus,
   updateUrenItem, verwijderUrenItem). Een directe `.set()` op `data/uren` elders is een fout.
-- `markeerFactuurBetaald` doet factuur + grootboek + logboek in één `db.runTransaction`.
+- `betaalmeldingen/{factuurId}`: klant alleen via Cloud Functions, eigenaar mag afwijzen/verwijderen; boekt nooit zelf.
 - In elke transactie: eerst alle `tx.get`, dan pas schrijven; geen side-effects (DOM, toasts,
   globale variabelen) binnen de callback — Firestore kan hem meerdere keren uitvoeren.
 

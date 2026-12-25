@@ -348,8 +348,8 @@ function _gooiOnbevestigdeSaveWeg(){
 // ============================================================
 // CONTROLE OP VERLOREN KASSIER-BOEKINGEN (alleen eigenaar)
 // ============================================================
-// Een kassier boekt via één Firestore-transactie (markeerFactuurBetaald) recht in
-// de cloud. Jouw eigen save() schrijft data/verkoop en data/main met .set() zonder
+// Oudere versies van de app lieten een kassier via één Firestore-transactie recht in
+// de cloud boeken (nu: betaalmeldingen.js). Deze controle mag weg zodra de rules dat weigeren. Jouw eigen save() schrijft data/verkoop en data/main met .set() zonder
 // merge vanuit het geheugen van DIT toestel. Boekt een kassier precies terwijl jij
 // een save open hebt staan, dan negeert verwerkCloudData() die snapshot (de gate
 // hieronder) en overschrijft jouw save de boeking alsnog — de melding is dan weg
@@ -740,6 +740,8 @@ function _kickSave(){
       if(epoch !== _saveEpoch) return; // weggegooid bij uitloggen: wachtrij niet meer aanraken
       toonSyncStatus('opgeslagen');
       _saveInFlight = null;
+      // Alleen als alles weggeschreven is: DB kan al verder zijn dan deze save.
+      if(!_pendingSaveData) ruimBetaalmeldingenOp(bedrijf);
       // Kwam er tijdens het schrijven een nieuwere wijziging binnen? Direct wegschrijven.
       if(_pendingSaveData && navigator.onLine) _kickSave();
       // Deze save kan een kassier-boeking overschreven hebben die tijdens de
@@ -938,11 +940,13 @@ function loadCloud(){
 
   _stopCloudListeners();
   if(!window.FB){ toonSyncStatus('fout'); return; }
-  _stopCloudListeners = window.FB.luisterAlles(
+  const stopMeldingen = luisterBetaalmeldingen(huidigBedrijf);
+  const stopAlles = window.FB.luisterAlles(
     huidigBedrijf,
     verwerkCloudData,
     err=>{ toonSyncStatus('fout'); toast('Cloud laden mislukt.','warning'); console.error('Load fout:', err); }
   );
+  _stopCloudListeners = ()=>{ stopAlles(); stopMeldingen(); };
   laadGebruikersInDB();
 }
 async function laadGebruikersInDB(){

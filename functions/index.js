@@ -94,3 +94,5 @@ exports.accountStatus = onCall(async (request) => {
   users.forEach(u => { status[u.email.toLowerCase()] = u.emailVerified ? 'bevestigd' : 'open'; });
   return { status };
 });
+
+Object.assign(exports, require('./betaalmeldingen'));

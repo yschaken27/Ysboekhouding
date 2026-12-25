@@ -14,6 +14,7 @@ export async function vulTestdata(db) {
     db.doc(`bedrijven/${naam}/data/main`).set({
       profiel: { naam: profielNaam, btwStandaard: '21' },
       grootboek: [
+        { id: 'g1100', nummer: '1100', naam: 'Bank', type: 'activa', subtype: 'bank', saldo: 0 },
         { id: 'g1300', nummer: '1300', naam: 'Debiteuren', type: 'activa', saldo: 1210 },
         { id: 'g1510', nummer: '1510', naam: 'BTW te betalen', type: 'passiva', saldo: 210 },
         { id: 'g4000', nummer: '4000', naam: 'Omzet', type: 'omzet', saldo: 1000 },

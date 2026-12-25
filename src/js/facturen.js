@@ -6,6 +6,7 @@ function renderDashboard(){
   // Zelfde controle als op Balans en W&V: sluit de P&L niet aan op het grootboek,
   // dan staat dat ook hier bovenaan — de tegels hieronder komen uit die P&L.
   if(typeof _boekhoudAuditBanner==='function') _boekhoudAuditBanner('page-dashboard');
+  renderBetaalmeldingen();
 
   function inPeriode(datum){
     if(!datum) return false;
@@ -1005,7 +1006,8 @@ function boekHandmatigeBetaling(f, type, richting){
   return true;
 }
 
-function zetFactuurBetaald(type, id){
+// `op` = betaaldatum; een bevestigde betaalmelding geeft de dag van de melding mee.
+function zetFactuurBetaald(type, id, op = today()){
   const f = (type==='verkoop'?DB.verkoop:DB.inkoop).find(x=>x.id===id);
   if(!f || f.status==='betaald') return;
   if(_getBetalingen(f).length){
@@ -1016,7 +1018,7 @@ function zetFactuurBetaald(type, id){
   // factuur op "betaald" terwijl debiteuren blijft staan.
   if(!boekHandmatigeBetaling(f, type, 1)) return;
   f.status = 'betaald';
-  f.betaaldOp = today();
+  f.betaaldOp = op;
   f.handmatigBetaald = true;
   if(!save()) return; // balans blokkeerde; alles is al teruggedraaid en hertekend
   renderFacturen(type); renderDashboard(); updateBankStats();
@@ -1373,7 +1375,7 @@ function renderFacturen(type){
     <td class="mono nowrap">${fmt(f.totaalExcl||0)}</td>
     <td class="mono nowrap">${fmt(f.btwBedrag||0)}</td>
     <td class="mono nowrap"><strong>${fmt(f.totaalIncl||0)}</strong></td>
-    <td>${isVK?badgeFactuur(f):badge(f.status||'')}${f.betaaldDoorKassier?.naam?`<div style="font-size:10px;color:var(--text-dim);margin-top:3px;" title="Op betaald gezet vanuit de app van deze gebruiker — bank ↔ debiteuren is al geboekt.">👤 ${esc(f.betaaldDoorKassier.naam)}</div>`:''}</td>
+    <td>${isVK?badgeFactuur(f):badge(f.status||'')}${f.betaaldDoorKassier?.naam?`<div style="font-size:10px;color:var(--text-dim);margin-top:3px;" title="Op betaald gezet vanuit de app van deze gebruiker — bank ↔ debiteuren is al geboekt.">👤 ${esc(f.betaaldDoorKassier.naam)}</div>`:''}${isVK&&f.status!=='betaald'&&_betaalmeldingVan(f.id)?.status==='open'?'<div style="font-size:10px;color:var(--text-dim);margin-top:3px;">Betaling gemeld</div>':''}</td>
     <td style="white-space:nowrap;">
       ${f.bijlagenMeta&&f.bijlagenMeta.length?`<span title="${f.bijlagenMeta.length} bijlage(n)" style="cursor:pointer;margin-right:6px;" onclick="openBijlagenModal('${type}','${f.id}')">📎<span style="font-size:10px;font-family:var(--mono);color:var(--accent);">${f.bijlagenMeta?.length||0}</span></span>`:''}
       ${!isVK&&f.status!=='betaald'?`<button class="btn btn-secondary btn-sm" onclick="openKoppelVanafFactuur('${f.id}')" style="background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.3);color:#60a5fa;">⇄ Koppel betaling</button>`:''}

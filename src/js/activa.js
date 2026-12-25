@@ -1002,13 +1002,17 @@ function _mobKorteDatum(s){
 }
 
 // Bouwt één factuurregel met knoppen eronder: altijd "Bekijk factuur", plus de
-// actieknop. `actie` is 'betaald', 'terugdraaien' of null (geen actieknop).
-function _mobFactuurRegel(f, {regel, bedragKleur, actie}){
+// stand van de betaalmelding bij een factuur die nog open staat (betaalmeldingen.js).
+function _mobFactuurRegel(f, {regel, bedragKleur}){
   const bekijk = `<button class="mob-factuur-btn bekijk" onclick="mobToonFactuur('${f.id}')">📄 Bekijk factuur</button>`;
-  const knop = actie === 'betaald'
-    ? `<button class="mob-factuur-btn" onclick="mobMeldFactuurBetaald('${f.id}')">✓ Betaald</button>`
-    : actie === 'terugdraaien'
-    ? `<button class="mob-factuur-btn terug" onclick="mobDraaiFactuurTerug('${f.id}')">↩ Terugdraaien</button>`
+  const melding = f.status==='betaald' ? null : _betaalmeldingVan(f.id);
+  const gemeld = melding?.status === 'open';
+  const stand = gemeld ? '<span class="mob-lijst-status ingediend">Betaling gemeld</span>'
+    : melding ? '<span class="mob-lijst-status afgekeurd">Betaling niet ontvangen</span>' : '';
+  const ik = String(_actieveKassier?.email||'').toLowerCase();
+  const knop = f.status==='betaald' ? ''
+    : !gemeld ? `<button class="mob-factuur-btn" onclick="mobMeldBetaling('${f.id}')">✓ Betaling melden</button>`
+    : melding.doorEmail===ik ? `<button class="mob-factuur-btn terug" onclick="mobTrekBetalingIn('${f.id}')">Melding intrekken</button>`
     : '';
   return `<div class="mob-lijst-item mob-factuur-item">
     <div class="mob-factuur-top">
@@ -1018,6 +1022,7 @@ function _mobFactuurRegel(f, {regel, bedragKleur, actie}){
       </div>
       <span style="font-size:15px;font-weight:700;color:${bedragKleur};white-space:nowrap;flex-shrink:0;">${fmt(f.totaalIncl??f.totaal??0)}</span>
     </div>
+    ${stand?`<div class="mob-factuur-stand">${stand}</div>`:''}
     <div class="mob-factuur-knoppen">${bekijk}${knop}</div>
   </div>`;
 }
@@ -1170,8 +1175,7 @@ function _renderMobFacturenIntern(){
         const dagen = Math.floor((nu - new Date(f.vervaldatum))/(1000*60*60*24));
         return _mobFactuurRegel(f, {
           regel: `${esc(f.klant||'Onbekend')} · ${dagen} dag${dagen===1?'':'en'} over`,
-          bedragKleur: '#f87171',
-          actie: 'betaald'
+          bedragKleur: '#f87171'
         });
       }).join('');
     }
@@ -1191,20 +1195,12 @@ function _renderMobFacturenIntern(){
     } else {
       openEl.innerHTML = open.slice(0,10).map(f=>_mobFactuurRegel(f, {
         regel: `${esc(f.klant||'Onbekend')}${f.vervaldatum?' · vervalt '+_mobKorteDatum(f.vervaldatum):''}`,
-        bedragKleur: '#60a5fa',
-        actie: 'betaald'
+        bedragKleur: '#60a5fa'
       })).join('');
     }
   }
 
-  // Alle betaalde facturen in één lijst — wie hem op betaald zette (zelf, een
-  // collega, de eigenaar of via de bank) maakt voor het zien niet uit.
-  // Alleen de terugdraaiknop is persoonlijk: die staat alleen bij een betaling
-  // die je zelf gemeld hebt, zodat je een misklik kunt herstellen. Een betaling
-  // van iemand anders of een afgeletterde bankregel mag hier nooit ongedaan.
-  const mijnEmail = String(_actieveKassier?.email||'').toLowerCase();
-  const doorMij = f => !!mijnEmail && !!f.handmatigBetaald &&
-    String(f.betaaldDoorKassier?.email||'').toLowerCase() === mijnEmail;
+  // Alle betaalde facturen in één lijst — wie hem op betaald zette maakt voor het zien niet uit.
   const betaald = facturen.filter(f=>f.status==='betaald')
     .sort((a,b)=>String(b.betaaldOp||b.datum||'').localeCompare(String(a.betaaldOp||a.datum||'')));
 
@@ -1214,73 +1210,15 @@ function _renderMobFacturenIntern(){
       betaaldEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;padding:16px 0">Geen betaalde facturen.</div>';
     } else {
       betaaldEl.innerHTML = betaald.slice(0,20).map(f=>{
-        const mij = doorMij(f);
-        const door = mij ? ' door jou' : f.betaaldDoorKassier?.naam ? ' door '+esc(f.betaaldDoorKassier.naam) : '';
+        const door = f.betaaldDoorKassier?.naam ? ' door '+esc(f.betaaldDoorKassier.naam) : '';
         return _mobFactuurRegel(f, {
           regel: `${esc(f.klant||'Onbekend')} · betaald ${esc(_mobKorteDatum(f.betaaldOp))}${door}`,
-          bedragKleur: '#34d399',
-          actie: mij ? 'terugdraaien' : null
+          bedragKleur: '#34d399'
         });
       }).join('');
     }
   }
 }
-
-// ---- Factuur op betaald zetten vanaf de telefoon ----
-// De boeking zelf gebeurt in één Firestore-transactie (markeerFactuurBetaald in
-// firebase-config.js): factuur én grootboek tegelijk, of geen van beide. Hier
-// staat alleen de bevestiging en de terugkoppeling — nooit een eigen boeking,
-// want save() vanaf een kassiertoestel zou het hele main-document overschrijven.
-async function _mobZetFactuurStatus(factuurId, richting){
-  if(!checkOnline()) return;
-  const f = (DB.verkoop||[]).find(x=>x.id===factuurId);
-  if(!f){ toast('Factuur niet gevonden — ververs de lijst.','error'); return; }
-
-  const bedrag = fmt(f.totaalIncl||f.totaal||0);
-  const ok = richting > 0
-    ? await bevestig(
-        `Factuur ${f.nummer||''} van ${f.klant||'onbekend'} — ${bedrag} — op betaald zetten?`,
-        'Betaald melden', 'Ja, betaald')
-    : await bevestig(
-        `Betaling van factuur ${f.nummer||''} (${bedrag}) terugdraaien? De factuur komt weer open te staan.`,
-        'Terugdraaien', 'Terugdraaien');
-  if(!ok) return;
-
-  toonSyncStatus('opslaan');
-  const kassier = {
-    naam: _actieveKassier?.naam || '',
-    email: _actieveKassier?.email || '',
-  };
-
-  try {
-    const antwoord = await fbAanroep(fb=>
-      fb.markeerFactuurBetaald(huidigBedrijf, factuurId, richting, JSON.stringify(kassier))
-    );
-    const res = JSON.parse(antwoord||'{}');
-    if(!res.ok){
-      toonSyncStatus('fout');
-      toast(res.reden || 'De boeking is niet doorgevoerd.','error',7000);
-      // Verse stand ophalen: de weigering komt meestal doordat dit scherm
-      // achterloopt op de werkelijkheid.
-      renderMobFacturen();
-      return;
-    }
-    toonSyncStatus('opgeslagen');
-    toast(richting > 0
-      ? `Factuur betaald — ${fmt(res.bedrag)} van Debiteuren naar ${res.bankNaam}.`
-      : 'Betaling teruggedraaid — de factuur staat weer open.',
-      'success', 5000);
-  } catch(e){
-    toonSyncStatus('fout');
-    toast('Boeking mislukt — controleer je verbinding en probeer opnieuw.','error',7000);
-    console.error('[mobZetFactuurStatus]', e);
-  }
-  // Altijd vers herladen: de transactie heeft de cloud gewijzigd, niet DB.
-  renderMobFacturen();
-}
-
-function mobMeldFactuurBetaald(id){ return _mobZetFactuurStatus(id, 1); }
-function mobDraaiFactuurTerug(id){ return _mobZetFactuurStatus(id, -1); }
 
 // ---- Uploads ----
 let _mobHuidigBestand = null; // { naam, type, size, base64 }

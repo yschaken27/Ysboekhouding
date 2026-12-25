@@ -4,7 +4,7 @@
   "description": "Gereedschap voor de Firebase-kant (rules, tests). De desktop-app zelf heeft geen build nodig.",
   "scripts": {
     "test:rules": "firebase emulators:exec --only firestore --project demo-ys \"node --test tests/rules/*.test.mjs\"",
-    "test:functions": "firebase emulators:exec --only auth,functions --project demo-ys \"node --test tests/functions/*.test.mjs\"",
+    "test:functions": "firebase emulators:exec --only auth,firestore,functions --project demo-ys \"node --test --test-concurrency=1 tests/functions/*.test.mjs\"",
     "emulator": "firebase emulators:start --only auth,firestore,functions --project demo-ys",
     "emulator:seed": "node tests/emulator/seed.mjs"
   },
