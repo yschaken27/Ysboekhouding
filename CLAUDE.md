@@ -329,7 +329,7 @@ Wat de regels toestaan, kort:
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).
 
 Twee dingen om te weten bij het aanpassen:
-- `laadAlles()` leest zes documenten plus de `uploads`-collectie in één `Promise.all`. Weiger je
+- `laadAlles()` leest zes documenten in één `Promise.all` (bonnen bewust niet: die bevatten foto's). Weiger je
   er één, dan faalt het laden van dat bedrijf volledig — niet gedeeltelijk.
 - `initLogin()` draait VÓÓR het inloggen en leest dan bedrijfsdata. Met regels actief worden die
   reads geweigerd; dat is opgevangen (`.catch(()=>{})` in `laadKassiersVoorLogin()` en

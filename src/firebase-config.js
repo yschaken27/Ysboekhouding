@@ -182,14 +182,13 @@
     },
 
     async laadAlles(bedrijf){
-      const [mainSnap, vkSnap, ikSnap, trSnap, klSnap, urSnap, upSnap] = await Promise.all([
+      const [mainSnap, vkSnap, ikSnap, trSnap, klSnap, urSnap] = await Promise.all([
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('main').get(),
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('verkoop').get(),
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('inkoop').get(),
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('transacties').get(),
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('kassalijsten').get(),
         db.collection('bedrijven').doc(bedrijf).collection('data').doc('uren').get(),
-        db.collection('bedrijven').doc(bedrijf).collection('uploads').get(),
       ]);
       const main = mainSnap.exists ? mainSnap.data() : {};
       return JSON.stringify({
