@@ -555,6 +555,7 @@ function slaRelatiesModalOp(){
 }
 
 function openFactuurModal(type, id){
+  window._pendingBonUploadId = null; // een eerder afgebroken bon hoort niet bij deze factuur (zie bonMaakFactuur)
   DB.editType=type; DB.editId=id||null;
   // Het venster onthoudt zelf welke factuur het toont; slaFactuurOp() vergelijkt dit
   // met DB.editType/editId, zodat opslaan nooit een ándere factuur raakt (#35).

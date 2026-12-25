@@ -129,8 +129,12 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp` in `_kickSave`). Buiten `save()` en `DB`.
   Laat een klant nooit meer rechtstreeks in facturen of grootboek schrijven. `kassierboekingen` en
   `betaaldDoorKassier` bestaan alleen nog voor betalingen van vóór deze wijziging.
-- Bonnen gaan als base64 naar `bedrijven/{bedrijf}/uploads/{id}` (Firestore, ~1 MB-limiet);
-  factuurbijlagen gaan wél naar Storage via `uploadBijlage`.
+- **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`functions/bonnen.js`,
+  client `uploadBon`/`laadUploads`/`haalBon`). Het bestand (JPG/PNG/WebP/PDF, max 7 MB) staat in Storage op
+  `{bedrijf}/bonnen/{id}`, de gegevens in `bedrijven/{bedrijf}/uploads/{id}`. De lijst bevat nooit bestanden; openen
+  gaat per bon (`openBonBestand`, activa.js). Oudere bonnen hebben nog `bestandData` in Firestore: `haalBon` leest
+  beide, dus die terugval blijft tot ze verhuisd zijn. Naam en omschrijving komen van de klant: altijd `esc()`, en
+  in een `onclick` alleen het id.
 
 ## Gebruikers
 - Er is **géén** top-level `gebruikers`-collectie (die stond hier ooit gepland, maar is er nooit gekomen).
@@ -172,7 +176,7 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
 ## Bedrijf verwijderen (`verwijderBedrijf` → `verwijderBedrijfCloud`)
 Cloud eerst, lokaal pas bij `{ok:true}`; anders blijft het bedrijf in de lijst en kan het opnieuw.
 Volgorde, elke stap alleen als de vorige gelukt is: bijlagepaden verzamelen (`listAll` op
-`{bedrijf}/facturen/`, terugval op `bijlagenMeta`) → Storage + `bedrijven_toegang` bijwerken →
+`{bedrijf}/facturen/`, terugval op `bijlagenMeta`, plus `{bedrijf}/bonnen/` zonder terugval) → Storage + `bedrijven_toegang` bijwerken →
 `toegang` → data-docs + uploads → bedrijf-doc → `data/main` als allerlaatste (zolang die bestaat
 vindt `getBedrijvenLijst` het bedrijf nog). Vooraf `flushSave()`, achteraf de naam uit
 `DB.kassiers[].bedrijven`. **Bekend risico:** heeft een tweede apparaat het bedrijf nog open, dan
@@ -324,7 +328,7 @@ Wat de regels toestaan, kort:
   De rechten op `verkoop`, `kassierboekingen` en `grootboek` zijn alleen nog voor oudere versies van de
   app en gaan dicht zodra de nieuwe overal draait, net als `kassalijsten`. `betaalmeldingen` en
   `kassa_ingediend` mag hij alleen lezen.
-- Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}`. De `**` is nodig voor
+- Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}` en `{bedrijf}/bonnen/{pad=**}`. De `**` is nodig voor
   `listAll` bij bedrijf verwijderen (okt 2026) — terugzetten naar `{factuurId}/{bestand}` breekt
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).
 

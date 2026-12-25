@@ -27,10 +27,30 @@ async function eisGast(tx, bedrijfRef, request) {
   return email;
 }
 
+// Zelfde adres als _HOOFD_EIGENAAR (firebase-config.js) en isEigenaar() (rules).
+const HOOFD_EIGENAAR = 'ymeraldo@hotmail.com';
+
+// Alleen de hoofdeigenaar, en alleen met een bevestigd e-mailadres.
+function eisEigenaar(request) {
+  const token = request.auth && request.auth.token;
+  if (!token || String(token.email || '').toLowerCase() !== HOOFD_EIGENAAR) {
+    throw new HttpsError('permission-denied', 'Alleen de eigenaar mag dit.');
+  }
+  if (!token.email_verified) {
+    throw new HttpsError('failed-precondition', 'Bevestig eerst je eigen e-mailadres (uitloggen en opnieuw inloggen).');
+  }
+}
+
+// Klant van dit bedrijf, of de eigenaar.
+async function eisToegang(tx, bedrijfRef, request) {
+  if (String(request.auth?.token.email || '').toLowerCase() === HOOFD_EIGENAAR) eisEigenaar(request);
+  else await eisGast(tx, bedrijfRef, request);
+}
+
 // Weergavenaam uit de gebruikerslijst in data/main; het adres als die er niet in staat.
 function kassierNaam(main, email) {
   const kassier = (main.data()?.kassiers || []).find(k => String(k?.email || '').toLowerCase() === email);
   return kassier?.naam || email;
 }
 
-module.exports = { leesId, leesDatum, eisGast, kassierNaam };
+module.exports = { leesId, leesDatum, eisEigenaar, eisGast, eisToegang, kassierNaam };

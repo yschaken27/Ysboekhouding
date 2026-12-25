@@ -1500,6 +1500,7 @@ function laadBonnenPagina(){
 
   el.innerHTML = '<div style="padding:24px 0;text-align:center;color:var(--text-dim);">Laden van <strong>'+huidigBedrijf+'</strong>...</div>';
   const token = ++_bonnenLaadToken;
+  _bonnenData = []; // geen bonnen van een ander bedrijf tonen als er tijdens het laden gefilterd wordt
   fbAanroep(fb=>fb.laadUploads(huidigBedrijf))
     .then(json=>{
       // Er is intussen opnieuw geladen (of van bedrijf gewisseld) — deze uitkomst is stale.
@@ -1552,13 +1553,10 @@ function renderBonnenLijst(){
       try {
         const status = u.status||'nieuw';
         const badgeKleur = status==='verwerkt'?'badge-green':status==='afgekeurd'?'badge-red':'badge-blue';
-        const statusLabel = {nieuw:'Nieuw',verwerkt:'Verwerkt',afgekeurd:'Afgekeurd'}[status]||status;
+        const statusLabel = {nieuw:'Nieuw',verwerkt:'Verwerkt',afgekeurd:'Afgekeurd'}[status]||esc(status);
         const datum = u.uploadedAt ? new Date(u.uploadedAt).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric'}) : '-';
         const isAfb = (u.type||'').startsWith('image/');
-        const heeftBestand = !!(u.bestandData||u.viewUrl);
-        const veiligId = String(u.id||'').replace(/['"]/g,'');
-        const veiligOmschr = String(u.omschrijving||'').replace(/['"]/g,'');
-        const veiligDatum = String(u.uploadedAt||'').replace(/['"]/g,'');
+        const veiligId = String(u.id||'').replace(/[^\w-]/g,'');
         return `<tr>
           <td>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -1575,8 +1573,8 @@ function renderBonnenLijst(){
           <td><span class="badge ${badgeKleur}">${statusLabel}</span></td>
           <td>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${heeftBestand?`<button class="btn btn-secondary btn-sm" onclick="toonBonPreview('${veiligId}')">↗ Bekijk</button>`:''}
-              ${status==='nieuw'?`<button class="btn btn-primary btn-sm" onclick="bonMaakFactuur('${veiligId}','${veiligOmschr}','${veiligDatum}')">+ Inkoopfactuur</button>`:''}
+              <button class="btn btn-secondary btn-sm" onclick="openBonBestand('${veiligId}')">↗ Bekijk</button>
+              ${status==='nieuw'?`<button class="btn btn-primary btn-sm" onclick="bonMaakFactuur('${veiligId}')">+ Inkoopfactuur</button>`:''}
               ${status==='nieuw'?`<button class="btn btn-danger btn-sm" onclick="bonAfkeuren('${veiligId}')">Afkeuren</button>`:''}
             </div>
           </td>
@@ -1600,66 +1598,46 @@ function renderBonnenLijst(){
   }
 }
 
-function toonBonPreview(uploadId){
-  const u = _bonnenData.find(x=>x.id===uploadId);
-  if(!u){ console.error('[Bonnen] ID niet gevonden:', uploadId); return; }
-  const data = u.bestandData || u.viewUrl || '';
-  if(!data){ toast('Geen bestandsdata beschikbaar.','error'); return; }
+async function bonMaakFactuur(uploadId){
+  const bon = _bonnenData.find(x=>x.id===uploadId);
+  if(!bon) return;
+  const omschrijving = String(bon.omschrijving||'').replace(/\s+/g,' ').trim();
+  // Eerst het bestand ophalen: het moet als bijlage aan de factuur.
+  const bedrijf = huidigBedrijf;
+  let bonData;
+  toast('Bon wordt geladen…','laden');
+  try{ bonData = await fbAanroep(fb=>fb.haalBon(bedrijf, uploadId)); }
+  catch(e){ toast('Bon laden mislukt: '+(e.message||'probeer het opnieuw.'),'error',7000); return; }
+  if(huidigBedrijf !== bedrijf) return;
+  // Intussen zelf een factuur geopend? Die invoer niet overschrijven.
+  if(document.getElementById('modal-factuur')?.classList.contains('open')){ toast('Er staat al een factuur open. Sluit die eerst.','warning'); return; }
 
-  // Converteer base64 naar Blob URL (werkt ook bij file:// openen)
-  try {
-    const [header, b64] = data.split(',');
-    const mimeMatch = header.match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : (u.type||'application/octet-stream');
-    const binStr = atob(b64);
-    const bytes = new Uint8Array(binStr.length);
-    for(let i=0;i<binStr.length;i++) bytes[i]=binStr.charCodeAt(i);
-    const blob = new Blob([bytes],{type:mime});
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-  } catch(e){
-    console.error('[Bonnen] Preview fout:', e);
-    toast('Kan bestand niet openen: '+e.message,'error');
-  }
-}
-
-function bonMaakFactuur(uploadId, omschrijving, uploadDatum){
-  // Open de factuur modal voor inkoop, pre-filled
-  DB.editId = null;
-  DB.editType = 'inkoop';
   openFactuurModal('inkoop');
 
-  // Pre-fill zodra modal open is
-  requestAnimationFrame(()=>{
-    const datumEl = document.getElementById('f-datum');
-    if(datumEl) datumEl.value = uploadDatum ? uploadDatum.slice(0,10) : today();
+  const datumEl = document.getElementById('f-datum');
+  if(datumEl) datumEl.value = bon.uploadedAt ? bon.uploadedAt.slice(0,10) : today();
 
-    const notitiesEl = document.getElementById('f-notities');
-    if(notitiesEl) notitiesEl.value = omschrijving ? 'Bon: '+omschrijving : '';
+  const notitiesEl = document.getElementById('f-notities');
+  if(notitiesEl) notitiesEl.value = omschrijving ? 'Bon: '+omschrijving : '';
 
-    // Zet eerste regel met omschrijving
-    const regels = document.querySelectorAll('#f-regels .invoice-line input');
-    if(regels.length > 0) regels[0].value = omschrijving||'Bon kassier';
+  // Zet eerste regel met omschrijving
+  const regels = document.querySelectorAll('#f-regels .invoice-line input');
+  if(regels.length > 0) regels[0].value = omschrijving||'Bon kassier';
 
-    // Sla uploadId op zodat we na opslaan de status kunnen updaten
-    window._pendingBonUploadId = uploadId;
+  // Sla uploadId op zodat we na opslaan de status kunnen updaten
+  window._pendingBonUploadId = uploadId;
 
-    // Koppel het bonbestand automatisch als bijlage aan de nieuwe factuur.
-    // openFactuurModal() heeft _bijlagenBuffer al geleegd; hier zetten we het
-    // bonbestand erin zodat de bestaande opslag-flow (slaaBijlagenOp) het uploadt.
-    const bon = _bonnenData.find(x=>x.id===uploadId);
-    const bonData = bon && (bon.bestandData || bon.viewUrl);
-    if(bonData){
-      _bijlagenBuffer.push({
-        naam: bon.naam || (omschrijving ? 'Bon '+omschrijving : 'Bon kassier'),
-        type: bon.type || 'application/octet-stream',
-        data: bonData,
-        datum: bon.uploadedAt || new Date().toISOString(),
-        isNew: true
-      });
-      renderBijlagenBuffer();
-    }
+  // Koppel het bonbestand automatisch als bijlage aan de nieuwe factuur.
+  // openFactuurModal() heeft _bijlagenBuffer al geleegd; hier zetten we het
+  // bonbestand erin zodat de bestaande opslag-flow (slaaBijlagenOp) het uploadt.
+  _bijlagenBuffer.push({
+    naam: String(bon.naam||'').replace(/[<>"'&`]/g,'') || 'Bon kassier', // komt van de klant
+    type: bon.type || 'application/octet-stream',
+    data: bonData,
+    datum: bon.uploadedAt || new Date().toISOString(),
+    isNew: true
   });
+  renderBijlagenBuffer();
 
   toast('Factuurmodal geopend — vul leverancier en bedrag in.','success');
 }

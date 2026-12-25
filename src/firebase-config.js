@@ -32,18 +32,22 @@
   const _FUNCTIES_URL = _EMULATOR
     ? 'http://127.0.0.1:5001/demo-ys/europe-west1/'
     : 'https://europe-west1-' + _FB_CONFIG.projectId + '.cloudfunctions.net/';
-  async function _roepFunctie(naam, data){
+  async function _roepFunctie(naam, data, seconden = 30){
     const u = firebase.auth().currentUser;
     if(!u) throw new Error('Je bent niet ingelogd.');
     const stop = new AbortController();
-    const klok = setTimeout(()=>stop.abort(), 30000); // een hangende verbinding mag het scherm niet blokkeren
-    const antwoord = await fetch(_FUNCTIES_URL + naam, {
-      method: 'POST',
-      signal: stop.signal,
-      headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + await u.getIdToken() },
-      body: JSON.stringify({ data: data }),
-    }).catch(()=>{ throw new Error('geen verbinding. Probeer het opnieuw.'); }).finally(()=>clearTimeout(klok));
-    const json = await antwoord.json().catch(()=>({}));
+    const klok = setTimeout(()=>stop.abort(), seconden * 1000); // een hangende verbinding mag het scherm niet blokkeren
+    let antwoord, json;
+    try{
+      antwoord = await fetch(_FUNCTIES_URL + naam, {
+        method: 'POST',
+        signal: stop.signal,
+        headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + await u.getIdToken() },
+        body: JSON.stringify({ data: data }),
+      });
+      json = await antwoord.json().catch(e=>{ if(antwoord.ok) throw e; return {}; });
+    }catch(e){ throw new Error('geen verbinding. Probeer het opnieuw.'); }
+    finally{ clearTimeout(klok); }
     if(!antwoord.ok || json.error) throw new Error((json.error && json.error.message) || 'Server gaf fout ' + antwoord.status);
     return json.result;
   }
@@ -436,11 +440,6 @@
       return JSON.stringify({items: snap.data().items || []});
     },
 
-    async checkBonBestaat(bedrijf, bonId){
-      const snap = await db.collection('bedrijven').doc(bedrijf).collection('uploads').doc(bonId).get();
-      return snap.exists;
-    },
-
     async uploadBijlage(bedrijf, jsonStr){
       const b = JSON.parse(jsonStr);
       const pad = `${bedrijf}/facturen/${b.factuurId}/${b.naam}`;
@@ -466,33 +465,10 @@
       return JSON.stringify({ok:!mislukt.length, mislukt});
     },
 
-    async uploadBon(bedrijf, jsonStr){
-      const b = JSON.parse(jsonStr);
-      console.log('[Bonnen] Opslaan in Firestore | bedrijf:', JSON.stringify(bedrijf), '| pad: bedrijven/'+bedrijf+'/uploads/'+b.id);
-      // Sla bestand direct als base64 op in Firestore (geen Storage nodig)
-      const maxBytes = 900000; // ~900KB Firestore limiet veiligheid
-      if(b.bestand && b.bestand.length > maxBytes){
-        throw new Error('Bestand te groot voor directe opslag (max ~650KB)');
-      }
-      await db.collection('bedrijven').doc(bedrijf).collection('uploads').doc(b.id).set({
-        id:b.id, naam:b.naam, type:b.type,
-        omschrijving:b.omschrijving||'',
-        uploadedBy:b.uploadedBy||'',
-        uploadedAt:b.uploadedAt||new Date().toISOString(),
-        status:'nieuw',
-        bestandData:b.bestand||''
-      });
-      return JSON.stringify({ok:true, naam:b.naam});
-    },
-
-    async laadUploads(bedrijf){
-      console.log('[Bonnen] Laden van bedrijf:', JSON.stringify(bedrijf), '| pad: bedrijven/'+bedrijf+'/uploads');
-      const snaps = await db.collection('bedrijven').doc(bedrijf).collection('uploads').get();
-      console.log('[Bonnen] Firestore resultaat: '+snaps.docs.length+' documenten gevonden');
-      const items = snaps.docs.map(d=>d.data())
-        .sort((a,b)=>(b.uploadedAt||'').localeCompare(a.uploadedAt||''));
-      return JSON.stringify(items);
-    },
+    // Bonnen lopen via de server (functions/bonnen.js): het bestand staat in Storage, de lijst komt zonder bestanden.
+    async uploadBon(bedrijf, bon){ return _roepFunctie('dienBonIn', { bedrijf, ...bon }, 120); },
+    async laadUploads(bedrijf){ return JSON.stringify((await _roepFunctie('bonnenLijst', { bedrijf })).bonnen); },
+    async haalBon(bedrijf, id){ return (await _roepFunctie('haalBon', { bedrijf, id }, 120)).bestand; },
 
     async updateUploadStatus(bedrijf, uploadId, status){
       try {
@@ -519,7 +495,7 @@
     //    bestanden van eerder verwijderde facturen). Weigert Storage dat — storage.rules met
     //    {pad=**} nog niet gepubliceerd — dan uit bijlagenMeta van verkoop/inkoop; dat moet
     //    vóór de data weg is. Lukt geen van beide, dan wordt er niets verwijderd.
-    // B. Factuurbijlagen in Storage + verwijzingen in bedrijven_toegang. Mislukt hier iets,
+    // B. Factuurbijlagen en bonnen in Storage + verwijzingen in bedrijven_toegang. Mislukt hier iets,
     //    dan stopt het vóór fase C: data/main blijft staan, het bedrijf blijft in de lijst
     //    (getBedrijvenLijst) en verwijderen kan opnieuw.
     // C. Toegang, data-docs (ook uren en het kassier-logboek) en uploads, het bedrijf-doc
@@ -553,6 +529,13 @@
         }
       }
 
+      // Bonnen van klanten staan in een eigen map; zonder leesrecht op die map wordt er niets verwijderd.
+      try { paden.push(...await lijstMap(storage.ref(`${naam}/bonnen`))); }
+      catch(e){
+        console.error('[verwijderBedrijfCloud] bonnen zoeken', e);
+        return JSON.stringify({ok:false, mislukt:['bonnen zoeken (er is niets verwijderd)']});
+      }
+
       // Voert taken uit via allSettled en geeft de labels van de mislukte taken terug.
       const voerUit = async taken=>{
         const res = await Promise.allSettled(taken.map(t=>t.fn()));
@@ -565,7 +548,7 @@
 
       // Fase B
       const takenB = paden.map(pad=>({
-        label: 'bijlage ' + pad.split('/').pop(),
+        label: 'bestand ' + pad.split('/').pop(),
         fn: ()=>storage.ref(pad).delete().catch(e=>{ if(e?.code!=='storage/object-not-found') throw e; })
       }));
       try {

@@ -1205,18 +1205,20 @@ function _renderMobFacturenIntern(){
 }
 
 // ---- Uploads ----
-let _mobHuidigBestand = null; // { naam, type, size, base64 }
+let _mobHuidigBestand = null; // { id, naam, base64 }
 
 function initMobUploads(){
   mobResetUpload();
   laadMobUploads();
 }
 
-// Max base64 grootte voor Firestore (~680KB origineel = ~900KB base64)
+// Foto's boven deze grootte (base64, ~680 KB) worden verkleind: scheelt wachten bij uploaden en openen.
 const UPLOAD_MAX_BASE64 = 900000;
+const UPLOAD_MAX_PDF_MB = 7; // zelfde grens als functions/bonnen.js
 
 function mobToonBestandPreview(naam, type, base64, origGrootte){
-  _mobHuidigBestand = { naam, type, size: origGrootte, base64 };
+  // Het id hoort bij het gekozen bestand: opnieuw versturen na een fout geeft geen dubbele bon.
+  _mobHuidigBestand = { id: 'bon_'+uid(), naam, base64 };
 
   const preview = document.getElementById('mob-upload-preview');
   if(preview) preview.style.display = 'block';
@@ -1269,57 +1271,30 @@ function mobComprimeerAfbeelding(dataUrl, maxBase64, kwaliteit, callback){
       callback(result);
     }
   };
+  img.onerror = ()=>callback(null);
   img.src = dataUrl;
 }
 
 function mobFileGekozen(input){
   const file = input.files[0];
   if(!file) return;
-
-  const maxMB = 20;
-  if(file.size > maxMB * 1024 * 1024){
-    toast('Bestand is te groot (max '+maxMB+'MB).','error');
-    input.value = '';
-    return;
-  }
+  const weiger = tekst => { toast(tekst,'error',7000); input.value = ''; };
+  const isPdf = file.type === 'application/pdf';
+  if(!isPdf && !file.type.startsWith('image/')) return weiger('Kies een foto of een PDF.');
+  if(isPdf && file.size > UPLOAD_MAX_PDF_MB*1024*1024) return weiger('PDF is te groot (maximaal '+UPLOAD_MAX_PDF_MB+' MB).');
+  if(file.size > 20*1024*1024) return weiger('Foto is te groot (maximaal 20 MB).');
 
   const reader = new FileReader();
   reader.onload = function(e){
     const dataUrl = e.target.result;
-
-    if(file.type.startsWith('image/')){
-      // Afbeelding: automatisch comprimeren als te groot
-      if(dataUrl.length > UPLOAD_MAX_BASE64){
-        toast('Afbeelding wordt gecomprimeerd...', 'laden');
-        mobComprimeerAfbeelding(dataUrl, UPLOAD_MAX_BASE64, 0.75, function(gecomprimeerd){
-          if(gecomprimeerd.length > UPLOAD_MAX_BASE64){
-            toast('Foto is na compressie nog te groot. Maak een kleinere foto.','error');
-            input.value = '';
-            return;
-          }
-          mobToonBestandPreview(file.name, file.type, gecomprimeerd, file.size);
-        });
-      } else {
-        mobToonBestandPreview(file.name, file.type, dataUrl, file.size);
-      }
-    } else if(file.type === 'application/pdf'){
-      // PDF: niet comprimeerbaar, check grootte
-      if(dataUrl.length > UPLOAD_MAX_BASE64){
-        const mb = (file.size/1024/1024).toFixed(1);
-        toast('PDF is te groot ('+mb+'MB). Gebruik een kleinere PDF of comprimeer hem eerst.','error');
-        input.value = '';
-        return;
-      }
-      mobToonBestandPreview(file.name, file.type, dataUrl, file.size);
-    } else {
-      // Ander type: gewoon proberen
-      if(dataUrl.length > UPLOAD_MAX_BASE64){
-        toast('Bestand is te groot voor upload (max ~650KB).','error');
-        input.value = '';
-        return;
-      }
-      mobToonBestandPreview(file.name, file.type, dataUrl, file.size);
-    }
+    const kanZo = ['image/jpeg','image/png','image/webp'].includes(file.type) && dataUrl.length <= UPLOAD_MAX_BASE64;
+    if(isPdf || kanZo){ mobToonBestandPreview(file.name, file.type, dataUrl, file.size); return; }
+    // Te groot, of een soort die niet elk apparaat kan tonen: omzetten naar een kleinere JPG
+    toast('Foto wordt verkleind...','laden');
+    mobComprimeerAfbeelding(dataUrl, UPLOAD_MAX_BASE64, 0.75, function(klein){
+      if(!klein) return weiger('Deze foto kan niet gelezen worden. Kies een JPG of PNG.');
+      mobToonBestandPreview(file.name, file.type, klein, file.size);
+    });
   };
   reader.readAsDataURL(file);
 }
@@ -1334,94 +1309,44 @@ function mobResetUpload(){
   if(omschr) omschr.value = '';
 }
 
-function mobStuurUpload(){
+async function mobStuurUpload(){
   if(!checkOnline()) return;
-  if(!_mobHuidigBestand){ toast('Kies eerst een bestand.','error'); return; }
+  const bestand = _mobHuidigBestand;
+  if(!bestand){ toast('Kies eerst een bestand.','error'); return; }
   const btn = document.getElementById('mob-upload-btn');
-
-  function herstelKnop(){
-    if(btn){ btn.disabled=false; btn.textContent='⬆  Uploaden'; }
+  const bedrijf = huidigBedrijf;
+  btn.disabled = true;
+  btn.textContent = 'Bezig met uploaden...';
+  try{
+    await fbAanroep(fb=>fb.uploadBon(bedrijf, {
+      id: bestand.id, naam: bestand.naam, bestand: bestand.base64,
+      omschrijving: document.getElementById('mob-upload-omschrijving')?.value||''
+    }));
+    toast('Geüpload: '+bestand.naam+' ✓','success');
+    if(_mobHuidigBestand === bestand) mobResetUpload();
+    if(huidigBedrijf === bedrijf) laadMobUploads();
+  }catch(e){
+    console.warn('[uploadBon]', e);
+    toast('Niet geüpload: '+(e.message||'probeer het opnieuw.'),'error',7000);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '⬆  Uploaden';
   }
-
-  // PDF waarschuwing — niet comprimeerbaar, kan te groot zijn
-  if((_mobHuidigBestand.type||'').includes('pdf')){
-    const kb = Math.round((_mobHuidigBestand.base64||'').length * 0.75 / 1024);
-    if(kb > 600){
-      toast(`PDF te groot (${kb}KB). Maak een foto van het document in plaats van PDF upload.`,'error');
-      return;
-    }
-  }
-
-  if(btn){ btn.disabled = true; btn.textContent = 'Bezig...'; }
-
-  const omschr = document.getElementById('mob-upload-omschrijving')?.value||'';
-  const bonData = {
-    id: 'bon_'+uid(), // uid() = tijd + random; Date.now() alleen botst tussen toestellen (#31)
-    naam: _mobHuidigBestand.naam,
-    type: _mobHuidigBestand.type,
-    bestand: _mobHuidigBestand.base64,
-    omschrijving: omschr,
-    uploadedBy: _actieveKassier?.naam||'Kassier',
-    uploadedAt: new Date().toISOString()
-  };
-
-  // Timeout na 30 seconden
-  const timeout = setTimeout(()=>{
-    toast('Upload time-out. Probeer opnieuw.','error');
-    herstelKnop();
-  }, 30000);
-
-  // Check bestandsgrootte vóór upload — Firestore limiet ~650KB
-  const base64Bytes = Math.round((_mobHuidigBestand.base64||'').length * 0.75);
-  const maxBytes = 650000;
-  if(base64Bytes > maxBytes){
-    const kb = Math.round(base64Bytes / 1024);
-    toast(`Bestand te groot (${kb}KB). Maximum is 650KB. Maak een kleinere foto of gebruik JPEG.`, 'error');
-    herstelKnop();
-    return;
-  }
-
-  fbAanroep(fb=>fb.uploadBon(huidigBedrijf, JSON.stringify(bonData)))
-    .then(json=>{
-      clearTimeout(timeout);
-      try{
-        const r = JSON.parse(json||'{}');
-        if(r.ok){
-          toast('Geüpload: '+r.naam+' ✓','success');
-          mobResetUpload();
-          laadMobUploads();
-        } else {
-          toast('Upload mislukt — probeer opnieuw.','error');
-        }
-      }catch(e){ toast('Upload mislukt.','error'); }
-      herstelKnop();
-    })
-    .catch(err=>{
-      clearTimeout(timeout);
-      const msg = err?.message||'';
-      if(msg.includes('te groot') || msg.includes('size')){
-        toast('Bestand te groot. Gebruik een kleinere afbeelding (max 650KB).','error');
-      } else {
-        toast('Geen verbinding. Verbind met internet en probeer opnieuw.','error');
-      }
-      herstelKnop();
-    });
 }
 
-function laadMobUploads(){
+async function laadMobUploads(){
   const listEl = document.getElementById('mob-uploads-lijst');
   if(!listEl) return;
-  listEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;text-align:center;padding:24px 0;">Laden...</div>';
-
-  fbAanroep(fb=>fb.laadUploads(huidigBedrijf))
-    .then(json=>{
-      try{
-        const uploads = JSON.parse(json||'[]');
-        console.log('[Bonnen] Kassier ziet '+uploads.length+' uploads voor bedrijf: '+huidigBedrijf);
-        renderMobUploadsList(uploads);
-      }catch(e){ renderMobUploadsList([]); }
-    })
-    .catch(()=>renderMobUploadsList([]));
+  const melding = tekst => { listEl.innerHTML = '<div style="color:rgba(255,255,255,0.6);font-size:14px;text-align:center;padding:24px 0;">'+tekst+'</div>'; };
+  const bedrijf = huidigBedrijf;
+  melding('Laden...');
+  try{
+    const uploads = JSON.parse(await fbAanroep(fb=>fb.laadUploads(bedrijf)));
+    if(huidigBedrijf === bedrijf) renderMobUploadsList(uploads);
+  }catch(e){
+    console.warn('[laadUploads]', e);
+    if(huidigBedrijf === bedrijf) melding('Bonnen laden is niet gelukt. Open deze pagina opnieuw.');
+  }
 }
 
 function renderMobUploadsList(uploads){
@@ -1431,51 +1356,58 @@ function renderMobUploadsList(uploads){
     listEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;text-align:center;padding:24px 0;">Nog geen uploads.</div>';
     return;
   }
-  window._mobBonnenData = uploads;
-  listEl.innerHTML = uploads.slice(0,20).map((u,i)=>{
+  listEl.innerHTML = uploads.slice(0,20).map(u=>{
     const datum = u.uploadedAt ? new Date(u.uploadedAt).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}) : '-';
-    const isAfb = (u.type||'').startsWith('image/');
-    const icon = isAfb ? '&#128444;' : '&#128196;';
-    const heeftUrl = !!(u.bestandData || u.viewUrl);
-    return '<div onclick="mobOpenBon('+i+')" style="'
+    const icon = (u.type||'').startsWith('image/') ? '&#128444;' : '&#128196;';
+    return '<div onclick="openBonBestand(\''+String(u.id).replace(/[^\w-]/g,'')+'\')" style="'
       +'display:flex;align-items:flex-start;gap:10px;'
       +'background:rgba(255,255,255,0.05);'
       +'border:1px solid rgba(255,255,255,0.08);'
-      +'border-radius:12px;padding:14px 12px;margin-bottom:10px;'
-      +'cursor:'+(heeftUrl?'pointer':'default')+';">'
+      +'border-radius:12px;padding:14px 12px;margin-bottom:10px;cursor:pointer;">'
       +'<div style="font-size:26px;flex-shrink:0;line-height:1.2;">'+icon+'</div>'
       +'<div style="flex:1;min-width:0;overflow:hidden;">'
         +'<div style="font-size:13px;font-weight:600;color:#fff;'
           +'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
-          +'margin-bottom:4px;">'+(u.naam||'Onbekend')+'</div>'
+          +'margin-bottom:4px;">'+esc(u.naam||'Onbekend')+'</div>'
         +(u.omschrijving
           ? '<div style="font-size:12px;color:rgba(255,255,255,0.55);'
             +'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'
-            +'margin-bottom:4px;">'+u.omschrijving+'</div>'
+            +'margin-bottom:4px;">'+esc(u.omschrijving)+'</div>'
           : '')
-        +'<div style="font-size:11px;color:rgba(255,255,255,0.3);">'
-          +datum+(u.uploadedBy?' &middot; '+u.uploadedBy:'')
+        +'<div style="font-size:11px;color:rgba(255,255,255,0.6);">'
+          +datum+(u.uploadedBy?' &middot; '+esc(u.uploadedBy):'')
         +'</div>'
       +'</div>'
-      +(heeftUrl ? '<div style="font-size:13px;color:rgba(255,255,255,0.3);flex-shrink:0;padding-top:3px;padding-left:6px;">&#8599;</div>' : '')
+      +'<div style="font-size:13px;color:rgba(255,255,255,0.6);flex-shrink:0;padding-top:3px;padding-left:6px;">&#8599;</div>'
     +'</div>';
   }).join('');
 }
 
-function mobOpenBon(idx){
-  const bon = (window._mobBonnenData||[])[idx];
-  if(!bon) return;
-  const url = bon.bestandData || bon.viewUrl || '';
-  if(!url){ toast('Bestand niet beschikbaar.','warning'); return; }
+// Eén bon openen in een nieuw venster (klant en eigenaar). Dat venster gaat meteen open:
+// na het wachten op de server houdt de browser het tegen.
+async function openBonBestand(id){
+  if(!checkOnline()) return;
+  const w = window.open('','_blank');
+  if(!w){ toast('De browser hield het venster tegen. Sta pop-ups toe voor deze site.','error',7000); return; }
+  w.document.body.textContent = 'Bon wordt geladen…';
   try{
-    const w = window.open('','_blank');
-    if((bon.type||'').startsWith('image/')){
-      w.document.write('<html><body style="margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh;"><img src="'+url+'" style="max-width:100%;max-height:100vh;object-fit:contain;"></body></html>');
-    } else {
-      w.document.write('<html><body style="margin:0;height:100vh;"><embed src="'+url+'" width="100%" height="100%" type="application/pdf"></body></html>');
-    }
-    w.document.close();
-  }catch(e){ toast('Kan bestand niet openen.','error'); }
+    const bestand = await fbAanroep(fb=>fb.haalBon(huidigBedrijf, id));
+    if(!bestand.startsWith('data:')){ w.location.replace(/^https:/.test(bestand) ? bestand : 'about:blank'); return; }
+    const blob = await (await fetch(bestand)).blob();
+    const url = URL.createObjectURL(blob);
+    if(/^image\/(?!svg)/.test(blob.type)){
+      const img = w.document.createElement('img');
+      img.src = url;
+      img.style.cssText = 'max-width:100%;max-height:100vh;object-fit:contain;';
+      w.document.body.style.cssText = 'margin:0;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh;';
+      w.document.body.replaceChildren(img);
+    } else if(blob.type === 'application/pdf') w.location.replace(url);
+    else throw new Error('Dit soort bestand kan niet getoond worden.');
+  }catch(e){
+    console.warn('[haalBon]', e);
+    w.close();
+    toast('Bon openen mislukt: '+(e.message||'probeer het opnieuw.'),'error',7000);
+  }
 }
 
 // ---- Overzichten ----

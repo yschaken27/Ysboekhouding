@@ -5,24 +5,11 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { randomBytes } = require('node:crypto');
+const { eisEigenaar } = require('./hulp');
 
 initializeApp();
 // maxInstances begrenst de kosten als er iets misgaat of iemand gaat hameren.
 setGlobalOptions({ region: 'europe-west1', maxInstances: 2 });
-
-// Zelfde adres als _HOOFD_EIGENAAR (firebase-config.js) en isEigenaar() (rules).
-const HOOFD_EIGENAAR = 'ymeraldo@hotmail.com';
-
-// Alleen de hoofdeigenaar, en alleen met een bevestigd e-mailadres.
-function eisEigenaar(request) {
-  const token = request.auth && request.auth.token;
-  if (!token || String(token.email || '').toLowerCase() !== HOOFD_EIGENAAR) {
-    throw new HttpsError('permission-denied', 'Alleen de eigenaar mag dit.');
-  }
-  if (!token.email_verified) {
-    throw new HttpsError('failed-precondition', 'Bevestig eerst je eigen e-mailadres (uitloggen en opnieuw inloggen).');
-  }
-}
 
 function isEmail(waarde) {
   return typeof waarde === 'string' && waarde.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(waarde.trim());
@@ -95,4 +82,4 @@ exports.accountStatus = onCall(async (request) => {
   return { status };
 });
 
-Object.assign(exports, require('./betaalmeldingen'), require('./kassalijsten'), require('./uren'));
+Object.assign(exports, require('./betaalmeldingen'), require('./kassalijsten'), require('./uren'), require('./bonnen'));
