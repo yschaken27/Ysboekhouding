@@ -302,7 +302,7 @@ actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels
 `npx firebase deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
 - **Live sinds 2026-12-25 = exact `firestore.rules` uit de repo** (nagelezen na publicatie; met leesrecht
-  op `betaalmeldingen`).
+  op `betaalmeldingen` en `kassa_ingediend`).
   Daarvoor stond er sinds aug 2026 een ruimere versie live. Wijzig je `firestore.rules`, publiceer
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
@@ -819,7 +819,7 @@ een halve cent verschuift `rond(saldo + x)` die ene kant van de boeking een halv
 tegenrekening niet → per boeking een halve cent scheef.
 - **`saldoPlus(saldo, delta)`** (state.js) telt de afgeronde mutatie op en laat de halve cent op
   het saldo staan. De mutatie wordt **symmetrisch** afgerond (halve cent weg van nul):
-  `Math.round(-22986.5)` = −22986, dus met kale `rond()` krijgen +x en −x tóch een cent verschil.
+  `Math.round(-22986.5)` = −22986, dus met kale `rond()` krijgen +x en −x tóch een cent verschil.
 - Elke nieuwe saldo-mutatie gebruikt `saldoPlus`. Uitzondering: `gbkVerwijderPost`/`Paar` (#19b)
   ronden bewust het saldo af — die rúimen juist een restje op en simuleren eerst de balans.
 - **Oud restje blokkeert niet** (`_isOudAfrondingsrestje`, state.js): een verschil ≤ € 0,05 dat al
