@@ -34,6 +34,7 @@ instructies in `.claude/agents/js-checker.md` (Check 1-5) en `.claude/agents/css
 | `factuur-validator` | Na edit aan `kassier.js` of `facturen.js` (factuurgeneratie + gedeelde template `bouwFactuurHtml`) |
 | `boekhoud-checker` | Na edit aan `facturen.js`, `btw-rapport.js`, `bank.js`, `state.js`, `kassier.js` of `activa.js` — die raken grootboeksaldi of tonen bedragen (kassier-dashboard, BTW-blok) |
 | `sync-checker` | Na edit aan `state.js`, `auth.js` of `firebase-config.js` — save/load/sync-flow (CLAUDE.md #15/#22) |
+| `app-klaar-checker` | Na elke afgeronde stap uit `docs/app-roadmap.md` — werkt `docs/app-status.md` bij |
 
 **Verplichte combinaties per bestand:**
 

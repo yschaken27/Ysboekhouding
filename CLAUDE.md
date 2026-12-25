@@ -292,6 +292,8 @@ de module `kassa`.
    [`docs/app-roadmap.md`](docs/app-roadmap.md). Kern (optie A, dec 2026): de app rekent niets, de desktop
    zet de cijfers klaar in een overzichtsdocument; klant-invoer loopt via Cloud Functions, nooit
    rechtstreeks in grootboek of facturen. Eerst fase 0–1 (backend veilig), dan pas de app.
+   Hoe ver we zijn staat in [`docs/app-status.md`](docs/app-status.md); draai na elke afgeronde stap de
+   agent `app-klaar-checker`, die dat bestand bijwerkt.
 
 **Af sinds aug 2026:** wachtwoord-login (`inloggenMetWachtwoord`, `wachtwoordResetten` in
 firebase-config.js) — magic-link is volledig verwijderd.
