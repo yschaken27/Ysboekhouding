@@ -1,6 +1,6 @@
 # Roadmap — native klant-app (iOS + Android)
 
-Status: **architectuur (optie A) akkoord dec 2026. Fase 0 klaar, fase 1 grotendeels live, fase 2 gebouwd.**
+Status: **architectuur (optie A) akkoord dec 2026. Fase 0 klaar, fase 1 grotendeels live, fase 2 live.**
 Lees dit vóór je aan de app, de Cloud Functions of de klant-invoer begint.
 
 ## Uitgangspunten (besloten)
@@ -91,7 +91,7 @@ in de app (zit in fase 4).
   kosten, netto (uit `plVoorMaanden`), BTW per kwartaal (uit `berekenBtwPeriode`), openstaande en
   vervallen facturen, top klanten. Klein, alleen-lezen voor klanten.
 - Huidige PWA-kassierscherm mag dit ook gaan lezen (minder downloaden).
-- **Gebouwd (dec 2026, branch `fase2-overzicht`, nog niet live).** Per jaar `overzicht/{jaar}` (totaal, maanden,
+- **Live sinds 25 dec 2026** (regels en desktop). Per jaar `overzicht/{jaar}` (totaal, maanden,
   btwKwartalen, topKlanten) en `overzicht/actueel` (jaren, openstaand, openFacturen). De app leest alleen jaren uit
   `actueel.jaren` en bepaalt zelf aan `vervaldatum` of een factuur vervallen is. Volgorde: eerst
   `firestore.rules`, dan de desktop (anders mislukt ook bedrijf verwijderen).
