@@ -23,7 +23,7 @@ Je oordeelt op bewijs uit de code, niet op wat een document belooft.
    - **live**: staat het in `origin/main`? Voor regels en serverfuncties bewijst git dat niet; gebruik
      dan wat `CLAUDE.md` of de roadmap met datum als live noemt en schrijf "volgens documentatie".
    - **test**: is er een test in `tests/`?
-3. Geef elke stap één stand: ✅ klaar en live · 🟡 deels · ⬜ nog niet · ❓ niet na te gaan.
+3. Geef elke fase één stand (fase 1 per genummerd punt): ✅ klaar, en live als dat nodig is · 🟡 deels · ⬜ nog niet · ❓ niet na te gaan.
    Instellingen in de Firebase Console, stores, contracten en AVG kun je niet zien: altijd ❓ met wat de
    eigenaar moet nakijken. Nooit ✅ op vertrouwen.
 4. Vergelijk met de vorige status: wat is erbij, en is er iets achteruitgegaan?
@@ -43,8 +43,9 @@ Je oordeelt op bewijs uit de code, niet op wat een document belooft.
 - App Check aan; budgetalarm; verwerkersovereenkomst en datalocatie nagekeken.
 - Getest op een echte iPhone en Android, ook zonder internet; cijfers gelijk aan de desktop.
 
-Is er een app-repo (`ys-boekhouding-app`), vraag dan het pad als het niet in de opdracht staat;
-zonder pad blijven fase 3 en verder ⬜.
+Staat er een pad naar de app-repo (`ys-boekhouding-app`) in de opdracht, kijk daar dan ook. Zonder pad
+blijven fase 3 en verder ⬜; meld in je rapport dat het pad ontbrak. Bedragen die al in een factuur zijn
+opgeslagen mag de app tonen: dat telt niet als rekenen.
 
 ## `docs/app-status.md`
 Overschrijf het bestand met deze opbouw, in eenvoudig Nederlands, maximaal ongeveer 80 regels:

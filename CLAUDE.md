@@ -144,7 +144,10 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   `{bedrijf}/bonnen/{id}`, de gegevens in `bedrijven/{bedrijf}/uploads/{id}`. De lijst bevat nooit bestanden; openen
   gaat per bon (`openBonBestand`, activa.js). Oudere bonnen hebben nog `bestandData` in Firestore: `haalBon` leest
   beide, dus die terugval blijft tot ze verhuisd zijn. Naam en omschrijving komen van de klant: altijd `esc()`, en
-  in een `onclick` alleen het id.
+  in een `onclick` alleen het id. Een geboekte bon staat als `bonId` op de inkoopfactuur: zo wordt hij nooit twee
+  keer geboekt, ook niet als de status "verwerkt" door een wegvallende verbinding niet aankwam.
+- **Tekst van buiten altijd door `esc()`**, ook in `value="..."` en `title="..."`: klantinvoer, maar ook
+  bankomschrijvingen (die schrijft degene die betaalt).
 
 ## Gebruikers
 - Er is **géén** top-level `gebruikers`-collectie (die stond hier ooit gepland, maar is er nooit gekomen).
@@ -670,6 +673,9 @@ Elke saldo-mutatie hoort een tegenboeking te hebben:
 - **Ontkoppelen** (`draaiBoekingTerug`) moet `f.betaald`/`f.restBedrag`/`f.status` herberekenen,
   niet alleen de status. Bleef `f.betaald` staan, dan telde een nieuwe koppeling erbovenop en
   stond de factuur te vroeg op 'betaald'.
+- **Factuur bewerken** (`slaFactuurOp`): hangen er bankbetalingen aan, dan komen `betaald`, `restBedrag` en `status`
+  uit `_betaalstandUitBank()` en staat de statuskeuze in het venster vast. De factuur wordt bij bewerken opnieuw
+  opgebouwd: een nieuw veld dat moet blijven, hoort in de lijst bij `salesIds`/`bonId`.
 - **Factuur verwijderen** (`verwijderFactuur`) gebruikt `filter`, geen `find`: een factuur kan
   méérdere gekoppelde deelbetalingen hebben en die moeten allemaal teruggedraaid worden.
 - **Elke factuur-koppelflow zet `t.factuurId`** (`inlineBevestig`, `snelKoppelFactuur`,

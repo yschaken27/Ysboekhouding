@@ -57,6 +57,7 @@ function _bouwOverzichtDocs(){
 
 let _overzichtGeschreven = {}; // '<bedrijf>/<document>' → laatst geschreven inhoud (JSON)
 let _overzichtTimer = null;
+let _overzichtKeten = Promise.resolve(); // writes na elkaar: een trage oude mag nooit over een nieuwe heen
 
 // Schrijft alleen wat veranderd is. Alleen voor het open bedrijf en alleen als alles is opgeslagen:
 // anders zou de klant cijfers zien die nog teruggedraaid kunnen worden.
@@ -64,12 +65,19 @@ function werkOverzichtBij(bedrijf){
   clearTimeout(_overzichtTimer);
   if(_loginRol!=='eigenaar' || bedrijf!==huidigBedrijf || _heeftOnbevestigdeSave() || !navigator.onLine) return;
   try{
-    const nieuw = Object.entries(bouwOverzicht())
+    const docs = bouwOverzicht();
+    // Een verdwenen jaar wordt in de cloud verwijderd; vergeet het hier ook, anders komt het niet meer terug.
+    Object.keys(_overzichtGeschreven).forEach(s=>{
+      if(s.startsWith(bedrijf+'/') && !docs[s.slice(bedrijf.length+1)]) delete _overzichtGeschreven[s];
+    });
+    const nieuw = Object.entries(docs)
       .map(([id,inhoud])=>[bedrijf+'/'+id, id, JSON.stringify(inhoud)])
       .filter(([sleutel,,json])=>_overzichtGeschreven[sleutel]!==json);
     if(!nieuw.length) return;
     nieuw.forEach(([sleutel,,json])=>{ _overzichtGeschreven[sleutel] = json; });
-    fbAanroep(fb=>fb.schrijfOverzicht(bedrijf, JSON.stringify(Object.fromEntries(nieuw.map(([,id,json])=>[id, JSON.parse(json)])))))
+    const inhoud = JSON.stringify(Object.fromEntries(nieuw.map(([,id,json])=>[id, JSON.parse(json)])));
+    _overzichtKeten = _overzichtKeten
+      .then(()=>fbAanroep(fb=>fb.schrijfOverzicht(bedrijf, inhoud)))
       .catch(e=>{
         console.warn('[overzicht] niet bijgewerkt, volgende keer opnieuw', e);
         nieuw.forEach(([sleutel])=>{ delete _overzichtGeschreven[sleutel]; });

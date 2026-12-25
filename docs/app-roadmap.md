@@ -39,7 +39,7 @@ Verbetert ook de huidige PWA meteen.
    - `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` → bedrag rekent de Function uit het opdrachtgever-register
      (alleen bij `flexibelTarief` komt het tarief van de klant).
      ✅ functions live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/uren` dicht.
-4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten` en `data/main` intrekken.
+4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten`, `data/uren`, `data/main` en `uploads` intrekken.
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
    *Live sinds 25 dec 2026: `laadAlles()` zonder bonnen, Storage met `storage.rules`, en de functions.
@@ -50,7 +50,7 @@ Verbetert ook de huidige PWA meteen.
 8. Controleren: datalocatie Firebase-project (EU), verwerkersovereenkomst klanten (AVG).
 
 ### Onderdeel van fase 1: klantaccount aanmaken (M/L, 4–6 dagen)
-**Nu (dec 2026):** er is geen eigen scherm. Onder het inlogformulier staat een klein linkje
+**Vóór dec 2026 (vervangen, zie "Live sinds" hieronder):** er is geen eigen scherm. Onder het inlogformulier staat een klein linkje
 "Nieuw? Account aanmaken" (`registreren()` in auth.js) dat dezelfde twee velden gebruikt: geen
 wachtwoord herhalen, geen uitleg, geen e-mailverificatie. Iedereen kan zo een account maken.
 Toegang krijgt een klant pas als de eigenaar zijn e-mail vooraf in Gebruikers heeft gezet

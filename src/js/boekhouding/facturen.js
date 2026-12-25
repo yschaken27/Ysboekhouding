@@ -554,6 +554,18 @@ function slaRelatiesModalOp(){
   toast('Relaties opgeslagen.','success');
 }
 
+// Betaalstand van een factuur met gekoppelde bankbetalingen, of null als die er niet zijn (creditnota's ook
+// niet). Een afgeboekt betalingsverschil telt mee, zodat het restant gelijk is aan wat er op 1300/2100 openstaat.
+function _betaalstandUitBank(betalingen, totaalIncl, type){
+  const totaal = parseFloat(totaalIncl)||0;
+  const richting = type==='verkoop' ? 1 : -1;
+  const betaald = rond(betalingen.reduce((a,t)=>a+Math.max(0, richting*(parseFloat(t.bedrag)||0)), 0));
+  if(totaal<=0 || betaald<0.02) return null;
+  const afgeboekt = betalingen.reduce((a,t)=>a+(parseFloat(t.betalingsverschil)||0), 0);
+  const restBedrag = rond(Math.max(0, totaal - betaald + afgeboekt));
+  return {betaald, restBedrag, status: restBedrag<0.02 ? 'betaald' : 'gedeeltelijk'};
+}
+
 function openFactuurModal(type, id){
   window._pendingBonUploadId = null; // een eerder afgebroken bon hoort niet bij deze factuur (zie bonMaakFactuur)
   DB.editType=type; DB.editId=id||null;
@@ -570,6 +582,7 @@ function openFactuurModal(type, id){
   const statusSel=document.getElementById('f-status');
   if(isVK) statusSel.innerHTML='<option value="concept">Concept</option><option value="verstuurd">Verstuurd</option><option value="betaald">Betaald (handmatig)</option><option value="verlopen">Verlopen</option>';
   else statusSel.innerHTML='<option value="ontvangen">Ontvangen</option><option value="te betalen">Te betalen</option><option value="betaald">Betaald (handmatig)</option>';
+  statusSel.disabled=false; statusSel.title='';
   const arr=isVK?DB.verkoop:DB.inkoop;
   if(id){
     const f=arr.find(x=>x.id===id);
@@ -583,7 +596,14 @@ function openFactuurModal(type, id){
     document.getElementById('f-btwnr').value=f.btwnr||'';
     // BTW per regel (geen los BTW veld meer)
     document.getElementById('f-notities').value=f.notities||'';
-    document.getElementById('f-status').value=f.status;
+    // Hangen er bankbetalingen aan, dan volgt de status daaruit en is hij hier niet te kiezen.
+    const stand=_betaalstandUitBank(_getBetalingen(f), f.totaalIncl, type);
+    if(stand){
+      statusSel.innerHTML='<option value="gedeeltelijk">Gedeeltelijk betaald</option><option value="betaald">Betaald (via bank)</option>';
+      statusSel.disabled=true;
+      statusSel.title='Volgt uit de gekoppelde bankbetalingen';
+    }
+    statusSel.value=stand?stand.status:f.status;
     // gbrekId per regel wordt ingeladen via addRegel(r)
     document.getElementById('f-regels').innerHTML='';
     // Uren-/dagfacturen (maakUrenFactuur) worden zonder `regels` opgeslagen, alleen
@@ -655,7 +675,7 @@ function addRegel(data){
   const div=document.createElement('div');
   div.className='invoice-line';
   div.innerHTML=`
-    <input type="text" placeholder="Omschrijving" value="${data?data.omschrijving:''}" oninput="berekenTotalen()">
+    <input type="text" placeholder="Omschrijving" value="${data?esc(String(data.omschrijving||'')):''}" oninput="berekenTotalen()">
     <input type="number" placeholder="1" value="${data?data.aantal:1}" min="0" step="0.01" oninput="berekenTotalen()">
     <input type="number" placeholder="0.00" value="${data?data.prijs:''}" min="0" step="0.01" oninput="berekenTotalen()">
     <select onchange="berekenTotalen()" style="font-size:12px;">
@@ -739,9 +759,17 @@ async function slaFactuurOp(){
   // `salesIds` lijken de sales-ingaves weer ongefactureerd en staan ze in het
   // Salesoverzicht klaar voor een tweede factuur.
   if(oudeFactuur){
-    ['type','periodeVan','periodeTot','periodeLabel','salesIds'].forEach(k=>{
+    ['type','periodeVan','periodeTot','periodeLabel','salesIds','bonId'].forEach(k=>{
       if(oudeFactuur[k]!==undefined) f[k]=oudeFactuur[k];
     });
+  }
+  if(isNieuw && DB.editType==='inkoop' && window._pendingBonUploadId) f.bonId=window._pendingBonUploadId;
+  // Gekoppelde bankbetalingen blijven gelden na bewerken (#28). Zoeken op de oude factuur: het nummer kan
+  // gewijzigd zijn, en een oude koppeling zonder factuurId hangt alleen aan dat nummer.
+  const betalingen = _getBetalingen(oudeFactuur || f);
+  if(oudeFactuur){
+    if(oudeFactuur.nummer!==f.nummer) betalingen.forEach(t=>{ if(!t.factuurId) t.factuurId=f.id; });
+    Object.assign(f, _betaalstandUitBank(betalingen, f.totaalIncl, DB.editType));
   }
   // Gebruik directe referentie naar de juiste array
   if(DB.editType==='verkoop'){
@@ -818,7 +846,7 @@ async function slaFactuurOp(){
       toast('De bestaande betaling kon niet teruggedraaid worden — er is niets gewijzigd.','error',7000);
       return;
     }
-    if(f.status==='betaald' && !_getBetalingen(f).length){
+    if(f.status==='betaald' && !betalingen.length){
       if(boekHandmatigeBetaling(f, DB.editType, 1)){
         f.betaaldOp = (wasHandmatigBetaald && oudeFactuur.betaaldOp) || today();
         f.handmatigBetaald = true;
@@ -849,14 +877,8 @@ async function slaFactuurOp(){
 
   // Als aangemaakt vanuit een bon — markeer upload als verwerkt
   if(window._pendingBonUploadId){
-    if(!checkOnline()) return;
-    const bonId = window._pendingBonUploadId;
+    zetBonVerwerkt(window._pendingBonUploadId);
     window._pendingBonUploadId = null;
-    fbAanroep(fb=>fb.updateUploadStatus(huidigBedrijf, bonId, 'verwerkt'))
-      .then(()=>{
-        const u = _bonnenData.find(x=>x.id===bonId);
-        if(u){ u.status='verwerkt'; renderBonnenLijst(); }
-      }).catch(()=>{});
   }
 
   // Sla bijlagen op in IndexedDB — apart zodat een fout hier de factuur niet blokkeert
@@ -883,6 +905,16 @@ async function slaFactuurOp(){
       }
     }
   }
+}
+
+// Mislukt dit, dan blijft de bon op "nieuw" staan; f.bonId voorkomt dat hij nog eens geboekt wordt (bonMaakFactuur).
+function zetBonVerwerkt(bonId){
+  fbAanroep(fb=>fb.updateUploadStatus(huidigBedrijf, bonId, 'verwerkt'))
+    .then(()=>{
+      const u = _bonnenData.find(x=>x.id===bonId);
+      if(u){ u.status='verwerkt'; renderBonnenLijst(); }
+    })
+    .catch(()=>toast('De factuur is opgeslagen, maar de bon staat nog op "nieuw". Klik later nog eens op "+ Inkoopfactuur" bij die bon; hij wordt niet dubbel geboekt.','warning',9000));
 }
 
 function draaiFactuurGBTerug(f, type){

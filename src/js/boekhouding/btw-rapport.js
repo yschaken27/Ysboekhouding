@@ -247,7 +247,7 @@ function renderMutaties(reset){
   tbody.innerHTML=pagina.map(m=>`<tr>
     <td>${m.datum}</td>
     <td>${typeBadge[m.type]||'<span class="badge badge-gray">'+m.type+'</span>'}</td>
-    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${m.omschrijving}">${m.omschrijving}</td>
+    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(String(m.omschrijving||''))}">${esc(String(m.omschrijving||''))}</td>
     <td style="font-size:12px;color:var(--text-dim);">${m.gekoppeldAan}</td>
     <td class="mono amount-pos">${m.debet>0?fmt(m.debet):'—'}</td>
     <td class="mono amount-neg">${m.credit>0?fmt(m.credit):'—'}</td>
@@ -1907,7 +1907,7 @@ function renderJaaropgave(){
           <tbody>${priveMutaties.sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).map(t=>`
             <tr>
               <td class="mono">${t.datum||''}</td>
-              <td>${t.omschrijving||''}</td>
+              <td>${esc(String(t.omschrijving||''))}</td>
               <td><span class="badge" style="${t.priveRichting==='opname'?'background:#ede9fe;color:#7c3aed':'background:#dcfce7;color:#16a34a'}">${t.priveRichting==='opname'?'Opname':'Storting'}</span></td>
               <td class="mono" style="text-align:right;${t.priveRichting==='opname'?'color:#7c3aed':'color:#16a34a'}">${fmt(Math.abs(parseFloat(t.bedrag)))}</td>
             </tr>`).join('')}

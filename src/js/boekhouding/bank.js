@@ -678,7 +678,7 @@ function renderAlleTransacties(reset){
 
   tbody.innerHTML=pagina.map(t=>`<tr>
     <td>${t.datum}</td>
-    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.omschrijving}</td>
+    <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(String(t.omschrijving||''))}</td>
     <td class="mono ${parseFloat(t.bedrag)>=0?'amount-pos':'amount-neg'}">${fmt(t.bedrag)}</td>
     <td>${t.status==='gekoppeld'?'<span class="badge badge-green">Gekoppeld</span>':'<span class="badge badge-orange">Ongekoppeld</span>'}</td>
     <td style="font-size:12px;color:var(--text-dim);">${t.gekoppeldAan||'—'}</td>
@@ -921,7 +921,7 @@ function renderTransacties(resetPagina){
 
     const leftHTML=`<div class="rec-left">
       <div class="rec-meta">${t.datum}</div>
-      <div class="rec-oms" title="${t.omschrijving}">${t.omschrijving}</div>
+      <div class="rec-oms" title="${esc(String(t.omschrijving||''))}">${esc(String(t.omschrijving||''))}</div>
       ${t.detail?`<div class="rec-detail" title="${esc(t.detail)}" style="font-size:11px;color:var(--text-dim);margin-top:2px;line-height:1.35;">${esc(t.detail)}</div>`:''}
       <div class="rec-bedrag-wrap" style="margin-top:6px;">
         ${isPos
@@ -1032,7 +1032,7 @@ function renderTransacties(resetPagina){
         </div>
         <div style="margin-bottom:8px;">
           <div class="rec-label" style="margin-bottom:4px;">Waarom</div>
-          <input id="iw-why-${t.id}" type="text" placeholder="Omschrijving..." value="${t.omschrijving}" style="width:100%;font-size:12px;">
+          <input id="iw-why-${t.id}" type="text" placeholder="Omschrijving..." value="${esc(String(t.omschrijving||''))}" style="width:100%;font-size:12px;">
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
           <div style="display:flex;gap:4px;align-items:center;">
@@ -1063,7 +1063,7 @@ function renderTransacties(resetPagina){
             <option value="opname">Privé-opname (geld uit zaak)</option>
             <option value="storting">Privé-storting (geld in zaak)</option>
           </select>
-          <input type="text" id="iw-prive-oms-${t.id}" placeholder="Omschrijving..." value="${t.omschrijving}" style="width:100%;font-size:12px;margin-bottom:8px;">
+          <input type="text" id="iw-prive-oms-${t.id}" placeholder="Omschrijving..." value="${esc(String(t.omschrijving||''))}" style="width:100%;font-size:12px;margin-bottom:8px;">
           <button class="btn btn-primary btn-sm" style="width:100%;background:#7c3aed;border-color:#7c3aed;" onclick="inlineBevestigPrive('${t.id}',${bedrag})">Verwerken als privé</button>
         </div>
         <!-- Transfer sectie (verborgen) -->
@@ -1599,6 +1599,13 @@ function renderBonnenLijst(){
 }
 
 async function bonMaakFactuur(uploadId){
+  // Al geboekt, maar de status kwam niet aan (bv. internet weg na het opslaan): niet nog eens boeken.
+  const geboekt = DB.inkoop.find(f=>f.bonId===uploadId);
+  if(geboekt){
+    zetBonVerwerkt(uploadId);
+    toast('Deze bon is al geboekt als inkoopfactuur '+(geboekt.nummer||'')+'.','warning',7000);
+    return;
+  }
   const bon = _bonnenData.find(x=>x.id===uploadId);
   if(!bon) return;
   const omschrijving = String(bon.omschrijving||'').replace(/\s+/g,' ').trim();

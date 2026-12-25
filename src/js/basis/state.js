@@ -1560,11 +1560,12 @@ function getBtwDatum(factuur){
   if(!isKasstelsel()) return factuur.datum;
   const betalingen = _getBetalingen(factuur);
   if(betalingen.length > 0){
-    // Gebruik de vroegste betaaldatum
+    // Gebruik de vroegste betaaldatum. Vergelijken als datum, niet als tekst: bank-CSV's geven ook DD-MM-YYYY.
+    const alsGetal = s=>{ const p=_parseDatum(s); return p ? p.jaar*10000+p.maand*100+p.dag : Infinity; };
     return betalingen
       .map(t=>t.datum)
       .filter(Boolean)
-      .sort()[0] || null;
+      .sort((a,b)=>alsGetal(a)-alsGetal(b))[0] || null;
   }
   // Fallback: factuur handmatig op betaald gezet zonder bankkoppeling —
   // gebruik de vastgelegde betaaldatum, met factuurdatum als laatste redmiddel
