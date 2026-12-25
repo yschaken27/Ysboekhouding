@@ -175,7 +175,7 @@ function dqOpslaan(){
   });
   if(!save()) return;
   closeModal('modal-depr-vraag');
-  toast(`Afschrijvingsschema aangemaakt voor ${_dqFactuur.regels[0]?.omschrijving||_dqGb.naam}.`,'success');
+  toast(`Afschrijvingsschema aangemaakt voor ${esc(String(_dqFactuur.regels[0]?.omschrijving||_dqGb.naam))}.`,'success');
 }
 
 // ===== VASTE ACTIVA MODAL (bewerken) =====
@@ -187,7 +187,7 @@ function openVAModal(editId){
   const gbOpts=DB.grootboek.map(g=>`<option value="${g.id}">${g.nummer} — ${g.naam}</option>`).join('');
   ['dq-gb-kosten','dq-gb-accum'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML='<option value="">— Kies —</option>'+gbOpts; });
   document.getElementById('depr-vraag-info').innerHTML=`
-    <div style="margin-bottom:6px;"><strong>${a.naam}</strong></div>
+    <div style="margin-bottom:6px;"><strong>${esc(String(a.naam||''))}</strong></div>
     <div style="color:var(--text-dim);">Aanschafwaarde: <strong style="color:var(--text);font-family:var(--mono);">${fmt(a.aanschafwaarde)}</strong> &nbsp;·&nbsp; Aanschaf: ${a.aanschafdatum}</div>`;
   document.getElementById('dq-duur').value=a.duurMaanden;
   document.getElementById('dq-rest').value=a.restwaarde;
@@ -329,7 +329,7 @@ function verwerkAfschrijving(activumId, maandKey, afschrBedrag){
   if(!a.verwerkteMaanden) a.verwerkteMaanden=[];
   a.verwerkteMaanden.push(maandKey);
   if(!save()) return; renderVasteActiva();
-  toast(`Afschrijving ${fmt(afschrBedrag)} verwerkt voor ${a.naam}.`,'success');
+  toast(`Afschrijving ${fmt(afschrBedrag)} verwerkt voor ${esc(String(a.naam||''))}.`,'success');
 }
 
 function renderVasteActiva(){
@@ -383,7 +383,7 @@ function renderVasteActiva(){
     return `<div class="card">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;gap:12px;">
         <div>
-          <div style="font-size:15px;font-weight:600;margin-bottom:4px;">${a.naam}</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:4px;">${esc(String(a.naam||''))}</div>
           <div style="font-size:12px;color:var(--text-dim);">Aanschaf: ${a.aanschafdatum} &nbsp;·&nbsp; ${a.methode==='lineair'?'Lineair':'Degressief'} &nbsp;·&nbsp; ${a.duurMaanden} maanden${a.factuurNummer?` &nbsp;·&nbsp; <span style="font-family:var(--mono);color:var(--accent2);">${a.factuurNummer}</span>`:''}</div>
         </div>
         <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -448,7 +448,7 @@ async function verwijderVA(id){
   }
   DB.vasteActiva = (DB.vasteActiva||[]).filter(x=>x.id!==id);
   if(!save()) return; renderVasteActiva();
-  toast(`Activum "${a.naam}" verwijderd${aantalVerwerkt>0?' — afschrijvingen teruggedraaid':''}.`,'info');
+  toast(`Activum "${esc(String(a.naam||''))}" verwijderd${aantalVerwerkt>0?' — afschrijvingen teruggedraaid':''}.`,'info');
 }
 
 // ============================================================

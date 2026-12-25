@@ -188,8 +188,8 @@ function updatePreview(){
     const cls=bedragOK?(m.bedrag>=0?'amount-pos':'amount-neg'):'';
     const tekenVal=tIdx>=0?(row[tIdx]||''):'';
     return `<tr>
-      <td>${m.datum}</td>
-      <td>${m.oms}${tekenVal?` <span style="font-size:10px;color:var(--text-dim);">[${tekenVal}]</span>`:''}${m.detail?`<div style="font-size:10px;color:var(--text-dim);">${m.detail}</div>`:''}</td>
+      <td>${esc(String(m.datum||''))}</td>
+      <td>${esc(String(m.oms||''))}${tekenVal?` <span style="font-size:10px;color:var(--text-dim);">[${esc(String(tekenVal||''))}]</span>`:''}${m.detail?`<div style="font-size:10px;color:var(--text-dim);">${esc(String(m.detail||''))}</div>`:''}</td>
       <td class="mono ${cls}">${bedragOK?fmt(m.bedrag):'<span style="color:var(--danger)">⚠ niet herkend</span>'}</td>
     </tr>`;
   }).join('');
@@ -519,7 +519,11 @@ function boekBetalingsverschil(t, f, factuurType){
   // te weinig alleen onder de afboekgrens — daarboven is het een deelbetaling.
   const totaal = parseFloat(f.totaalIncl)||0;
   const betaald = parseFloat(f.betaald)||0;
-  const verschil = rond(betaald - totaal); // >0 = te veel betaald, <0 = te weinig
+  // Wat bij een eerdere betaling al is afgeboekt niet nog eens boeken; de stand volgt uit alle betalingen samen.
+  const eerdere = _getBetalingen(f).filter(x=>x!==t);
+  const afgeboekt = eerdere.reduce((a,x)=>a+(parseFloat(x.betalingsverschil)||0), 0);
+  Object.assign(f, _betaalstandUitBank([...eerdere, t], totaal, factuurType));
+  const verschil = rond(betaald - totaal - afgeboekt); // >0 = te veel betaald, <0 = te weinig
   if(Math.abs(verschil) < 0.02) return;
   if(verschil < 0 && Math.abs(verschil) > AFBOEKGRENS_BETALINGSVERSCHIL) return;
   const rek = DB.grootboek.find(g=>g.nummer==='8900'||g.naam==='Betalingsverschillen');
@@ -1189,12 +1193,8 @@ function draaiBoekingTerug(t){
     const f=arr.find(f=>(f.nummer+' — '+f.klant)===t.gekoppeldAan||f.id===t.factuurId);
     if(f){
       const totaal = parseFloat(f.totaalIncl)||0;
-      const nieuwBetaald = rond(Math.max(0,(parseFloat(f.betaald)||0) - Math.abs(bedrag)));
-      f.betaald = nieuwBetaald;
-      f.restBedrag = rond(Math.max(0, totaal - nieuwBetaald));
-      f.status = nieuwBetaald < 0.02
-        ? (t.gekoppeldType==='verkoop'?'verstuurd':'te betalen')
-        : (f.restBedrag < 0.02 ? 'betaald' : 'gedeeltelijk');
+      Object.assign(f, _betaalstandUitBank(_getBetalingen(f).filter(x=>x!==t), totaal, t.gekoppeldType)
+        || {betaald:0, restBedrag:rond(Math.max(0, totaal)), status:t.gekoppeldType==='verkoop'?'verstuurd':'te betalen'});
     }
   } else if(t.gekoppeldType==='grootboek'){
     // Draai de tegenboeking EXACT terug zoals _boekTegenrekening hem maakte
@@ -1310,6 +1310,7 @@ function koppelAanMatch(factuurId, type){
   }
   boekBank(t, t.bedrag);
   boekFactuurTegenboeking(t, type, 'boek');
+  Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, type));
   if(!save()) return;
   closeModal('modal-koppel');
   renderTransacties();
@@ -1342,6 +1343,7 @@ function bevestigKoppeling(){
       }
       boekBank(t, t.bedrag);
       boekFactuurTegenboeking(t,'verkoop','boek');
+      Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, 'verkoop'));
     }
   } else if(type==='inkoop'){
     const f=DB.inkoop.find(f=>f.id===document.getElementById('koppel-ik-sel').value);
@@ -1355,6 +1357,7 @@ function bevestigKoppeling(){
       }
       boekBank(t, t.bedrag);
       boekFactuurTegenboeking(t,'inkoop','boek');
+      Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, 'inkoop'));
     }
   } else {
     const g=DB.grootboek.find(g=>g.id===document.getElementById('koppel-gb-sel').value);
@@ -1603,7 +1606,7 @@ async function bonMaakFactuur(uploadId){
   const geboekt = DB.inkoop.find(f=>f.bonId===uploadId);
   if(geboekt){
     zetBonVerwerkt(uploadId);
-    toast('Deze bon is al geboekt als inkoopfactuur '+(geboekt.nummer||'')+'.','warning',7000);
+    toast('Deze bon is al geboekt als inkoopfactuur '+esc(String(geboekt.nummer||''))+'.','warning',7000);
     return;
   }
   const bon = _bonnenData.find(x=>x.id===uploadId);

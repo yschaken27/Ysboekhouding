@@ -1400,8 +1400,8 @@ function renderMemLijst(){
     <div style="padding:12px 0;border-bottom:1px solid var(--border);">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
         <div>
-          <div style="font-size:13px;font-weight:500;">${m.oms}</div>
-          <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${m.datum}${m.relatie?' · '+m.relatie:''}</div>
+          <div style="font-size:13px;font-weight:500;">${esc(String(m.oms||''))}</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${m.datum}${m.relatie?' · '+esc(String(m.relatie)):''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <span class="mono" style="font-size:12px;color:var(--accent);">${fmt(m.debet)}</span>

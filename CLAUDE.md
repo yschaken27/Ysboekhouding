@@ -145,7 +145,8 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   gaat per bon (`openBonBestand`, activa.js). Oudere bonnen hebben nog `bestandData` in Firestore: `haalBon` leest
   beide, dus die terugval blijft tot ze verhuisd zijn. Naam en omschrijving komen van de klant: altijd `esc()`, en
   in een `onclick` alleen het id. Een geboekte bon staat als `bonId` op de inkoopfactuur: zo wordt hij nooit twee
-  keer geboekt, ook niet als de status "verwerkt" door een wegvallende verbinding niet aankwam.
+  keer geboekt, ook niet als de status "verwerkt" door een wegvallende verbinding niet aankwam. De status
+  gaat pas weg na een bevestigde save (`meldBonnenVerwerkt` in `_kickSave`).
 - **Tekst van buiten altijd door `esc()`**, ook in `value="..."` en `title="..."`: klantinvoer, maar ook
   bankomschrijvingen (die schrijft degene die betaalt).
 
@@ -380,6 +381,9 @@ Na elke edit: `node --check` op de gewijzigde JS, en dan de agents uit de tabel 
 combinaties" in `.claude/agents/code-check.md` **rechtstreeks vanuit de hoofdsessie** starten
 (parallel waar het kan). Een subagent kan zelf géén subagents starten — `code-check` kan dus niet
 naar js-checker/css-checker delegeren (gebleken okt 2026); hij doet de JS/CSS-basischecks zelf.
+**Zuinig met tokens (dec 2026):** de hoofdsessie is de hoofdagent. Start een agent alleen als een bestand uit zijn
+rij in die tabel echt is gewijzigd, één keer als de wijziging af is (niet per edit), en laat hem alleen die diff bekijken.
+Na een fix op zijn bevindingen niet opnieuw alles draaien, alleen de agent van wie de bevinding was.
 Doel is altijd 0 fouten vóór de push. Logica die je in Node kunt draaien (berekeningen,
 rapportbedragen): test hem ook echt met voorbeelddata, oud vs nieuw.
 

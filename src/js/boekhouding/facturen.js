@@ -489,7 +489,7 @@ function relatieSugToets(e){
 function kiesRelatie(i){
   const r=_relSug[i]; if(!r) return;
   document.getElementById('f-klant').value=r.naam;
-  document.getElementById('f-adres').value=r.adres||'';
+  document.getElementById('f-adres').value=_adresOpEenRegel(r.adres);
   document.getElementById('f-kvk').value=r.kvk||'';
   document.getElementById('f-btwnr').value=r.btwnr||'';
   verbergRelatieSuggesties();
@@ -519,7 +519,7 @@ function _tekenRelatiesModal(){
         <input type="text" value="${esc(r.naam||'')}" placeholder="Naam" oninput="_rbRelaties[${i}].naam=this.value" style="flex:1;font-weight:600;">
         <button class="btn-icon" title="Verwijderen" onclick="verwijderRelatieModal(${i})">✕</button>
       </div>
-      <input type="text" value="${esc(r.adres||'')}" placeholder="Straat, postcode, stad" oninput="_rbRelaties[${i}].adres=this.value" style="margin-bottom:8px;">
+      <input type="text" value="${esc(_adresOpEenRegel(r.adres))}" placeholder="Straat, postcode, stad" oninput="_rbRelaties[${i}].adres=this.value" style="margin-bottom:8px;">
       <div style="display:flex;gap:8px;">
         <input type="text" value="${esc(r.kvk||'')}" placeholder="KvK nummer" oninput="_rbRelaties[${i}].kvk=this.value">
         <input type="text" value="${esc(r.btwnr||'')}" placeholder="BTW nummer" oninput="_rbRelaties[${i}].btwnr=this.value">
@@ -566,6 +566,9 @@ function _betaalstandUitBank(betalingen, totaalIncl, type){
   return {betaald, restBedrag, status: restBedrag<0.02 ? 'betaald' : 'gedeeltelijk'};
 }
 
+// Een uren-/salesfactuur bewaart het adres op twee regels; een invoerveld kan er maar één tonen.
+function _adresOpEenRegel(adres){ return String(adres||'').replace(/\s*\n\s*/g, ', '); }
+
 function openFactuurModal(type, id){
   window._pendingBonUploadId = null; // een eerder afgebroken bon hoort niet bij deze factuur (zie bonMaakFactuur)
   DB.editType=type; DB.editId=id||null;
@@ -591,7 +594,7 @@ function openFactuurModal(type, id){
     document.getElementById('f-datum').value=f.datum;
     document.getElementById('f-klant').value=f.klant;
     document.getElementById('f-vervaldatum').value=f.vervaldatum;
-    document.getElementById('f-adres').value=f.adres||'';
+    document.getElementById('f-adres').value=_adresOpEenRegel(f.adres);
     document.getElementById('f-kvk').value=f.kvk||'';
     document.getElementById('f-btwnr').value=f.btwnr||'';
     // BTW per regel (geen los BTW veld meer)
@@ -737,6 +740,11 @@ async function slaFactuurOp(){
   // Validatie: factuur mag geen bedrag van 0 hebben
   if(sub2 === 0){ toast('Factuur heeft een totaal van €0,00 — vul een bedrag in.','error'); return; }
   const isNieuw=!DB.editId;
+  // Kan intussen op een ander apparaat geboekt zijn, terwijl dit venster al open stond.
+  if(isNieuw && window._pendingBonUploadId && DB.inkoop.some(x=>x.bonId===window._pendingBonUploadId)){
+    toast('Deze bon is intussen al geboekt. Sluit dit venster; er is niets opgeslagen.','warning',9000);
+    return;
+  }
   // Bij bewerken: sla oude factuur op voor terugdraaien
   const oudeFactuur = DB.editId
     ? (DB.editType==='verkoop' ? DB.verkoop.find(x=>x.id===DB.editId) : DB.inkoop.find(x=>x.id===DB.editId))
@@ -759,16 +767,19 @@ async function slaFactuurOp(){
   // `salesIds` lijken de sales-ingaves weer ongefactureerd en staan ze in het
   // Salesoverzicht klaar voor een tweede factuur.
   if(oudeFactuur){
-    ['type','periodeVan','periodeTot','periodeLabel','salesIds','bonId'].forEach(k=>{
+    ['type','periodeVan','periodeTot','periodeLabel','salesIds','bonId','kassierBoekingTeruggedraaid'].forEach(k=>{
       if(oudeFactuur[k]!==undefined) f[k]=oudeFactuur[k];
     });
   }
+  if(oudeFactuur && f.adres===_adresOpEenRegel(oudeFactuur.adres)) f.adres=oudeFactuur.adres||'';
   if(isNieuw && DB.editType==='inkoop' && window._pendingBonUploadId) f.bonId=window._pendingBonUploadId;
   // Gekoppelde bankbetalingen blijven gelden na bewerken (#28). Zoeken op de oude factuur: het nummer kan
   // gewijzigd zijn, en een oude koppeling zonder factuurId hangt alleen aan dat nummer.
   const betalingen = _getBetalingen(oudeFactuur || f);
   if(oudeFactuur){
-    if(oudeFactuur.nummer!==f.nummer) betalingen.forEach(t=>{ if(!t.factuurId) t.factuurId=f.id; });
+    if(oudeFactuur.nummer!==f.nummer || oudeFactuur.klant!==f.klant) betalingen.forEach(t=>{
+      if(!t.factuurId && (!t.gekoppeldType || t.gekoppeldType===DB.editType)) t.factuurId=f.id;
+    });
     Object.assign(f, _betaalstandUitBank(betalingen, f.totaalIncl, DB.editType));
   }
   // Gebruik directe referentie naar de juiste array
@@ -850,6 +861,7 @@ async function slaFactuurOp(){
       if(boekHandmatigeBetaling(f, DB.editType, 1)){
         f.betaaldOp = (wasHandmatigBetaald && oudeFactuur.betaaldOp) || today();
         f.handmatigBetaald = true;
+        if(wasHandmatigBetaald && oudeFactuur.betaaldDoorKassier) f.betaaldDoorKassier = oudeFactuur.betaaldDoorKassier;
       } else {
         // Boeking geweigerd (rekening ontbreekt of valt samen met de tegenrekening).
         // De factuur dan niet als betaald wegschrijven: anders staat de status op
@@ -858,6 +870,9 @@ async function slaFactuurOp(){
       }
     }
   }
+
+  // Zoals zetFactuurOnbetaald: anders meldt controleerKassierBoekingen deze betaling als verloren.
+  if(oudeFactuur?.betaaldDoorKassier?.op && !f.betaaldDoorKassier) f.kassierBoekingTeruggedraaid = oudeFactuur.betaaldDoorKassier.op;
 
   // Klant/leverancier in de relatielijst zetten; gaat mee in dezelfde save()
   // (en wordt bij een geblokkeerde save mee teruggedraaid).
@@ -873,7 +888,9 @@ async function slaFactuurOp(){
   closeModal('modal-factuur');
   // Navigeer EERST zodat de pagina actief is, dan pas renderen
   navTo(savedType);
-  toast('Factuur opgeslagen.','success');
+  const tegoed = f.betaald ? rond(f.betaald - f.totaalIncl - betalingen.reduce((a,t)=>a+(parseFloat(t.betalingsverschil)||0), 0)) : 0;
+  if(tegoed>0.02) toast(`Factuur opgeslagen, maar er is ${fmt(tegoed)} meer betaald of afgeboekt dan het nieuwe bedrag. Dat staat nog open als tegoed.`,'warning',9000);
+  else toast('Factuur opgeslagen.','success');
 
   // Als aangemaakt vanuit een bon — markeer upload als verwerkt
   if(window._pendingBonUploadId){
@@ -907,14 +924,23 @@ async function slaFactuurOp(){
   }
 }
 
-// Mislukt dit, dan blijft de bon op "nieuw" staan; f.bonId voorkomt dat hij nog eens geboekt wordt (bonMaakFactuur).
+// Geboekte bonnen waarvan de status nog weg moet. Pas na een bevestigde save (_kickSave): anders staat een bon
+// op "verwerkt" terwijl de factuur de cloud nooit haalde, en worden die kosten ongemerkt nooit geboekt.
+let _bonnenGeboekt = [];
 function zetBonVerwerkt(bonId){
-  fbAanroep(fb=>fb.updateUploadStatus(huidigBedrijf, bonId, 'verwerkt'))
+  _bonnenGeboekt.push({bedrijf:huidigBedrijf, bonId});
+  if(!_heeftOnbevestigdeSave()) meldBonnenVerwerkt(huidigBedrijf);
+}
+// Mislukt dit, dan blijft de bon op "nieuw" staan; f.bonId voorkomt dat hij nog eens geboekt wordt.
+function meldBonnenVerwerkt(bedrijf){
+  const klaar = _bonnenGeboekt.filter(b=>b.bedrijf===bedrijf);
+  _bonnenGeboekt = _bonnenGeboekt.filter(b=>b.bedrijf!==bedrijf);
+  klaar.forEach(({bonId})=>fbAanroep(fb=>fb.updateUploadStatus(bedrijf, bonId, 'verwerkt'))
     .then(()=>{
       const u = _bonnenData.find(x=>x.id===bonId);
       if(u){ u.status='verwerkt'; renderBonnenLijst(); }
     })
-    .catch(()=>toast('De factuur is opgeslagen, maar de bon staat nog op "nieuw". Klik later nog eens op "+ Inkoopfactuur" bij die bon; hij wordt niet dubbel geboekt.','warning',9000));
+    .catch(()=>toast('De factuur is opgeslagen, maar de bon staat nog op "nieuw". Klik later nog eens op "+ Inkoopfactuur" bij die bon; hij wordt niet dubbel geboekt.','warning',9000)));
 }
 
 function draaiFactuurGBTerug(f, type){

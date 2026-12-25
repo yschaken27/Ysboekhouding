@@ -343,6 +343,7 @@ function _gooiOnbevestigdeSaveWeg(){
   clearTimeout(_saveTimer);
   _pendingSaveData = null;
   _saveInFlight = null;
+  _bonnenGeboekt = [];
 }
 
 // ============================================================
@@ -741,7 +742,7 @@ function _kickSave(){
       toonSyncStatus('opgeslagen');
       _saveInFlight = null;
       // Alleen als alles weggeschreven is: DB kan al verder zijn dan deze save.
-      if(!_pendingSaveData){ ruimBetaalmeldingenOp(bedrijf); ruimKassaIngediendOp(bedrijf); werkOverzichtBij(bedrijf); }
+      if(!_pendingSaveData){ meldBonnenVerwerkt(bedrijf); ruimBetaalmeldingenOp(bedrijf); ruimKassaIngediendOp(bedrijf); werkOverzichtBij(bedrijf); }
       // Kwam er tijdens het schrijven een nieuwere wijziging binnen? Direct wegschrijven.
       if(_pendingSaveData && navigator.onLine) _kickSave();
       // Deze save kan een kassier-boeking overschreven hebben die tijdens de
@@ -1116,6 +1117,8 @@ async function verwijderBedrijf(naam){
     toast('Er staan nog wijzigingen die niet zijn opgeslagen. Probeer het zo opnieuw.','warning');
     return;
   }
+  // Ook een overzicht dat nog in de rij staat zou na het verwijderen terugkomen. Begrensd: zonder netwerk blijft het hangen.
+  await Promise.race([_overzichtKeten, new Promise(r=>setTimeout(r, 8000))]);
   // Eerst de cloud; pas als die helemaal gelukt is lokaal weghalen. Mislukt er iets, dan
   // blijft het bedrijf in de lijst zodat verwijderen opnieuw geprobeerd kan worden.
   let res;
