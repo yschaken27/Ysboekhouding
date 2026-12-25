@@ -16,7 +16,7 @@
   // emulator (npm run emulator) in plaats van met de echte database.
   const _EMULATOR = ['localhost','127.0.0.1'].includes(location.hostname)
     && new URLSearchParams(location.search).has('emulator');
-  if(_EMULATOR) _FB_CONFIG.projectId = 'demo-ys';
+  if(_EMULATOR) Object.assign(_FB_CONFIG, { projectId: 'demo-ys', storageBucket: 'demo-ys.appspot.com' });
   firebase.initializeApp(_FB_CONFIG);
   const db      = firebase.firestore();
   const storage = firebase.storage();
