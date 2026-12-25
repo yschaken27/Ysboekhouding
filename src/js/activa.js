@@ -652,6 +652,14 @@ function _mobKassaStatus(l){
     afgewezen:['afgekeurd','Afgekeurd'], afgekeurd:['afgekeurd','Afgekeurd'] }[l.status] || ['open','Openstaand'];
 }
 
+// Knop om een ingediende kassalijst terug te halen. Alleen bij je eigen lijst, zolang de boekhouder
+// hem niet verwerkt heeft; anders een lege tekst.
+function _mobIntrekKnop(l){
+  const mag = !(DB.kassalijsten||[]).some(k=>k.id===l.id)
+    && l.doorEmail===String(_actieveKassier?.email||'').toLowerCase();
+  return mag ? '<button class="mob-factuur-btn terug" style="margin-top:12px;" onclick="event.stopPropagation();mobTrekKassalijstIn(\''+l.id+'\')">Kassalijst intrekken</button>' : '';
+}
+
 // ---- Dashboard render ----
 function renderMobDashboard(){
   const nu = new Date();
@@ -853,7 +861,7 @@ function renderMobKassaHistorie(){
     return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')">'
       +'<div><div class="mob-lijst-datum">'+datum+door+'</div>'
       +'<div class="mob-lijst-bedrag" style="font-size:14px;">'+bedrag+'</div></div>'
-      +'<span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
+      +'<span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span>'+_mobIntrekKnop(l)+'</div>';
   }).join('');
 }
 
@@ -1491,7 +1499,7 @@ function renderMobOverzichten(){
   listEl.innerHTML = lijsten.map(l=>{
     const [statusClass, statusLabel] = _mobKassaStatus(l);
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}):'-';
-    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
+    return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span>'+_mobIntrekKnop(l)+'</div>';
   }).join('');
 }
 
@@ -1523,10 +1531,6 @@ function mobOpenDetail(id){
       +'<div class="mob-detail-row"><span>Verschil (eind − begin)</span><span>'+fmt(dEind-dBegin)+'</span></div>'
     : '';
 
-  // Intrekken kan alleen je eigen lijst, zolang de boekhouder hem niet verwerkt heeft.
-  const magIntrekken = !(DB.kassalijsten||[]).some(k=>k.id===l.id)
-    && l.doorEmail===String(_actieveKassier?.email||'').toLowerCase();
-
   contentEl.innerHTML = '<div class="mob-detail-titel">Kassalijst</div>'
     +'<div class="mob-detail-row"><span>Datum</span><span>'+datum+'</span></div>'
     +saldoHTML
@@ -1537,7 +1541,7 @@ function mobOpenDetail(id){
     +(l.ingevoerdDoor?'<div class="mob-detail-row"><span>Ingevoerd door</span><span>'+esc(l.ingevoerdDoor)+'</span></div>':'')
     +(l.notities?'<div class="mob-detail-row"><span>Notities</span><span style="max-width:180px;text-align:right;">'+esc(l.notities)+'</span></div>':'')
     +regelsHTML
-    +(magIntrekken?'<button class="mob-factuur-btn terug" style="width:100%;margin-top:16px;" onclick="mobTrekKassalijstIn(\''+l.id+'\')">Kassalijst intrekken</button>':'');
+    +_mobIntrekKnop(l);
   overlay.classList.add('open');
 }
 

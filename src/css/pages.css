@@ -689,6 +689,7 @@ body.kassier-mobiel .app { display: none !important; }
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.mob-lijst-item:has(> .mob-factuur-btn) { flex-wrap: wrap; } /* intrekknop op een eigen regel */
 .mob-lijst-datum { font-size: 12px; color: rgba(255,255,255,0.6); margin-bottom: 3px; }
 .mob-lijst-bedrag { font-size: 18px; font-weight: 700; color: #fff; }
 .mob-lijst-status {
