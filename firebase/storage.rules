@@ -8,7 +8,7 @@ rules_version = '2';
 // In Storage staan factuurbijlagen en bonnen. Factuurbijlagen zijn weggeschreven door
 // uploadBijlage() (firebase-config.js) op het pad {bedrijf}/facturen/{factuurId}/{naam}.
 // Die flow zit in de factuurmodal van de eigenaar (state.js) — een medewerker
-// komt er niet. Bonnen komen in {bedrijf}/bonnen/{id}, via functions/bonnen.js.
+// komt er niet. Bonnen komen in {bedrijf}/bonnen/{id}, via firebase/functions/bonnen.js.
 //
 // Daarom is dit bewust strak: alleen de hoofdeigenaar. Krijgt een medewerker
 // later een functie die bijlagen moet lezen, dan kan dat met firestore.get()
@@ -35,7 +35,7 @@ service firebase.storage {
       allow read, write: if isEigenaar();
     }
 
-    // Bonnen van klanten. Klanten sturen in en bekijken via de Cloud Functions in functions/bonnen.js;
+    // Bonnen van klanten. Klanten sturen in en bekijken via de Cloud Functions in firebase/functions/bonnen.js;
     // de eigenaar heeft deze regel nodig om ze op te ruimen als hij een bedrijf verwijdert.
     match /{bedrijf}/bonnen/{pad=**} {
       allow read, write: if isEigenaar();

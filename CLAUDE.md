@@ -108,13 +108,13 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   een lokale mutatie + `save()` persisteert niets meer en verdwijnt bij de volgende snapshot. Doe
   `checkOnline()` vóór de lokale wijziging (offline is er geen `save()` meer die het later "redt").
   **Een klant gebruikt die vier niet meer** (dec 2026): hij dient in, wijzigt en trekt in via de Cloud
-  Functions `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` (`functions/uren.js`, client:
+  Functions `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` (`firebase/functions/uren.js`, client:
   `_stuurKlantIngave` in kassier.js). De server rekent tarief, toeslag, label en bedrag uit het register;
   wijzig je die formules in kassier.js, wijzig ze dan ook daar. Alleen bij status `ingediend`. Het id komt
   van de telefoon, zodat opnieuw versturen na een fout nooit dubbel is.
   Zet `uren` nooit terug in `_bouwSaveData()`/`slaAllesOp()`.
 - **`kassa_ingediend/{kassaId}`** (dec 2026): een klant dient een kassalijst in via de Cloud Functions
-  `dienKassalijstIn` / `trekKassalijstIn` (`functions/kassalijsten.js`). Alleen ruwe invoer (datum, begin,
+  `dienKassalijstIn` / `trekKassalijstIn` (`firebase/functions/kassalijsten.js`). Alleen ruwe invoer (datum, begin,
   eind, notities), buiten `save()` en `DB`, zodat een save van de eigenaar hem niet overschrijft. BTW
   wordt berekend uit `profiel.btwStandaard` (`_kassalijstUitInzending`); zonder tarief weigert `keurKassaGoed`.
   Goedkeuren en afwijzen halen de lijst eerst over naar `DB.kassalijsten` (`neemKassalijstOver`, leest de
@@ -128,7 +128,7 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   (state.js) vergelijkt dit na elke geslaagde save met `DB.verkoop` en waarschuwt.
   Voeg hier nooit velden aan toe die `save()` óók schrijft — dan is het nut weg.
 - **`betaalmeldingen/{factuurId}`** (dec 2026): een klant meldt dat een factuur betaald is, via de Cloud
-  Functions `meldBetaling` / `trekBetaalmeldingIn` (`functions/betaalmeldingen.js`). Dat boekt NIETS. De
+  Functions `meldBetaling` / `trekBetaalmeldingIn` (`firebase/functions/betaalmeldingen.js`). Dat boekt NIETS. De
   eigenaar bevestigt op het dashboard → `zetFactuurBetaald('verkoop', id, meldingsdatum)`, of koppelt de
   factuur aan een bankregel. Een melding is afgehandeld zodra de factuur op betaald staat; het document
   gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp` in `_kickSave`). Buiten `save()` en `DB`.
@@ -139,7 +139,7 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   `save()` en `DB` (geen #22), mislukken raakt het opslaan niet. Alle bedragen komen uit `plVoorMaanden`,
   `plPerMaand`, `berekenBtwPeriode` en `dashboardSaldi`; reken er nooit zelf iets uit. Een klant leest alleen.
   `_getBetalingen` heeft tijdens het bouwen een cache (`_betalingenCache`), anders bevriest het scherm bij kasstelsel.
-- **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`functions/bonnen.js`,
+- **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`firebase/functions/bonnen.js`,
   client `uploadBon`/`laadUploads`/`haalBon`). Het bestand (JPG/PNG/WebP/PDF, max 7 MB) staat in Storage op
   `{bedrijf}/bonnen/{id}`, de gegevens in `bedrijven/{bedrijf}/uploads/{id}`. De lijst bevat nooit bestanden; openen
   gaat per bon (`openBonBestand`, activa.js). Oudere bonnen hebben nog `bestandData` in Firestore: `haalBon` leest
@@ -298,7 +298,7 @@ firebase-config.js) — magic-link is volledig verwijderd.
 
 ## Accounts en uitnodigen (dec 2026)
 Klanten registreren zichzelf niet meer. De eigenaar voegt een gebruiker toe (`voegKassierToe`) en stuurt
-zelf de **uitnodigingslink** (`maakUitnodigingslink` → Cloud Function `uitnodigingscode`, `functions/index.js`,
+zelf de **uitnodigingslink** (`maakUitnodigingslink` → Cloud Function `uitnodigingscode`, `firebase/functions/index.js`,
 regio europe-west1; één keer te gebruiken, ongeveer een uur geldig). De knop "Stuur wachtwoordmail"
 (`FBAuth.nodigUit` → `maakAccount`) is de tweede weg: die mails kwamen dec 2026 niet betrouwbaar aan. Wie via die link een wachtwoord kiest, heeft meteen een bevestigd adres.
 - **Elke login loopt via `naInloggen()`** (auth.js): niet bevestigd → bevestigscherm, anders de kiezer.
@@ -306,16 +306,18 @@ regio europe-west1; één keer te gebruiken, ongeveer een uur geldig). De knop "
 - **`behandelMailLink()`** vangt `?mode=…&oobCode=…` af vóór het sessieherstel (kassier.js). De code blijft
   in de adresbalk tot hij gebruikt is, zodat verversen kan.
 - De functions eisen dat de eigenaar zelf een bevestigd adres heeft. Live sinds 25 dec 2026. Uitrollen, altijd
-  op naam en pas na akkoord: `npx firebase deploy --only functions:maakAccount,functions:accountStatus,functions:uitnodigingscode --project prod`.
+  op naam en pas na akkoord: `npm run firebase -- deploy --only functions:maakAccount,functions:accountStatus,functions:uitnodigingscode --project prod`.
 - `syncToegangVoorEmail()` geeft `false` als er iets niet is weggeschreven; meld dan nooit succes.
 - **Proefdraaien zonder echte data:** `npm run emulator`, dan `npm run emulator:seed`, dan de app op localhost
   met `?emulator` achter het adres. Zonder `?emulator` praat localhost met de ECHTE database.
   `npm run test:functions` test de functions.
 
 ## Security rules
-De regels staan in de map `firebase/` (`firestore.rules` en `storage.rules`; `firebase.json` wijst ernaar). Ze zijn NIET automatisch
+Alles van Firebase staat in de map `firebase/`: `firestore.rules`, `storage.rules`, `functions/`, `firebase.json` en
+`.firebaserc`. De Firebase CLI werkt alleen vanuit die map; `npm run firebase -- <opdracht>` in de hoofdmap doet dat.
+Alleen `src/js/basis/firebase-config.js` staat bij de app. Ze zijn NIET automatisch
 actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
-`npx firebase deploy --only firestore:rules --project prod`). De Firebase-config in
+`npm run firebase -- deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
 - **Live sinds 2026-12-25 = exact `firestore.rules` uit de repo** (nagelezen na publicatie; met leesrecht
   op `betaalmeldingen` en `kassa_ingediend`).
@@ -324,7 +326,7 @@ actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
   (in de Console-URL `/u/1/`), en sinds 25 dec 2026 op **Blaze**. De Firestore-database staat in `eur3`.
   Storage staat sinds 25 dec 2026 aan (`boekhouding-6bcfe.firebasestorage.app`, europe-west1), met `storage.rules`
-  uit de repo live. Wijzigen: `npx firebase deploy --only storage --project prod`.
+  uit de repo live. Wijzigen: `npm run firebase -- deploy --only storage --project prod`.
 - **Tests:** `npm run test:rules` (emulator, Java nodig) controleert de regels, inclusief wat de
   klant-app moet kunnen. `RULES_FILE=<pad> npm run test:rules` test een andere versie (bv. een
   kopie van wat live staat). Zie `tests/rules/` en `docs/app-roadmap.md` (fase 0/1).

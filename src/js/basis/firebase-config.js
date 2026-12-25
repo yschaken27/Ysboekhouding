@@ -27,7 +27,7 @@
     storage.useEmulator('127.0.0.1', 9199); // draait niet mee: uploaden mislukt dan, maar raakt nooit de echte bucket
   }
 
-  // Cloud Function aanroepen (functions/index.js). Rechtstreeks met fetch volgens het
+  // Cloud Function aanroepen (firebase/functions/index.js). Rechtstreeks met fetch volgens het
   // "callable"-protocol, zodat er geen extra Firebase-script geladen hoeft te worden.
   const _FUNCTIES_URL = _EMULATOR
     ? 'http://127.0.0.1:5001/demo-ys/europe-west1/'
@@ -385,7 +385,7 @@
       });
     },
 
-    // Klant: indienen, wijzigen en intrekken via de server (functions/uren.js). De vier hierboven
+    // Klant: indienen, wijzigen en intrekken via de server (firebase/functions/uren.js). De vier hierboven
     // zijn voor de eigenaar.
     async dienUrenIn(bedrijf, d){ return _roepFunctie('dienUrenIn', { bedrijf, ...d }); },
     async wijzigUrenIn(bedrijf, d){ return _roepFunctie('wijzigUrenIn', { bedrijf, ...d }); },
@@ -480,7 +480,7 @@
       return JSON.stringify({ok:!mislukt.length, mislukt});
     },
 
-    // Bonnen lopen via de server (functions/bonnen.js): het bestand staat in Storage, de lijst komt zonder bestanden.
+    // Bonnen lopen via de server (firebase/functions/bonnen.js): het bestand staat in Storage, de lijst komt zonder bestanden.
     async uploadBon(bedrijf, bon){ return _roepFunctie('dienBonIn', { bedrijf, ...bon }, 120); },
     async laadUploads(bedrijf){ return JSON.stringify((await _roepFunctie('bonnenLijst', { bedrijf })).bonnen); },
     async haalBon(bedrijf, id){ return (await _roepFunctie('haalBon', { bedrijf, id }, 120)).bestand; },

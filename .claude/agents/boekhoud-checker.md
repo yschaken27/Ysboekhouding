@@ -387,7 +387,7 @@ Het dashboard is een weergave, geen boeking — het muteert nooit DB of saldi. C
 
 - **Betaling melden** boekt niets. Pas bij bevestigen door de eigenaar: `zetFactuurBetaald` of een bankkoppeling.
 - **Ingediende kassalijst**: BTW en boeking pas bij goedkeuren (`_kassalijstUitInzending`, `_boekKassalijst`).
-- **Uren en sales**: tarief, toeslag en bedrag rekent de server (`functions/uren.js`); die formules moeten gelijk zijn
+- **Uren en sales**: tarief, toeslag en bedrag rekent de server (`firebase/functions/uren.js`); die formules moeten gelijk zijn
   aan `toeslagTarief` / `toeslagLabel` in `kassier.js`.
 - **`overzicht.js`** rekent niets zelf: alles uit `plVoorMaanden`, `plPerMaand`, `berekenBtwPeriode`,
   `dashboardSaldi`; het open bedrag per factuur uit `_getBetalingen`. Het muteert DB nooit.

@@ -30,7 +30,7 @@ instructies in `.claude/agents/js-checker.md` (Check 1-5) en `.claude/agents/css
 | `js-checker` | Na elke edit aan een `.js` bestand |
 | `css-checker` | Na elke edit aan een `.css` bestand |
 | `html-checker` | Na elke edit aan `index.html` of `src/pages/*.html` — controleert of onclick/onchange-handlers naar bestaande functies wijzen |
-| `firebase-checker` | Na edit aan `firebase-config.js`, `functions/`, `firebase/*.rules` of bestanden die `fbAanroep` gebruiken |
+| `firebase-checker` | Na edit aan `firebase-config.js`, `firebase/functions/`, `firebase/*.rules` of bestanden die `fbAanroep` gebruiken |
 | `factuur-validator` | Na edit aan `kassier.js` of `facturen.js` (factuurgeneratie + gedeelde template `bouwFactuurHtml`) |
 | `boekhoud-checker` | Na edit aan `facturen.js`, `btw-rapport.js`, `bank.js`, `state.js`, `kassier.js` of `activa.js` — die raken grootboeksaldi of tonen bedragen (kassier-dashboard, BTW-blok) |
 | `sync-checker` | Na edit aan `state.js`, `auth.js` of `firebase-config.js` — save/load/sync-flow (CLAUDE.md #15/#22) |
@@ -49,7 +49,7 @@ instructies in `.claude/agents/js-checker.md` (Check 1-5) en `.claude/agents/css
 | `firebase-config.js` | js-checker + firebase-checker + sync-checker |
 | `overzicht.js` | js-checker + boekhoud-checker + sync-checker |
 | `betaalmeldingen.js`, `kassa-ingediend.js` | js-checker + firebase-checker + boekhoud-checker |
-| `functions/*.js` | js-checker + firebase-checker, en `npm run test:functions` |
+| `firebase/functions/*.js` | js-checker + firebase-checker, en `npm run test:functions` |
 | `firebase/*.rules` | firebase-checker, en `npm run test:rules` |
 | Overige `.js` | js-checker |
 | `.css` | css-checker |
@@ -83,7 +83,7 @@ src/css/pages.css
 src/css/branding.css
 index.html
 src/pages/*.html
-functions/*.js
+firebase/functions/*.js
 firebase/*.rules
 ```
 

@@ -139,7 +139,7 @@ function slaUrenOpCloud(ingave){
 }
 
 // ── Klant: uren en sales indienen, wijzigen en intrekken via de Cloud Functions ──
-// De server rekent tarief en bedrag uit (functions/uren.js) en geeft de opgeslagen ingave terug.
+// De server rekent tarief en bedrag uit (firebase/functions/uren.js) en geeft de opgeslagen ingave terug.
 let _ingaveBezig = false;
 const _ingavePogingen = {}; // inhoud → id: opnieuw versturen na een fout gebruikt hetzelfde id, dus nooit dubbel
 
@@ -1235,7 +1235,7 @@ function _boekGegenereerdeFactuur(entry, vervangen){
 // data/uren) met soort:'sales'. Zo werken de bestaande directe cloud-writes
 // (voegUrenToe, updateUrenStatus, updateUrenItem, verwijderUrenItem — alle vier
 // transactioneel, en de enige schrijvers van data/uren: save() raakt het niet)
-// en de security rules ongewijzigd (een klant schrijft via functions/uren.js), en hoeft de sync-set (#22) niet uitgebreid.
+// en de security rules ongewijzigd (een klant schrijft via firebase/functions/uren.js), en hoeft de sync-set (#22) niet uitgebreid.
 // Gevolg: ELKE uren-doorloop moet isSalesIngave() uitsluiten, anders telt een
 // salesbedrag als gewerkte uren mee.
 //

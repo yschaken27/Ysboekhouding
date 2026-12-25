@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { roep, inlogToken, wisAccounts } from './hulp.mjs';
 import { EIGENAAR, KLANT_A, KLANT_B, BEDRIJF_A, vulTestdata } from '../rules/testdata.mjs';
-const require = createRequire(new URL('../../functions/package.json', import.meta.url));
+const require = createRequire(new URL('../../firebase/functions/package.json', import.meta.url));
 const { initializeApp, deleteApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 

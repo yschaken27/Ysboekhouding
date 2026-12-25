@@ -1214,7 +1214,7 @@ function initMobUploads(){
 
 // Foto's boven deze grootte (base64, ~680 KB) worden verkleind: scheelt wachten bij uploaden en openen.
 const UPLOAD_MAX_BASE64 = 900000;
-const UPLOAD_MAX_PDF_MB = 7; // zelfde grens als functions/bonnen.js
+const UPLOAD_MAX_PDF_MB = 7; // zelfde grens als firebase/functions/bonnen.js
 
 function mobToonBestandPreview(naam, type, base64, origGrootte){
   // Het id hoort bij het gekozen bestand: opnieuw versturen na een fout geeft geen dubbele bon.

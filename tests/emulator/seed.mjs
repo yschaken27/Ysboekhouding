@@ -5,7 +5,7 @@ process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
 import { createRequire } from 'node:module';
 import { EIGENAAR, KLANT_A, vulTestdata } from '../rules/testdata.mjs';
-const require = createRequire(new URL('../../functions/package.json', import.meta.url));
+const require = createRequire(new URL('../../firebase/functions/package.json', import.meta.url));
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');

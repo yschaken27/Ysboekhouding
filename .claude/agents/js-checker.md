@@ -104,7 +104,7 @@ Als een bestand eerder geladen wordt dan zijn afhankelijkheden:
 ```
 
 Controleer ook dat elk `src="..."`-pad echt bestaat. De mappen (`basis/`, `boekhouding/`, `klant/`) bepalen
-de laadvolgorde NIET. `functions/*.js` is servercode (Node, `require`), los van deze volgorde.
+de laadvolgorde NIET. `firebase/functions/*.js` is servercode (Node, `require`), los van deze volgorde.
 
 ## Check 5 — Bekende datastructuur-valkuilen
 

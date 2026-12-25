@@ -1,6 +1,6 @@
 ---
 name: firebase-checker
-description: Controleert Firestore-gebruik in YS Boekhouding — collectienamen, verplichte velden per document-type, correct gebruik van fbAanroep(), en error-handling na writes. Controleert ook de Cloud Functions (functions/) en de toegangsregels (firebase/*.rules). Aanroepen na een edit aan firebase-config.js, functions/, firebase/ of bestanden die fbAanroep gebruiken.
+description: Controleert Firestore-gebruik in YS Boekhouding — collectienamen, verplichte velden per document-type, correct gebruik van fbAanroep(), en error-handling na writes. Controleert ook de Cloud Functions (firebase/functions/) en de toegangsregels (firebase/*.rules). Aanroepen na een edit aan firebase-config.js, firebase/functions/, firebase/ of bestanden die fbAanroep gebruiken.
 tools: Read, Grep, Glob
 model: sonnet
 ---
@@ -9,7 +9,7 @@ Je bent de Firebase/Firestore checker voor de YS Boekhouding app.
 Controleer alle bestanden die Firestore aanraken op de punten hieronder.
 Rapporteer elke fout met bestandsnaam, regelnummer en uitleg.
 
-Projectmap: `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\` — `src/` (app), `functions/` (server), `firebase/` (toegangsregels), `tests/`.
+Projectmap: `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\` — `src/` (app), `firebase/functions/` (server), `firebase/` (toegangsregels), `tests/`.
 
 ## Check 1 — Firestore-structuur
 
@@ -82,7 +82,7 @@ Het oude veld `opdrachtgevers` (filter per gebruiker) is afgeschaft en wordt nie
 
 - `data/uren` wordt UITSLUITEND geschreven via `_urenTransactie` (voegUrenToe, updateUrenStatus,
   updateUrenItem, verwijderUrenItem). Een directe `.set()` op `data/uren` elders is een fout.
-  Een klant schrijft alleen via de Cloud Functions in `functions/uren.js`.
+  Een klant schrijft alleen via de Cloud Functions in `firebase/functions/uren.js`.
 - `betaalmeldingen` en `kassa_ingediend`: klant alleen via Cloud Functions, eigenaar mag afwijzen/verwijderen; boekt nooit zelf.
 - In elke transactie: eerst alle `tx.get`, dan pas schrijven; geen side-effects (DOM, toasts,
   globale variabelen) binnen de callback — Firestore kan hem meerdere keren uitvoeren.
@@ -129,14 +129,14 @@ Zoek naar `storage.ref(` of `storageRef` aanroepen en controleer of het pad éé
 
 ## Check 6 — Bonnen
 
-Bonnen lopen via `dienBonIn` / `bonnenLijst` / `haalBon` (`functions/bonnen.js`; client `uploadBon`,
+Bonnen lopen via `dienBonIn` / `bonnenLijst` / `haalBon` (`firebase/functions/bonnen.js`; client `uploadBon`,
 `laadUploads`, `haalBon`). Controleer:
 - het bestand gaat naar Storage, nooit als base64 naar Firestore;
 - type en grootte (JPG/PNG/WebP/PDF, max 7 MB) worden op de server gecontroleerd, niet alleen in de app;
 - de lijst bevat nooit bestanden, en `laadAlles()` laadt geen bonnen;
 - de terugval op `bestandData` in `haalBon` blijft bestaan tot de oude bonnen verhuisd zijn.
 
-## Check 7 — Cloud Functions (`functions/`)
+## Check 7 — Cloud Functions (`firebase/functions/`)
 
 | Bestand | Functions |
 |---|---|

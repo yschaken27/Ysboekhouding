@@ -58,7 +58,7 @@ Lees `src/js/basis/auth.js` en `src/js/basis/state.js` volledig en controleer:
 9. **Uren en sales staan BUITEN `save()`** (okt 2026)
    - `_bouwSaveData()` en `slaAllesOp()` mogen `uren` NIET bevatten. Lezen (`laadAlles`/`luisterAlles`/`verwerkCloudData`) wél — die asymmetrie is bewust, geen #22-fout.
    - Elke lokale mutatie van `DB.uren` moet gevolgd worden door één van de transactionele writes (`voegUrenToe`, `updateUrenStatus`, `updateUrenItem`, `verwijderUrenItem`), met `checkOnline()` vóór de lokale wijziging. Een mutatie die op `save()` rekent, gaat verloren → RISICO.
-   - Een klant dient uren en sales in via de server (`functions/uren.js`), niet via die vier functies.
+   - Een klant dient uren en sales in via de server (`firebase/functions/uren.js`), niet via die vier functies.
 
 10. **Gegevens buiten `save()` en `DB`** (dec 2026) — geen #22-fout:
    - `betaalmeldingen`: het document gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp`).

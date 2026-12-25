@@ -965,7 +965,7 @@ async function voegKassierToe(){
   const naam  = document.getElementById('nk-naam')?.value.trim();
   const email = document.getElementById('nk-email')?.value.trim().toLowerCase();
   if(!naam){ toast('Vul een naam in.','error'); return; }
-  // Zelfde controle als leesEmail() in functions/index.js.
+  // Zelfde controle als leesEmail() in firebase/functions/index.js.
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||'')){ toast('Vul een geldig e-mailadres in.','error'); return; }
 
   const checks = document.querySelectorAll('#nk-bedrijven input[type="checkbox"]:checked');
