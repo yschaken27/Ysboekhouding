@@ -31,7 +31,7 @@ Verbetert ook de huidige PWA meteen.
    - `meldBetaling` → doc in `betaalmeldingen/`; factuur toont "betaling gemeld", eigenaar bevestigt
      en boekt op de desktop (vervangt de grootboek-write van `markeerFactuurBetaald` door klanten).
      **Gebouwd 25 dec 2026 op `fase1-betaling-melden`.** Volgorde, elk met akkoord:
-     ✅ functions (`meldBetaling`, `trekBetaalmeldingIn`) en Firestore-regels (leesrecht) live → schermen → na
+     ✅ functions (`meldBetaling`, `trekBetaalmeldingIn`) en Firestore-regels (leesrecht) live → ✅ schermen live (25 dec 2026) → na
      een paar dagen de oude schrijfrechten dicht (punt 4).
    - `dienKassalijstIn` → alleen begin/eind; BTW-splitsing pas bij goedkeuring (`keurKassaGoed`).
      Lost ook het kassalijst-lek uit CLAUDE.md op (eigen doc per lijst, buiten `save()`).
