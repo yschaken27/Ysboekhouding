@@ -108,6 +108,12 @@ service cloud.firestore {
         allow write: if isEigenaar();
       }
 
+      // Kant-en-klare cijfers voor de klant-app (src/js/overzicht.js): de desktop schrijft, de klant leest.
+      match /overzicht/{docId} {
+        allow read: if magBedrijf(bedrijf);
+        allow write: if isEigenaar();
+      }
+
       // De gastenlijst zelf. Lezen mag wie toegang heeft (de regels hierboven
       // doen dat al namens hem); schrijven is een eigenaarshandeling.
       match /toegang/{docId} {

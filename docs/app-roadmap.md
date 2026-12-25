@@ -1,6 +1,6 @@
 # Roadmap — native klant-app (iOS + Android)
 
-Status: **plan, akkoord op architectuur (optie A) dec 2026 — nog niets gebouwd.**
+Status: **architectuur (optie A) akkoord dec 2026. Fase 0 klaar, fase 1 grotendeels live, fase 2 gebouwd.**
 Lees dit vóór je aan de app, de Cloud Functions of de klant-invoer begint.
 
 ## Uitgangspunten (besloten)
@@ -43,7 +43,7 @@ Verbetert ook de huidige PWA meteen.
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
    *Live sinds 25 dec 2026: `laadAlles()` zonder bonnen, Storage met `storage.rules`, en de functions.
-   Nog te doen: schermen live zetten, daarna oude bonnen verhuizen. Een thumbnail bleek niet nodig: de lijst
+   Ook de schermen staan live. Nog te doen: oude bonnen verhuizen (geen haast). Een thumbnail bleek niet nodig: de lijst
    toont alleen naam, datum en status.*
 6. App Check op Firestore, Storage en Functions.
 7. Desktop: inbox voor betaalmeldingen/kassalijsten verwerken (enige functionele desktopwijziging).
@@ -91,6 +91,10 @@ in de app (zit in fase 4).
   kosten, netto (uit `plVoorMaanden`), BTW per kwartaal (uit `berekenBtwPeriode`), openstaande en
   vervallen facturen, top klanten. Klein, alleen-lezen voor klanten.
 - Huidige PWA-kassierscherm mag dit ook gaan lezen (minder downloaden).
+- **Gebouwd (dec 2026, branch `fase2-overzicht`, nog niet live).** Per jaar `overzicht/{jaar}` (totaal, maanden,
+  btwKwartalen, topKlanten) en `overzicht/actueel` (jaren, openstaand, openFacturen). De app leest alleen jaren uit
+  `actueel.jaren` en bepaalt zelf aan `vervaldatum` of een factuur vervallen is. Volgorde: eerst
+  `firestore.rules`, dan de desktop (anders mislukt ook bedrijf verwijderen).
 
 ## Fase 3 — Expo-project opzetten (S, 2–3 dagen)
 Expo + expo-router + TypeScript, EAS Build/Submit, huisstijl (navy/blauw, donker thema),

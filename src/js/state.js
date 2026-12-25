@@ -741,7 +741,7 @@ function _kickSave(){
       toonSyncStatus('opgeslagen');
       _saveInFlight = null;
       // Alleen als alles weggeschreven is: DB kan al verder zijn dan deze save.
-      if(!_pendingSaveData){ ruimBetaalmeldingenOp(bedrijf); ruimKassaIngediendOp(bedrijf); }
+      if(!_pendingSaveData){ ruimBetaalmeldingenOp(bedrijf); ruimKassaIngediendOp(bedrijf); werkOverzichtBij(bedrijf); }
       // Kwam er tijdens het schrijven een nieuwere wijziging binnen? Direct wegschrijven.
       if(_pendingSaveData && navigator.onLine) _kickSave();
       // Deze save kan een kassier-boeking overschreven hebben die tijdens de
@@ -912,6 +912,7 @@ function loadCloud(){
 
       localStorage.setItem(storageKey(), JSON.stringify(DB));
       toonSyncStatus('opgeslagen');
+      planOverzicht(huidigBedrijf, d.profiel);
       renderDashboard(); renderGB(); renderImports();
       // Uren-zichtbaarheid bijwerken nu de bedrijfsinstelling (profiel) geladen is
       if(_loginRol === 'kassier'){
@@ -981,6 +982,7 @@ async function _verlaatHuidigBedrijf(){
   }
   _stopCloudListeners();
   _stopCloudListeners = ()=>{};
+  _overzichtGeschreven = {};
   // Kassiers zijn globaal — de aanroeper zet ze terug, zodat loadLokaal() (per-bedrijf
   // cache) ze niet wist. verwerkCloudData() vervangt ze zodra de cloud-lijst binnen is.
   const kassiers = DB.kassiers ? [...DB.kassiers] : [];
@@ -1502,8 +1504,15 @@ function eenheidVanOpdrachtgever(naam){
 }
 
 // Zoek alle gekoppelde banktransacties voor een factuur
+// Alleen gevuld tijdens bouwOverzicht(): dat vraagt dezelfde betalingen tientallen keren op.
+let _betalingenCache = null;
 function _getBetalingen(factuur){
   if(!factuur) return [];
+  if(!_betalingenCache) return _zoekBetalingen(factuur);
+  if(!_betalingenCache.has(factuur)) _betalingenCache.set(factuur, _zoekBetalingen(factuur));
+  return _betalingenCache.get(factuur);
+}
+function _zoekBetalingen(factuur){
   const nr = String(factuur.nummer||'').trim();
   // Tekstmatch op het factuurnummer moet op woordgrenzen, niet op deeltekst.
   // `includes('1')` raakte élke omschrijving met een 1 erin, en `includes('2026-1')`

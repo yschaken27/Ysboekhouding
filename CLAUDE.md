@@ -42,6 +42,7 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 | `state.js` | `DB`-object, `save()`, `load()`, helpers (`fmt`, `uid`, `esc`, `rond`, `toast`, `bevestig`, `badge`), **`openModal`/`closeModal`**, `fbAanroep`, `wisselBedrijf`, factuurnummers, bedrijfsprofiel, opdrachtgever-register (centraal) |
 | `ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
 | `auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
+| `overzicht.js` | Kant-en-klare cijfers per jaar voor de klant-app (`bouwOverzicht`, `werkOverzichtBij`) |
 | `betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
 | `kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
 | `facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
@@ -129,6 +130,11 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp` in `_kickSave`). Buiten `save()` en `DB`.
   Laat een klant nooit meer rechtstreeks in facturen of grootboek schrijven. `kassierboekingen` en
   `betaaldDoorKassier` bestaan alleen nog voor betalingen van vóór deze wijziging.
+- **`overzicht/{jaar}` en `overzicht/actueel`** (dec 2026, `src/js/overzicht.js`): kant-en-klare cijfers voor de
+  klant-app, door de desktop van de eigenaar geschreven na elke bevestigde save en na clouddata. Afgeleid: buiten
+  `save()` en `DB` (geen #22), mislukken raakt het opslaan niet. Alle bedragen komen uit `plVoorMaanden`,
+  `plPerMaand`, `berekenBtwPeriode` en `dashboardSaldi`; reken er nooit zelf iets uit. Een klant leest alleen.
+  `_getBetalingen` heeft tijdens het bouwen een cache (`_betalingenCache`), anders bevriest het scherm bij kasstelsel.
 - **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`functions/bonnen.js`,
   client `uploadBon`/`laadUploads`/`haalBon`). Het bestand (JPG/PNG/WebP/PDF, max 7 MB) staat in Storage op
   `{bedrijf}/bonnen/{id}`, de gegevens in `bedrijven/{bedrijf}/uploads/{id}`. De lijst bevat nooit bestanden; openen

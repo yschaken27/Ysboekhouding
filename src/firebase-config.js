@@ -428,6 +428,21 @@
     async verwijderBetaalmelding(bedrijf, factuurId){
       await _betaalmeldingen(bedrijf).doc(factuurId).delete();
     },
+    // Kant-en-klare cijfers voor de klant-app (overzicht.js). Alleen de eigenaar schrijft.
+    async schrijfOverzicht(bedrijf, docsJson){
+      const map = db.collection('bedrijven').doc(bedrijf).collection('overzicht');
+      const batch = db.batch();
+      const bijgewerktOp = new Date().toISOString();
+      const docs = JSON.parse(docsJson);
+      Object.entries(docs).forEach(([id, inhoud])=>batch.set(map.doc(id), {...inhoud, bijgewerktOp}));
+      // Een jaar zonder boekingen (bv. na een verbeterde datum) mag niet met oude cijfers blijven staan.
+      if(docs.actueel){
+        const houden = ['actueel', ...docs.actueel.jaren.map(String)];
+        (await map.get()).docs.filter(d=>!houden.includes(d.id)).forEach(d=>batch.delete(d.ref));
+      }
+      await batch.commit();
+    },
+
     async meldBetaling(bedrijf, factuurId){ return _roepFunctie('meldBetaling', { bedrijf, factuurId }); },
     async trekBetaalmeldingIn(bedrijf, factuurId){ return _roepFunctie('trekBetaalmeldingIn', { bedrijf, factuurId }); },
 
@@ -581,7 +596,7 @@
       //    die bestaat vindt getBedrijvenLijst het bedrijf nog en kan verwijderen opnieuw.
       const stappen = [
         ()=>takenVoorSub('toegang'),
-        async ()=>[...dataDocs.map(doc=>({ label: 'data/' + doc, fn: ()=>dataRef.doc(doc).delete() })), ...await takenVoorSub('uploads'), ...await takenVoorSub('betaalmeldingen'), ...await takenVoorSub('kassa_ingediend')],
+        async ()=>[...dataDocs.map(doc=>({ label: 'data/' + doc, fn: ()=>dataRef.doc(doc).delete() })), ...await takenVoorSub('uploads'), ...await takenVoorSub('betaalmeldingen'), ...await takenVoorSub('kassa_ingediend'), ...await takenVoorSub('overzicht')],
         async ()=>[{ label: 'bedrijf-document', fn: ()=>bedrijfRef.delete() }],
         async ()=>[{ label: 'data/main', fn: ()=>dataRef.doc('main').delete() }],
       ];
