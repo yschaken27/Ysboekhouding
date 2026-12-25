@@ -43,6 +43,7 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 | `ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
 | `auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
 | `betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
+| `kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
 | `facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
 | `bank.js` | Banktransacties, CSV-import, reconciliatie |
 | `btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
@@ -105,12 +106,14 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   status in de cloud afwijkt — `mobTrekSalesIn` gebruikt `'ingediend'`, zodat een kassier via een
   verouderd scherm geen al goedgekeurde ingave kan intrekken. Zet `uren` nooit terug in
   `_bouwSaveData()`/`slaAllesOp()`.
-- **Kassalijsten hebben hetzelfde lek, nog niet gefixt.** `voegKassalijstToe` is een
-  read-modify-write zonder transactie, en `save()` schrijft `data/kassalijsten` vanuit de
-  vastgepinde `DB.kassalijsten` — een kassalijst die een kassier indient terwijl een save van de
-  eigenaar onbevestigd is, wordt overschreven. Niet simpelweg uit `save()` te halen: `keurKassaGoed`,
-  `wijsKassaAf` en `verwijderKassalijst` wijzigen de status samen met het grootboek via `save()`.
-  Een fix vraagt een eigen transactie (kassalijst + grootboek), of een eigen document per lijst zoals `betaalmeldingen`.
+- **`kassa_ingediend/{kassaId}`** (dec 2026): een klant dient een kassalijst in via de Cloud Functions
+  `dienKassalijstIn` / `trekKassalijstIn` (`functions/kassalijsten.js`). Alleen ruwe invoer (datum, begin,
+  eind, notities), buiten `save()` en `DB`, zodat een save van de eigenaar hem niet overschrijft. BTW
+  wordt berekend uit `profiel.btwStandaard` (`_kassalijstUitInzending`); zonder tarief weigert `keurKassaGoed`.
+  Goedkeuren en afwijzen halen de lijst eerst over naar `DB.kassalijsten` (`neemKassalijstOver`, leest de
+  cloud: hij kan net ingetrokken zijn) en doen dan `save()`. Het losse document blijft daarna een week als
+  reserve staan (`ruimKassaIngediendOp`): verwerkt = het id staat in `DB.kassalijsten`, niet "document weg". Schermen gebruiken `alleKassalijsten()`; rapporten en
+  boekingen lezen `DB.kassalijsten`. Schrijf nooit meer een ingediende lijst rechtstreeks in `data/kassalijsten`.
 - **`kassierboekingen`** is een ZEVENDE document en staat bewust BUITEN `slaAllesOp()`:
   een append-only logboek (max 200 regels) van facturen die een gebruiker in de kassier-app op betaald
   heeft gezet. Omdat `save()` het niet overschrijft, blijft het spoor staan als een
@@ -317,7 +320,8 @@ Wat de regels toestaan, kort:
   `data/verkoop`, `data/kassierboekingen` en het veld `grootboek` van `data/main`, plus
   `create`/`update` in de collectie `uploads` (bonnen).
   De rechten op `verkoop`, `kassierboekingen` en `grootboek` zijn alleen nog voor oudere versies van de
-  app en gaan dicht zodra de nieuwe overal draait. `betaalmeldingen` mag hij alleen lezen.
+  app en gaan dicht zodra de nieuwe overal draait, net als `kassalijsten`. `betaalmeldingen` en
+  `kassa_ingediend` mag hij alleen lezen.
 - Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}`. De `**` is nodig voor
   `listAll` bij bedrijf verwijderen (okt 2026) — terugzetten naar `{factuurId}/{bestand}` breekt
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).

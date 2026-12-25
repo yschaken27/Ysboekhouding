@@ -646,6 +646,12 @@ function _renderMobBtw(nu){
     (r.kasstelsel ? 'kasstelsel' : 'factuurstelsel') + ').';
 }
 
+// Klasse en tekst van een kassalijst-status. 'afgekeurd' komt alleen in oude data voor.
+function _mobKassaStatus(l){
+  return { goedgekeurd:['goed','Goedgekeurd'], ingediend:['ingediend','Ingediend'],
+    afgewezen:['afgekeurd','Afgekeurd'], afgekeurd:['afgekeurd','Afgekeurd'] }[l.status] || ['open','Openstaand'];
+}
+
 // ---- Dashboard render ----
 function renderMobDashboard(){
   const nu = new Date();
@@ -654,7 +660,7 @@ function renderMobDashboard(){
   const facturen = (DB.verkoop||[]).filter(f=>f);
   // Afgewezen kassalijsten zijn nooit geboekt (keurKassaGoed boekt alleen goedgekeurde)
   // en tellen dus niet mee; ingediende wel, als verwachte omzet.
-  const lijsten = (DB.kassalijsten||[]).filter(l=>l && l.status!=='afgewezen' && l.status!=='afgekeurd');
+  const lijsten = alleKassalijsten().filter(l=>l && l.status!=='afgewezen' && l.status!=='afgekeurd');
   const inkoop  = (DB.inkoop||[]).filter(f=>f);
 
   // Omzet, kosten en netto komen uit de P&L (plVoorMaanden, btw-rapport.js) —
@@ -780,14 +786,13 @@ function renderMobDashboard(){
   // Recente lijsten (5 meest recent)
   const recentEl = document.getElementById('mob-recente-lijsten');
   if(!recentEl) return;
-  const alle = [...(DB.kassalijsten||[])].sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')).slice(0,5);
+  const alle = alleKassalijsten().sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')).slice(0,5);
   if(!alle.length){
     recentEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;text-align:center;padding:32px 0">Nog geen kassalijsten.</div>';
     return;
   }
   recentEl.innerHTML = alle.map(l=>{
-    const statusClass = l.status==='goedgekeurd'?'goed':l.status==='afgekeurd'?'afgekeurd':l.status==='ingediend'?'ingediend':'open';
-    const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
+    const [statusClass, statusLabel] = _mobKassaStatus(l);
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{day:'numeric',month:'short'}):'-';
     return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
   }).join('');
@@ -802,7 +807,7 @@ function initMobKassa(){
   // Beginsaldo uit vorige dag
   const vorigeSaldo = berekenVorigEindsaldo();
   const beginEl = document.getElementById('mob-beginsaldo');
-  if(beginEl) beginEl.value = vorigeSaldo>0 ? vorigeSaldo.toFixed(2).replace('.',',') : '';
+  if(beginEl) beginEl.value = beginEl.dataset.voorstel = vorigeSaldo>0 ? vorigeSaldo.toFixed(2).replace('.',',') : '';
 
   const eindsaldoEl = document.getElementById('mob-eindsaldo');
   if(eindsaldoEl) eindsaldoEl.value = '';
@@ -813,12 +818,21 @@ function initMobKassa(){
   renderMobKassaHistorie();
 }
 
+// Na nieuwe data: beginsaldo en historie bijwerken, maar nooit over een half ingevuld formulier heen.
+function verversMobKassa(){
+  const waarde = id => document.getElementById(id)?.value || '';
+  const voorstel = document.getElementById('mob-beginsaldo')?.dataset.voorstel || '';
+  const bezig = waarde('mob-eindsaldo') || waarde('mob-notities')
+    || waarde('mob-beginsaldo') !== voorstel || (waarde('mob-kassa-datum')||today()) !== today();
+  if(bezig) renderMobKassaHistorie(); else initMobKassa();
+}
+
 // Historie onder het invoerformulier: iedereen met de kassa-module ziet dezelfde
 // ingediende lijsten van dit bedrijf, met de ingevoerde begin- en eindsaldi.
 function renderMobKassaHistorie(){
   const el = document.getElementById('mob-kassa-historie');
   if(!el) return;
-  const lijsten = [...(DB.kassalijsten||[])]
+  const lijsten = alleKassalijsten()
     .sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))
     .slice(0,10);
   if(!lijsten.length){
@@ -826,8 +840,7 @@ function renderMobKassaHistorie(){
     return;
   }
   el.innerHTML = lijsten.map(l=>{
-    const statusClass = l.status==='goedgekeurd'?'goed':l.status==='afgekeurd'?'afgekeurd':l.status==='ingediend'?'ingediend':'open';
-    const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
+    const [statusClass, statusLabel] = _mobKassaStatus(l);
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}):'-';
     const heeftTelling = l.eindsaldo!==undefined && l.eindsaldo!==null && l.eindsaldo!=='';
     const begin = parseFloat(l.beginsaldo||0);
@@ -925,51 +938,14 @@ function mobNumpad(key){
   mobNumpadDisplay();
 }
 
-function mobSlaKassaOp(){
-  if(!checkOnline()) return;
-  const datum = document.getElementById('mob-kassa-datum')?.value;
+async function mobSlaKassaOp(){
+  const waarde = id => document.getElementById(id)?.value||'';
+  const datum = waarde('mob-kassa-datum');
+  const beginsaldo = _parseBedragInvoer(waarde('mob-beginsaldo'));
+  const eindsaldo = _parseBedragInvoer(waarde('mob-eindsaldo'));
   if(!datum){ toast('Selecteer een datum.','error'); return; }
-
-  const begin = _parseBedragInvoer(document.getElementById('mob-beginsaldo')?.value);
-  const eindsaldo = _parseBedragInvoer(document.getElementById('mob-eindsaldo')?.value);
-  const notities = document.getElementById('mob-notities')?.value||'';
-  const naam = _actieveKassier?.naam||'Kassier';
-
-  // BTW berekening — identiek aan slaKassaOp desktop
-  const kassaBtwTarief = parseInt(DB.profiel?.btwStandaard||'9');
-  const omzetIncl = eindsaldo - begin;
-  const omzetExcl = kassaBtwTarief > 0 ? omzetIncl / (1 + kassaBtwTarief / 100) : omzetIncl;
-  const omzetBtw  = omzetIncl - omzetExcl;
-
-  if(omzetIncl <= 0){ toast('Eindsaldo moet hoger zijn dan beginsaldo.','error'); return; }
-
-  const nieuw = {
-    id: 'kassa_'+uid(), // uid() = tijd + random; Date.now() alleen botst tussen toestellen (#31)
-    datum,
-    ingevoerdDoor: naam,
-    ingevoerdOp: new Date().toISOString(),
-    status: 'ingediend',
-    beginsaldo: begin,
-    eindsaldo: eindsaldo||0,
-    verwacht: begin,
-    verschil: eindsaldo ? eindsaldo-begin : 0,
-    totContant: 0,
-    totPin: 0,
-    totUitgaven: 0,
-    totaalOmzet: omzetExcl,      // excl BTW
-    totaalOmzetIncl: omzetIncl,  // incl BTW
-    omzetBtw,
-    btwTarief: kassaBtwTarief,
-    categorieen: [],
-    uitgaven: [],
-    notities,
-  };
-
-  if(!DB.kassalijsten) DB.kassalijsten=[];
-  DB.kassalijsten.push(nieuw);
-  slaKassalijstOpCloud(nieuw);
-  localStorage.setItem(storageKey(), JSON.stringify(DB));
-  toast('Kassalijst van '+datum+' ingediend. ✓','success');
+  if(eindsaldo <= beginsaldo){ toast('Eindsaldo moet hoger zijn dan beginsaldo.','error'); return; }
+  if(!await dienKassalijstIn({ datum, beginsaldo, eindsaldo, notities: waarde('mob-notities') })) return;
   initMobKassa();
   mobNav('overzichten');
 }
@@ -1506,28 +1482,27 @@ function mobSetFilter(filter){
 function renderMobOverzichten(){
   const listEl = document.getElementById('mob-overzicht-lijst');
   if(!listEl) return;
-  let lijsten = [...(DB.kassalijsten||[])].sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
-  if(_mobFilter) lijsten = lijsten.filter(l=>l.status===_mobFilter);
+  let lijsten = alleKassalijsten().sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
+  if(_mobFilter) lijsten = lijsten.filter(l=>l.status===_mobFilter || (_mobFilter==='afgekeurd' && l.status==='afgewezen'));
   if(!lijsten.length){
     listEl.innerHTML = '<div style="color:rgba(255,255,255,0.25);font-size:14px;text-align:center;padding:32px 0">Geen kassalijsten gevonden.</div>';
     return;
   }
   listEl.innerHTML = lijsten.map(l=>{
-    const statusClass = l.status==='goedgekeurd'?'goed':l.status==='afgekeurd'?'afgekeurd':l.status==='ingediend'?'ingediend':'open';
-    const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
+    const [statusClass, statusLabel] = _mobKassaStatus(l);
     const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'}):'-';
     return '<div class="mob-lijst-item" onclick="mobOpenDetail(\''+l.id+'\')"><div><div class="mob-lijst-datum">'+datum+'</div><div class="mob-lijst-bedrag">'+fmt(l.totaalOmzet||0)+'</div></div><span class="mob-lijst-status '+statusClass+'">'+statusLabel+'</span></div>';
   }).join('');
 }
 
 function mobOpenDetail(id){
-  const l = (DB.kassalijsten||[]).find(x=>x.id===id);
+  const l = alleKassalijsten().find(x=>x.id===id);
   if(!l) return;
   const overlay = document.getElementById('mob-detail-overlay');
   const contentEl = document.getElementById('mob-detail-content');
   if(!overlay||!contentEl) return;
   const datum = l.datum?new Date(l.datum).toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'-';
-  const statusLabel = {goedgekeurd:'Goedgekeurd',afgekeurd:'Afgekeurd',ingediend:'Ingediend',open:'Openstaand'}[l.status]||l.status;
+  const [, statusLabel] = _mobKassaStatus(l);
   let regelsHTML = '';
   if(l.categorieen?.length){
     regelsHTML += '<div class="mob-section-title" style="margin:16px 0 8px;">Diensten</div>';
@@ -1548,6 +1523,10 @@ function mobOpenDetail(id){
       +'<div class="mob-detail-row"><span>Verschil (eind − begin)</span><span>'+fmt(dEind-dBegin)+'</span></div>'
     : '';
 
+  // Intrekken kan alleen je eigen lijst, zolang de boekhouder hem niet verwerkt heeft.
+  const magIntrekken = !(DB.kassalijsten||[]).some(k=>k.id===l.id)
+    && l.doorEmail===String(_actieveKassier?.email||'').toLowerCase();
+
   contentEl.innerHTML = '<div class="mob-detail-titel">Kassalijst</div>'
     +'<div class="mob-detail-row"><span>Datum</span><span>'+datum+'</span></div>'
     +saldoHTML
@@ -1555,9 +1534,10 @@ function mobOpenDetail(id){
     +(l.totaalOmzetIncl?'<div class="mob-detail-row"><span>Omzet incl. BTW</span><span>'+fmt(l.totaalOmzetIncl)+'</span></div>':'')
     +(l.omzetBtw?'<div class="mob-detail-row"><span>BTW '+(l.btwTarief||9)+'%</span><span>'+fmt(l.omzetBtw)+'</span></div>':'')
     +'<div class="mob-detail-row"><span>Status</span><span>'+statusLabel+'</span></div>'
-    +(l.ingevoerdDoor?'<div class="mob-detail-row"><span>Ingevoerd door</span><span>'+l.ingevoerdDoor+'</span></div>':'')
-    +(l.notities?'<div class="mob-detail-row"><span>Notities</span><span style="max-width:180px;text-align:right;">'+l.notities+'</span></div>':'')
-    +regelsHTML;
+    +(l.ingevoerdDoor?'<div class="mob-detail-row"><span>Ingevoerd door</span><span>'+esc(l.ingevoerdDoor)+'</span></div>':'')
+    +(l.notities?'<div class="mob-detail-row"><span>Notities</span><span style="max-width:180px;text-align:right;">'+esc(l.notities)+'</span></div>':'')
+    +regelsHTML
+    +(magIntrekken?'<button class="mob-factuur-btn terug" style="width:100%;margin-top:16px;" onclick="mobTrekKassalijstIn(\''+l.id+'\')">Kassalijst intrekken</button>':'');
   overlay.classList.add('open');
 }
 

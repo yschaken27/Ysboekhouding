@@ -27,11 +27,13 @@ function initKassalijst(){
   herberekeKassa();
 }
 
+// Eindsaldo van de laatste lijst, ook als die nog niet is goedgekeurd: anders telt de omzet van
+// een lijst die nog openstaat bij de volgende lijst dubbel mee.
 function berekenVorigEindsaldo(){
-  const goedgekeurde = (DB.kassalijsten||[])
-    .filter(k=>k.status==='goedgekeurd')
-    .sort((a,b)=>b.datum.localeCompare(a.datum));
-  return goedgekeurde.length ? parseFloat(goedgekeurde[0].eindsaldo||0) : 0;
+  const laatste = alleKassalijsten()
+    .filter(k=>k.status!=='afgewezen' && k.status!=='afgekeurd' && k.eindsaldo)
+    .sort((a,b)=>b.datum.localeCompare(a.datum) || String(b.ingevoerdOp||'').localeCompare(String(a.ingevoerdOp||'')))[0];
+  return laatste ? parseFloat(laatste.eindsaldo) : 0;
 }
 
 function kassaCatRij(naam, idx){
@@ -83,80 +85,18 @@ function herberekeKassa(){
   }
 }
 
-function slaKassaOp(){
-  const datum = document.getElementById('kassa-datum')?.value;
-  if(!datum){ toast('Selecteer een datum.','error'); return; }
-
-  const begin    = parseFloat(document.getElementById('kassa-beginsaldo')?.value)||0;
-  const eindsaldo= parseFloat(document.getElementById('kassa-eindsaldo')?.value)||0;
-  if(!eindsaldo){ toast('Vul het eindsaldo in.','error'); return; }
-  const verschil = eindsaldo - begin;
-  const notities = document.getElementById('kassa-notities')?.value||'';
-  const naam = _actieveKassier?.naam || 'Gebruiker';
-
-  // BTW tarief van bedrijfsprofiel — kassier stelt dit niet zelf in
-  const kassaBtwTarief = parseInt(DB.profiel?.btwStandaard||'21');
-  const omzetIncl = eindsaldo - begin;
-  // Bereken excl BTW op basis van profieltarief
-  const omzetExcl = kassaBtwTarief > 0 ? omzetIncl / (1 + kassaBtwTarief / 100) : omzetIncl;
-  const omzetBtw  = omzetIncl - omzetExcl;
-
-  const nieuw = {
-    id: 'kassa_' + uid(), // uid() = tijd + random; Date.now() alleen botst tussen toestellen (#31)
-    datum,
-    ingevoerdDoor: naam,
-    ingevoerdOp: new Date().toISOString(),
-    status: 'ingediend',
-    beginsaldo: begin,
-    eindsaldo,
-    verwacht: begin,
-    verschil,
-    totContant: 0,
-    totPin: 0,
-    totUitgaven: 0,
-    totaalOmzet: omzetExcl,   // excl BTW — consistent met facturen
-    totaalOmzetIncl: omzetIncl, // incl BTW — voor weergave
-    omzetBtw,                  // BTW bedrag
-    btwTarief: kassaBtwTarief, // tarief voor BTW aangifte
-    categorieen: [],
-    uitgaven: [],
-    notities,
-  };
-
-  if(!DB.kassalijsten) DB.kassalijsten = [];
-  DB.kassalijsten.push(nieuw);
-
-  // Kassier stuurt ALLEEN de kassalijst naar de server
-  // Niet de volledige DB — veel efficiënter en geen risico op conflicten
-  slaKassalijstOpCloud(nieuw);
-
-  // Sla lokaal ook op zodat kassier zijn eigen inzendingen ziet
-  localStorage.setItem(storageKey(), JSON.stringify(DB));
-
-  toast(`Kassa van ${datum} ingediend ter goedkeuring. ✓`, 'success');
-
-  // Reset scherm
+async function slaKassaOp(){
+  const waarde = id => document.getElementById(id)?.value||'';
+  const ok = await dienKassalijstIn({
+    datum: waarde('kassa-datum'),
+    beginsaldo: parseFloat(waarde('kassa-beginsaldo'))||0,
+    eindsaldo: parseFloat(waarde('kassa-eindsaldo'))||0,
+    notities: waarde('kassa-notities'),
+  });
+  if(!ok) return;
   document.getElementById('kassa-eindsaldo').value = '';
   document.getElementById('kassa-notities').value = '';
   herberekeKassa();
-}
-
-function slaKassalijstOpCloud(kassalijst){
-  if(!checkOnline()) return;
-  toonSyncStatus('opslaan');
-
-  fbAanroep(fb=>fb.voegKassalijstToe(huidigBedrijf, JSON.stringify(kassalijst)))
-    .then(result=>{
-      try{
-        const r = typeof result === 'string' ? JSON.parse(result) : result;
-        if(r?.ok) toonSyncStatus('opgeslagen');
-        else { toonSyncStatus('fout'); toast('Opslaan mislukt — probeer opnieuw.','error'); }
-      }catch(e){ toonSyncStatus('fout'); }
-    })
-    .catch(()=>{
-      toonSyncStatus('fout');
-      toast('Geen verbinding. Verbind met internet en probeer opnieuw.','error');
-    });
 }
 
 // Bijwerken/verwijderen van één uren-/sales-ingave in de cloud. Kijkt naar het
@@ -1812,37 +1752,15 @@ function _werkSalesFactuurBij(id, nieuweVelden){
   return true;
 }
 
-// Herlaad kassaoverzicht periodiek als eigenaar actief is — zodat ingediende kassalijsten verschijnen
-function startKassaPolling(){
-  if(window._kassaPollInterval) clearInterval(window._kassaPollInterval);
-  window._kassaPollInterval = setInterval(()=>{
-    // Alleen als eigenaar ingelogd is en kassaoverzicht pagina actief is
-    if(_loginRol !== 'eigenaar') return;
-    const kassaPagina = document.getElementById('page-kassaoverzicht');
-    if(!kassaPagina || kassaPagina.style.display === 'none') return;
-    // Herlaad kassalijsten stil op de achtergrond
-    fbAanroep(fb=>fb.laadAlles(huidigBedrijf))
-      .then(json=>{
-        try{
-          const data = JSON.parse(json||'{}');
-          if(data.kassalijsten && JSON.stringify(data.kassalijsten) !== JSON.stringify(DB.kassalijsten)){
-            DB.kassalijsten = data.kassalijsten;
-            renderKassaoverzicht();
-          }
-        }catch(e){}
-      }).catch(()=>{});
-  }, 15000); // Elke 15 seconden
-}
-
 // ── Kassaoverzicht (eigenaar) ──
 function renderKassaoverzicht(){
-  if(!DB.kassalijsten) DB.kassalijsten=[];
   const filter = document.getElementById('kassa-filter-status')?.value||'';
-  let lijst = [...DB.kassalijsten].sort((a,b)=>b.datum.localeCompare(a.datum));
+  const alle = alleKassalijsten();
+  let lijst = [...alle].sort((a,b)=>b.datum.localeCompare(a.datum));
   if(filter) lijst = lijst.filter(k=>k.status===filter);
 
   // Stats
-  const geboekt  = DB.kassalijsten.filter(k=>k.status==='goedgekeurd');
+  const geboekt  = alle.filter(k=>k.status==='goedgekeurd');
   // Gebruik totaalOmzetIncl voor weergave — dat is wat fysiek in de kassa zat
   const totOmzet = geboekt.reduce((a,k)=>a+parseFloat(k.totaalOmzetIncl||k.totaalOmzet||0),0);
   // Contant in kas = exact het bedrag dat keurKassaGoed op rekening 1000 boekt:
@@ -1852,7 +1770,7 @@ function renderKassaoverzicht(){
     const incl = parseFloat(k.totaalOmzetIncl||k.totaalOmzet||0);
     return a + (cont>0?cont:incl) - parseFloat(k.totUitgaven||0);
   },0);
-  const wacht    = DB.kassalijsten.filter(k=>k.status==='ingediend').length;
+  const wacht    = alle.filter(k=>k.status==='ingediend').length;
   // BTW die met deze kassalijsten is meegeboekt naar de BTW-schuldrekening.
   const totBtw   = geboekt.reduce((a,k)=>{
     const incl = parseFloat(k.totaalOmzetIncl||k.totaalOmzet||0);
@@ -1884,7 +1802,7 @@ function renderKassaoverzicht(){
     const omzetIncl = parseFloat(k.totaalOmzetIncl||k.totaalOmzet||0);
     const omzetExcl = parseFloat(k.totaalOmzet||0);
     const btwBedrag = parseFloat(k.omzetBtw||(omzetIncl-omzetExcl)||0);
-    const btwTarief = k.btwTarief ?? DB.profiel?.btwStandaard ?? 21;
+    const btwTarief = k.btwTarief===null ? '?' : (k.btwTarief ?? DB.profiel?.btwStandaard ?? 21);
     // Kastelling: eind − begin hoort exact de omzet incl BTW te zijn. Wijkt dat af,
     // dan is de lijst met de hand aangepast. Oude lijsten uit de categorie-invoer
     // hebben helemaal geen eindsaldo — daar is er niets te vergelijken.
@@ -1904,7 +1822,7 @@ function renderKassaoverzicht(){
         <div>
           <div style="font-size:15px;font-weight:600;">${k.datum}</div>
           <div style="font-size:12px;color:var(--text-mid);margin-top:2px;">
-            Ingediend door: ${k.ingevoerdDoor} &nbsp;·&nbsp;
+            Ingediend door: ${esc(k.ingevoerdDoor||'')} &nbsp;·&nbsp;
             ${new Date(k.ingevoerdOp).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}
           </div>
         </div>
@@ -2064,8 +1982,9 @@ function _boekKassalijst(k, mult){
 }
 
 async function keurKassaGoed(id){
-  const k = DB.kassalijsten.find(k=>k.id===id);
+  let k = alleKassalijsten().find(k=>k.id===id);
   if(!k) return;
+  if(k.btwTarief===null){ toast('Stel eerst het standaard BTW-tarief van dit bedrijf in (Bedrijven → bewerken).','warning',7000); return; }
   const v = _kassaBedragen(k);
   const ok = await bevestig(
     `Kassalijst van ${k.datum} goedkeuren?\n\nDit wordt geboekt:\n• Kas: +${fmt(v.kasMutatie)}\n• Omzet excl BTW: +${fmt(v.excl)}\n• BTW ${v.tarief}% te betalen: +${fmt(v.btw)}`,
@@ -2073,7 +1992,18 @@ async function keurKassaGoed(id){
   );
   if(!ok) return;
   // Kan intussen (ander scherm, dubbele klik) al goedgekeurd zijn — dan niet nog eens boeken.
-  if(DB.kassalijsten.find(x=>x.id===id)?.status==='goedgekeurd'){ toast('Deze kassalijst is al goedgekeurd.','info'); return; }
+  k = await neemKassalijstOver(id);
+  if(!k) return;
+  if(k.status!=='ingediend'){ toast('Deze kassalijst is intussen al verwerkt.','info'); return; }
+  // Brak een eerdere save halverwege af, dan staat de boeking er al en alleen de status nog niet.
+  if((DB.memoriaal||[]).some(m=>m.kassaId===id)){
+    k.status = 'goedgekeurd';
+    k.goedgekeurdOp = new Date().toISOString();
+    if(!save()) return;
+    renderKassaoverzicht();
+    toast('Deze kassalijst was al geboekt. Alleen de status is hersteld.','info');
+    return;
+  }
 
   const g = _boekKassalijst(k, 1);
   const btwTarief = g.tarief;
@@ -2125,10 +2055,13 @@ async function keurKassaGoed(id){
 }
 
 async function wijsKassaAf(id){
-  const k = DB.kassalijsten.find(k=>k.id===id);
+  let k = alleKassalijsten().find(k=>k.id===id);
   if(!k) return;
   const ok = await bevestig(`Kassalijst van ${k.datum} afwijzen?`, 'Afwijzen', 'Afwijzen');
   if(!ok) return;
+  k = await neemKassalijstOver(id);
+  if(!k) return;
+  if(k.status!=='ingediend'){ toast('Deze kassalijst is intussen al verwerkt.','info'); return; }
   k.status = 'afgewezen';
   k.afgewezenOp = new Date().toISOString();
   if(!save()) return;
@@ -2137,8 +2070,7 @@ async function wijsKassaAf(id){
 }
 
 async function verwijderKassalijst(id){
-  if(!DB.kassalijsten) DB.kassalijsten = [];
-  const k = DB.kassalijsten.find(k=>k.id===id);
+  let k = alleKassalijsten().find(k=>k.id===id);
   if(!k) return;
   const wasGoedgekeurd = k.status === 'goedgekeurd';
   const bevestigTekst = wasGoedgekeurd
@@ -2146,6 +2078,19 @@ async function verwijderKassalijst(id){
     : `Kassalijst van ${k.datum} definitief verwijderen?`;
   const ok = await bevestig(bevestigTekst, 'Kassalijst verwijderen', 'Ja, verwijder deze kassalijst');
   if(!ok) return;
+  if(!checkOnline()) return;
+  // Eerst het losse document van de klant weg, anders komt de lijst als "ingediend" terug.
+  const bedrijf = huidigBedrijf;
+  try{ await fbAanroep(fb=>fb.verwijderKassaIngediend(bedrijf, id)); }
+  catch(e){
+    console.error('[verwijderKassalijst]', e);
+    toast('Verwijderen mislukt. Controleer je internet en probeer het opnieuw.','error');
+    return;
+  }
+  if(bedrijf !== huidigBedrijf) return;
+  const inDB = DB.kassalijsten.find(x=>x.id===id); // opnieuw zoeken: DB kan intussen vernieuwd zijn
+  if((inDB?.status==='goedgekeurd') !== wasGoedgekeurd){ toast('Deze kassalijst is intussen gewijzigd. Kijk hem opnieuw na.','warning'); return; }
+  k = inDB || k;
   // Als goedgekeurd: draai grootboek eerst terug — exacte spiegel van het boeken.
   if(wasGoedgekeurd){
     _boekKassalijst(k, -1);
@@ -2167,7 +2112,7 @@ async function verwijderKassalijst(id){
 async function trekKassaGBTerug(id){
   if(!DB.kassalijsten) DB.kassalijsten = [];
   if(!DB.grootboek) DB.grootboek = [];
-  const k = DB.kassalijsten.find(k=>k.id===id);
+  let k = DB.kassalijsten.find(k=>k.id===id);
   if(!k) return;
   if(k.status!=='goedgekeurd'){ toast('Deze kassalijst is niet (meer) geboekt.','info'); return; }
   const v = _kassaBedragen(k);
@@ -2176,6 +2121,9 @@ async function trekKassaGBTerug(id){
     'Terugdraaien', 'Terugdraaien'
   );
   if(!ok) return;
+  // Tijdens de vraag kan DB vernieuwd zijn: werk op de huidige lijst, niet op een oud object.
+  k = DB.kassalijsten.find(k=>k.id===id);
+  if(k?.status!=='goedgekeurd'){ toast('Deze kassalijst is niet (meer) geboekt.','info'); return; }
 
   // Exacte spiegel van keurKassaGoed — inclusief de BTW-rekening.
   _boekKassalijst(k, -1);

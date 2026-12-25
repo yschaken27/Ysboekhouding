@@ -102,6 +102,12 @@ service cloud.firestore {
         allow write: if isEigenaar();
       }
 
+      // Ingediende kassalijsten: zelfde opzet, via dienKassalijstIn / trekKassalijstIn.
+      match /kassa_ingediend/{kassaId} {
+        allow read: if magBedrijf(bedrijf);
+        allow write: if isEigenaar();
+      }
+
       // De gastenlijst zelf. Lezen mag wie toegang heeft (de regels hierboven
       // doen dat al namens hem); schrijven is een eigenaarshandeling.
       match /toegang/{docId} {

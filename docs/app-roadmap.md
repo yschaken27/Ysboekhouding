@@ -33,7 +33,8 @@ Verbetert ook de huidige PWA meteen.
      **Gebouwd 25 dec 2026 op `fase1-betaling-melden`.** Volgorde, elk met akkoord:
      ✅ functions (`meldBetaling`, `trekBetaalmeldingIn`) en Firestore-regels (leesrecht) live → ✅ schermen live (25 dec 2026) → na
      een paar dagen de oude schrijfrechten dicht (punt 4).
-   - `dienKassalijstIn` → alleen begin/eind; BTW-splitsing pas bij goedkeuring (`keurKassaGoed`).
+   - `dienKassalijstIn` / `trekKassalijstIn` → alleen begin/eind; BTW-splitsing pas bij goedkeuring (`keurKassaGoed`).
+    Gebouwd en getest op branch `fase1-kassalijsten` (25 dec 2026), nog niet live. Volgorde: functions + regels → schermen → schrijfrecht dicht.
      Lost ook het kassalijst-lek uit CLAUDE.md op (eigen doc per lijst, buiten `save()`).
    - `dienUrenIn` / sales → bedrag rekent de Function uit het opdrachtgever-register
      (alleen bij `flexibelTarief` komt het tarief van de klant).

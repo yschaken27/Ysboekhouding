@@ -95,4 +95,4 @@ exports.accountStatus = onCall(async (request) => {
   return { status };
 });
 
-Object.assign(exports, require('./betaalmeldingen'));
+Object.assign(exports, require('./betaalmeldingen'), require('./kassalijsten'));

@@ -648,8 +648,6 @@ function pasNavAanRol(){
   const isKassier = _loginRol === 'kassier';
   const opMobiel = isMobiel();
   const eigenaarApp = document.getElementById('eigenaar-app');
-  // Start kassalijst polling voor eigenaar zodat nieuwe indieningen automatisch verschijnen
-  if(!isKassier) startKassaPolling();
 
   if(isKassier){
     document.body.classList.add('kassier-modus');

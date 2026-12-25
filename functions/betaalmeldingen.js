@@ -3,25 +3,7 @@
 // eigenaar bevestigt en boekt op de desktop (src/js/betaalmeldingen.js).
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
-
-// Id's worden een documentpad: geen schuine streep, geen '.' of '..'.
-function leesId(waarde, naam) {
-  if (typeof waarde !== 'string' || !waarde.trim() || waarde.length > 200 || /^\.{1,2}$|\//.test(waarde)) {
-    throw new HttpsError('invalid-argument', `Ongeldige ${naam}.`);
-  }
-  return waarde;
-}
-
-// Zelfde toegang als isGast() in firestore.rules: het adres staat op de gastenlijst.
-async function eisGast(tx, bedrijfRef, request) {
-  const email = String(request.auth?.token.email || '').toLowerCase();
-  if (!email) throw new HttpsError('unauthenticated', 'Log eerst in.');
-  const lijst = await tx.get(bedrijfRef.collection('toegang').doc('lijst'));
-  if (!(lijst.data()?.emails || []).includes(email)) {
-    throw new HttpsError('permission-denied', 'Je hebt geen toegang tot dit bedrijf.');
-  }
-  return email;
-}
+const { leesId, eisGast, kassierNaam } = require('./hulp');
 
 function leesVerzoek(request) {
   const bedrijfRef = getFirestore().collection('bedrijven').doc(leesId(request.data?.bedrijf, 'bedrijfsnaam'));
@@ -49,7 +31,6 @@ exports.meldBetaling = onCall(async (request) => {
     if (bestaand.data()?.status === 'open') return { bedrag }; // dubbel getikt: niets te doen
 
     const nu = new Date();
-    const kassier = (main.data()?.kassiers || []).find(k => String(k?.email || '').toLowerCase() === email);
     tx.set(meldingRef, {
       factuurId,
       nummer: f.nummer || '',
@@ -57,7 +38,7 @@ exports.meldBetaling = onCall(async (request) => {
       bedrag,
       status: 'open',
       doorEmail: email,
-      doorNaam: kassier?.naam || email,
+      doorNaam: kassierNaam(main, email),
       op: nu.toISOString(),
       datum: nu.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }), // YYYY-MM-DD
     });

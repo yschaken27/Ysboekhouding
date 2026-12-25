@@ -741,7 +741,7 @@ function _kickSave(){
       toonSyncStatus('opgeslagen');
       _saveInFlight = null;
       // Alleen als alles weggeschreven is: DB kan al verder zijn dan deze save.
-      if(!_pendingSaveData) ruimBetaalmeldingenOp(bedrijf);
+      if(!_pendingSaveData){ ruimBetaalmeldingenOp(bedrijf); ruimKassaIngediendOp(bedrijf); }
       // Kwam er tijdens het schrijven een nieuwere wijziging binnen? Direct wegschrijven.
       if(_pendingSaveData && navigator.onLine) _kickSave();
       // Deze save kan een kassier-boeking overschreven hebben die tijdens de
@@ -922,7 +922,7 @@ function loadCloud(){
         // als de eigenaar profiel-data (bijv. opdrachtgevers) heeft aangepast.
         const actiefeMobTab = document.querySelector('.mob-page.active')?.id?.replace('mob-page-','');
         if(actiefeMobTab === 'uren' && typeof initMobUren === 'function') initMobUren();
-        if(actiefeMobTab === 'kassa' && typeof initMobKassa === 'function') initMobKassa();
+        if(actiefeMobTab === 'kassa') verversMobKassa();
         if(actiefeMobTab === 'facturen' && typeof renderMobFacturen === 'function') renderMobFacturen();
       } else {
         const urenNav = document.getElementById('nav-item-urenoverzicht');
@@ -941,12 +941,13 @@ function loadCloud(){
   _stopCloudListeners();
   if(!window.FB){ toonSyncStatus('fout'); return; }
   const stopMeldingen = luisterBetaalmeldingen(huidigBedrijf);
+  const stopKassa = luisterKassaIngediend(huidigBedrijf);
   const stopAlles = window.FB.luisterAlles(
     huidigBedrijf,
     verwerkCloudData,
     err=>{ toonSyncStatus('fout'); toast('Cloud laden mislukt.','warning'); console.error('Load fout:', err); }
   );
-  _stopCloudListeners = ()=>{ stopAlles(); stopMeldingen(); };
+  _stopCloudListeners = ()=>{ stopAlles(); stopMeldingen(); stopKassa(); };
   laadGebruikersInDB();
 }
 async function laadGebruikersInDB(){

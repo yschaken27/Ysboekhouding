@@ -148,6 +148,7 @@
     } catch(e){ console.error('['+label+']', e); throw e; }
   }
 
+  const _kassaIngediendRef = bedrijf => db.collection('bedrijven').doc(bedrijf).collection('kassa_ingediend');
   const _betaalmeldingen = bedrijf => db.collection('bedrijven').doc(bedrijf).collection('betaalmeldingen');
 
   window.FB = {
@@ -338,19 +339,6 @@
       return JSON.stringify({ok:true, naam});
     },
 
-    async voegKassalijstToe(bedrijf, kassalijstJson){
-      const nieuw = JSON.parse(kassalijstJson);
-      const snap = await db.collection('bedrijven').doc(bedrijf).collection('data').doc('kassalijsten').get();
-      const bestaand = snap.exists ? (snap.data().items||[]) : [];
-      // Voorkom duplicaten op basis van id
-      if(bestaand.some(k=>k.id===nieuw.id)){
-        return JSON.stringify({ok:true, dubbel:true});
-      }
-      bestaand.push(nieuw);
-      await db.collection('bedrijven').doc(bedrijf).collection('data').doc('kassalijsten').set({items:bestaand});
-      return JSON.stringify({ok:true});
-    },
-
     // ===== UREN / SALES (data/uren) — zie _urenTransactie hierboven =====
     async voegUrenToe(bedrijf, urenJson){
       const nieuw = JSON.parse(urenJson);
@@ -396,6 +384,24 @@
       });
     },
 
+    // Ingediende kassalijsten, zie src/js/kassa-ingediend.js. Zelfde opzet als betaalmeldingen:
+    // een klant schrijft alleen via de Cloud Functions.
+    luisterKassaIngediend(bedrijf, callback){
+      return _kassaIngediendRef(bedrijf).onSnapshot(
+        snap=>callback(snap.docs.map(d=>d.data())),
+        err=>console.error('[luisterKassaIngediend]', err)
+      );
+    },
+    async haalKassaIngediend(bedrijf, id){
+      const snap = await _kassaIngediendRef(bedrijf).doc(id).get({source:'server'});
+      return snap.exists ? snap.data() : null;
+    },
+    async verwijderKassaIngediend(bedrijf, id){
+      await _kassaIngediendRef(bedrijf).doc(id).delete();
+    },
+    async dienKassalijstIn(bedrijf, lijst){ return _roepFunctie('dienKassalijstIn', { bedrijf, ...lijst }); },
+    async trekKassalijstIn(bedrijf, id){ return _roepFunctie('trekKassalijstIn', { bedrijf, id }); },
+
     // Betaalmeldingen van klanten, zie src/js/betaalmeldingen.js. Een klant schrijft alleen
     // via de Cloud Functions; afwijzen en verwijderen doet de eigenaar.
     luisterBetaalmeldingen(bedrijf, callback){
@@ -424,12 +430,6 @@
         .collection('data').doc('kassierboekingen').get();
       if(!snap.exists) return JSON.stringify({items:[]});
       return JSON.stringify({items: snap.data().items || []});
-    },
-
-    async checkKassalijstBestaat(bedrijf, kassaId){
-      const snap = await db.collection('bedrijven').doc(bedrijf).collection('data').doc('kassalijsten').get();
-      if(!snap.exists) return false;
-      return (snap.data().items||[]).some(k=>k.id===kassaId);
     },
 
     async checkBonBestaat(bedrijf, bonId){
@@ -594,7 +594,7 @@
       //    die bestaat vindt getBedrijvenLijst het bedrijf nog en kan verwijderen opnieuw.
       const stappen = [
         ()=>takenVoorSub('toegang'),
-        async ()=>[...dataDocs.map(doc=>({ label: 'data/' + doc, fn: ()=>dataRef.doc(doc).delete() })), ...await takenVoorSub('uploads'), ...await takenVoorSub('betaalmeldingen')],
+        async ()=>[...dataDocs.map(doc=>({ label: 'data/' + doc, fn: ()=>dataRef.doc(doc).delete() })), ...await takenVoorSub('uploads'), ...await takenVoorSub('betaalmeldingen'), ...await takenVoorSub('kassa_ingediend')],
         async ()=>[{ label: 'bedrijf-document', fn: ()=>bedrijfRef.delete() }],
         async ()=>[{ label: 'data/main', fn: ()=>dataRef.doc('main').delete() }],
       ];
