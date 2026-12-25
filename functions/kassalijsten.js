@@ -1,6 +1,6 @@
 // Kassalijst indienen door een klant (fase 1, docs/app-roadmap.md). Elke lijst krijgt een eigen
 // document in bedrijven/{bedrijf}/kassa_ingediend, dat save() van de eigenaar niet overschrijft.
-// Alleen ruwe invoer: BTW en boeking volgen pas bij goedkeuren (src/js/kassa-ingediend.js).
+// Alleen ruwe invoer: BTW en boeking volgen pas bij goedkeuren (src/js/klant/kassa-ingediend.js).
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
 const { randomUUID } = require('node:crypto');

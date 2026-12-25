@@ -61,15 +61,15 @@ koppeling breekt stil (zo wees "+ Opdrachtgever" jarenlang naar een niet-bestaan
 ## Bestanden die gecontroleerd worden
 
 ```
-src/js/state.js
-src/js/auth.js
-src/js/ui.js
-src/js/facturen.js
-src/js/bank.js
-src/js/btw-rapport.js
-src/js/activa.js
-src/js/kassier.js
-src/firebase-config.js      (let op: in src/, niet src/js/)
+src/js/basis/state.js
+src/js/basis/auth.js
+src/js/basis/ui.js
+src/js/boekhouding/facturen.js
+src/js/boekhouding/bank.js
+src/js/boekhouding/btw-rapport.js
+src/js/klant/activa.js
+src/js/klant/kassier.js
+src/js/basis/firebase-config.js
 src/css/base.css
 src/css/components.css
 src/css/pages.css

@@ -13,7 +13,7 @@ Projectmap: `C:\Users\ymera\OneDrive\Documenten\Bookkeeping\Ysboekhouding\src\`
 
 ## Check 1 — Firestore-structuur
 
-De werkelijke structuur (alles staat in `src/firebase-config.js`):
+De werkelijke structuur (alles staat in `src/js/basis/firebase-config.js`):
 
 ```
 bedrijven/{bedrijf}/data/main            — profiel, grootboek, memoriaal, vasteActiva,
@@ -89,7 +89,7 @@ Het oude veld `opdrachtgevers` (filter per gebruiker) is afgeschaft en wordt nie
 De app gebruikt een wrapper `fbAanroep(fb => fb.methode())` voor alle Firebase-calls.
 Directe aanroepen van `db.collection()`, `firebase.firestore()` of `storage.ref()` buiten `firebase-config.js` zijn NIET toegestaan.
 
-`fbAanroep` zelf staat in **`src/js/state.js`**, niet in firebase-config.js; de API-objecten
+`fbAanroep` zelf staat in **`src/js/basis/state.js`**, niet in firebase-config.js; de API-objecten
 `window.FB` en `window.FBAuth` komen wél uit firebase-config.js.
 
 Zoek in alle JS bestanden buiten `firebase-config.js` naar:

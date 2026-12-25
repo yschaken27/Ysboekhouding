@@ -46,7 +46,7 @@ function zoekOpdrachtgever(main, naam) {
   return gevonden;
 }
 
-// Zelfde labels en afronding als toeslagLabel() / toeslagTarief() in src/js/kassier.js.
+// Zelfde labels en afronding als toeslagLabel() / toeslagTarief() in src/js/klant/kassier.js.
 function berekenUren(main, u) {
   const o = zoekOpdrachtgever(main, u.opdrachtgever);
   const eenheid = o.eenheid === 'dag' ? 'dag' : 'uur';
@@ -134,7 +134,7 @@ exports.dienSalesIn = onCall((request) => {
     const bestaand = items.find(u => u?.id === id);
     if (bestaand) return { ingave: bestaand };
     const opdrachtgever = zoekOpdrachtgever(main, d.opdrachtgever).naam;
-    // Zelfde regel als _salesDubbel() in src/js/kassier.js.
+    // Zelfde regel als _salesDubbel() in src/js/klant/kassier.js.
     const dubbel = items.some(u => u?.soort === 'sales' && u.status !== 'afgewezen'
       && String(u.wieEmail || '').toLowerCase() === email && u.opdrachtgever === opdrachtgever && u.maand === d.maand
       && String(u.notitie || '').trim().toLowerCase() === notitie.toLowerCase());

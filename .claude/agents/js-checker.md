@@ -26,18 +26,18 @@ Rapporteer: bestand, regelnummer, wat er mis is.
 De volgende kernfuncties MOETEN bestaan, in het genoemde bestand.
 Controleer met Grep of ze allemaal aanwezig zijn:
 
-**Gedefinieerd in `src/js/state.js`** (let op: de UI-helpers staan hier, NIET in ui.js):
+**Gedefinieerd in `src/js/basis/state.js`** (let op: de UI-helpers staan hier, NIET in ui.js):
 - `toast`, `bevestig`, `openModal`, `closeModal`
 - `save`, `saveCloud`, `load`, `loadLokaal`, `flushSave`
 - `fbAanroep`, `wisselBedrijf`, `rond`, `fmt`, `esc`, `uid`
 
-**Gedefinieerd in `src/js/ui.js`:**
+**Gedefinieerd in `src/js/basis/ui.js`:**
 - `showPage`, `heeftToegang`, `laadAllePaginas`
 
-**Gedefinieerd in `src/js/activa.js`:**
+**Gedefinieerd in `src/js/klant/activa.js`:**
 - `navTo`
 
-**Gedefinieerd in `src/js/auth.js`:**
+**Gedefinieerd in `src/js/basis/auth.js`:**
 - `inloggen`, `uitloggen`, `toonBedrijfsKiezer`, `verrijkActieveKassier`
 
 **Gedeelde rekenfuncties die op meerdere plekken gebruikt worden (niet dupliceren):**
@@ -56,14 +56,14 @@ en kruis ze af met de definities.
 
 Fout-voorbeeld:
 ```
-❌ src/js/bank.js regel 47: toast() aangeroepen maar nergens gedefinieerd
+❌ src/js/boekhouding/bank.js regel 47: toast() aangeroepen maar nergens gedefinieerd
 ```
 
 ## Check 3 — Undefined variabelen en globals
 
 De echte globals van deze app zijn:
 - `DB` — het state-object, gedefinieerd in `state.js` (heet **`DB`**, niet `S`)
-- `window.FB` / `window.FBAuth` — de Firebase-API-wrappers uit `src/firebase-config.js`
+- `window.FB` / `window.FBAuth` — de Firebase-API-wrappers uit `src/js/basis/firebase-config.js`
 - `fbAanroep` — de veilige wrapper om FB-aanroepen, staat in `state.js`
 - `huidigBedrijf`, `_actieveKassier`, `_loginRol` — sessie-state
 
@@ -77,24 +77,24 @@ het later in `index.html` geladen worden dan het bestand dat hem definieert.
 ## Check 4 — Laadvolgorde in index.html
 
 Lees `index.html` en zoek alle `<script src="...">` tags.
-`src/firebase-config.js` laadt in de `<head>`; de app-JS onderaan de body in deze volgorde:
+`src/js/basis/firebase-config.js` laadt in de `<head>`; de app-JS onderaan de body in deze volgorde:
 
 ```
 1. firebase SDK (CDN)
-2. src/firebase-config.js        (in <head>)
-3. src/js/state.js               (DB, save/load, alle helpers — moet als eerste)
-4. src/js/ui.js
-5. src/js/auth.js
-6. src/js/facturen.js            (bouwFactuurHtml — vóór kassier.js)
-7. src/js/bank.js                (_boekTegenrekening — vóór btw-rapport.js)
-8. src/js/btw-rapport.js
-9. src/js/kassier.js
-10. src/js/activa.js
+2. src/js/basis/firebase-config.js        (in <head>)
+3. src/js/basis/state.js               (DB, save/load, alle helpers — moet als eerste)
+4. src/js/basis/ui.js
+5. src/js/basis/auth.js
+6. src/js/boekhouding/facturen.js            (bouwFactuurHtml — vóór kassier.js)
+7. src/js/boekhouding/bank.js                (_boekTegenrekening — vóór btw-rapport.js)
+8. src/js/boekhouding/btw-rapport.js
+9. src/js/klant/kassier.js
+10. src/js/klant/activa.js
 ```
 
 Als een bestand eerder geladen wordt dan zijn afhankelijkheden:
 ```
-❌ Laadvolgorde: src/js/kassier.js staat vóór facturen.js,
+❌ Laadvolgorde: src/js/klant/kassier.js staat vóór facturen.js,
    maar gebruikt bouwFactuurHtml() daaruit.
 ```
 

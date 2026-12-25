@@ -14,7 +14,7 @@ Je bent de sync-checker agent voor YS Boekhouding. Je controleert of de data-syn
 
 ## Wat je controleert
 
-Lees `src/js/auth.js` en `src/js/state.js` volledig en controleer:
+Lees `src/js/basis/auth.js` en `src/js/basis/state.js` volledig en controleer:
 
 1. **Load-volgorde in `kiesBedrijfNaLogin()`**
    - Wordt verse Firebase-data (`DB.kassiers`, `DB.profiel`) NADAT `load()` is aangeroepen gezet?

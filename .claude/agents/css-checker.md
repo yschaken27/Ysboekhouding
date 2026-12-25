@@ -20,7 +20,7 @@ Stap 2: Lees alle CSS bestanden:
 - `src/css/pages.css`
 - `src/css/branding.css`
 
-Neem ook klassen mee die JS genereert in template-literals (`class="..."` in `src/js/*.js`),
+Neem ook klassen mee die JS genereert in template-literals (`class="..."` in `src/js/**/*.js`),
 bv. de mobiele dashboard-grafiek en het BTW-blok in activa.js.
 
 Stap 3: Controleer of elke gevonden HTML-klasse ook als `.klassenaam`

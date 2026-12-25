@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 ---
 
 Je bent de html-checker voor YS Boekhouding. Je bewaakt de koppeling tussen de HTML
-(`index.html` + `src/pages/*.html`) en de JavaScript (`src/js/*.js`).
+(`index.html` + `src/pages/*.html`) en de JavaScript (`src/js/**/*.js`).
 
 Deze koppeling is volledig impliciet: een knop roept via `onclick="doeIets()"` een globale
 functie aan, en JS zoekt elementen op met `getElementById('een-id')`. Er is geen compiler die
@@ -28,9 +28,9 @@ Haal daaruit elke aangeroepen functienaam (het deel vóór het haakje). Let op:
 - Sommige aanroepen zijn browser-ingebouwd (`window.print()`, `this.form.submit()`) — die
   hoef je niet in de JS te vinden.
 - Template-literals in JS genereren óók HTML met handlers (bv. `` `<button onclick="fx(${i})">` ``).
-  Controleer die net zo goed: doorzoek `src/js/*.js` op dezelfde manier.
+  Controleer die net zo goed: doorzoek `src/js/**/*.js` op dezelfde manier.
 
-Controleer per gevonden naam of er ergens in `src/js/*.js` (of `src/firebase-config.js`) een
+Controleer per gevonden naam of er ergens in `src/js/**/*.js` (of `src/js/basis/firebase-config.js`) een
 definitie bestaat: `function naam(`, `async function naam(`, `const naam =`, `window.naam =`.
 
 Rapporteer elke handler die naar een niet-bestaande functie wijst, met bestand + regelnummer
@@ -45,7 +45,7 @@ duidelijk is of het om een hernoeming of om een echt ontbrekende functie gaat.
 Verzamel alle id's die de JS opvraagt:
 
 ```bash
-grep -ohE "getElementById\('[^']+'\)" src/js/*.js
+grep -ohE "getElementById\('[^']+'\)" src/js/**/*.js
 ```
 
 Controleer of elk id voorkomt in `index.html` of `src/pages/*.html`. Uitzonderingen die

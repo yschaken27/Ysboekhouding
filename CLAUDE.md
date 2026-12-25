@@ -37,20 +37,24 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 | `branding.css` | YS navy/blue kleurschema |
 
 ### JavaScript — `src/js/`
+Drie mappen: `basis/` (opstarten, inloggen, opslaan, Firebase), `boekhouding/` (rekenen en rapporten) en
+`klant/` (kassier-app, uren, sales, kassa, wat klanten indienen). `activa.js` staat in `klant/` omdat het grootste deel
+de mobiele app is; de vaste activa zitten er ook in. De laadvolgorde staat in `index.html` en volgt NIET de mappen.
+
 | Bestand | Inhoud |
 |---|---|
-| `state.js` | `DB`-object, `save()`, `load()`, helpers (`fmt`, `uid`, `esc`, `rond`, `toast`, `bevestig`, `badge`), **`openModal`/`closeModal`**, `fbAanroep`, `wisselBedrijf`, factuurnummers, bedrijfsprofiel, opdrachtgever-register (centraal) |
-| `ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
-| `auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
-| `overzicht.js` | Kant-en-klare cijfers per jaar voor de klant-app (`bouwOverzicht`, `werkOverzichtBij`) |
-| `betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
-| `kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
-| `facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
-| `bank.js` | Banktransacties, CSV-import, reconciliatie |
-| `btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
-| `activa.js` | Vaste activa, afschrijvingsschema's, `navTo`, en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
-| `kassier.js` | Desktop kassa, kassaoverzicht, urenoverzicht (eigenaar), `maakUrenFactuur()`, mobiele uren-invoer, sales-module (`maakSalesFactuur()`) |
-| `firebase-config.js` | **Staat in `src/`, niet in `src/js/`.** Firebase init, `window.FB`/`window.FBAuth` (alle Firestore/Storage-aanroepen). De wrapper `fbAanroep` zelf staat in `state.js` |
+| `basis/state.js` | `DB`-object, `save()`, `load()`, helpers (`fmt`, `uid`, `esc`, `rond`, `toast`, `bevestig`, `badge`), **`openModal`/`closeModal`**, `fbAanroep`, `wisselBedrijf`, factuurnummers, bedrijfsprofiel, opdrachtgever-register (centraal) |
+| `basis/ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
+| `basis/auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
+| `boekhouding/overzicht.js` | Kant-en-klare cijfers per jaar voor de klant-app (`bouwOverzicht`, `werkOverzichtBij`) |
+| `klant/betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
+| `klant/kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
+| `boekhouding/facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
+| `boekhouding/bank.js` | Banktransacties, CSV-import, reconciliatie |
+| `boekhouding/btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
+| `klant/activa.js` | Vaste activa, afschrijvingsschema's, `navTo`, en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
+| `klant/kassier.js` | Desktop kassa, kassaoverzicht, urenoverzicht (eigenaar), `maakUrenFactuur()`, mobiele uren-invoer, sales-module (`maakSalesFactuur()`) |
+| `basis/firebase-config.js` | Firebase init, `window.FB`/`window.FBAuth` (alle Firestore/Storage-aanroepen). De wrapper `fbAanroep` zelf staat in `state.js` |
 
 ### Pagina-HTML — `src/pages/`
 | Bestand | Inhoud |
@@ -130,7 +134,7 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   gaat pas weg na een bevestigde save (`ruimBetaalmeldingenOp` in `_kickSave`). Buiten `save()` en `DB`.
   Laat een klant nooit meer rechtstreeks in facturen of grootboek schrijven. `kassierboekingen` en
   `betaaldDoorKassier` bestaan alleen nog voor betalingen van vóór deze wijziging.
-- **`overzicht/{jaar}` en `overzicht/actueel`** (dec 2026, `src/js/overzicht.js`): kant-en-klare cijfers voor de
+- **`overzicht/{jaar}` en `overzicht/actueel`** (dec 2026, `src/js/boekhouding/overzicht.js`): kant-en-klare cijfers voor de
   klant-app, door de desktop van de eigenaar geschreven na elke bevestigde save en na clouddata. Afgeleid: buiten
   `save()` en `DB` (geen #22), mislukken raakt het opslaan niet. Alle bedragen komen uit `plVoorMaanden`,
   `plPerMaand`, `berekenBtwPeriode` en `dashboardSaldi`; reken er nooit zelf iets uit. Een klant leest alleen.
@@ -309,7 +313,7 @@ regio europe-west1; één keer te gebruiken, ongeveer een uur geldig). De knop "
   `npm run test:functions` test de functions.
 
 ## Security rules
-De regels staan als `firestore.rules` en `storage.rules` in de repo. Ze zijn NIET automatisch
+De regels staan in de map `firebase/` (`firestore.rules` en `storage.rules`; `firebase.json` wijst ernaar). Ze zijn NIET automatisch
 actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
 `npx firebase deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
@@ -362,7 +366,7 @@ Het bestand heeft gemengde CRLF/LF-regels. Verifieer altijd met `cat -A` of `For
 Bij een grote string-replace kan een omliggende functie per ongeluk meegenomen worden. Altijd na elke edit `grep -n "function naam"` draaien om te bevestigen dat de definitie nog bestaat.
 
 ### 4. Nooit dubbele Service Worker registraties
-Er mag maar één `navigator.serviceWorker.register()` in de codebase staan — staat in `src/js/ui.js` bovenaan. Check altijd met `grep -rn "serviceWorker.register"` voor én na een SW-edit. De registratie bevat ook een `controllerchange`-listener die de pagina automatisch herlaadt als een nieuwe SW activeert.
+Er mag maar één `navigator.serviceWorker.register()` in de codebase staan — staat in `src/js/basis/ui.js` bovenaan. Check altijd met `grep -rn "serviceWorker.register"` voor én na een SW-edit. De registratie bevat ook een `controllerchange`-listener die de pagina automatisch herlaadt als een nieuwe SW activeert.
 
 ### 5. Checks na elke wijziging — vanuit de hoofdsessie
 Na elke edit: `node --check` op de gewijzigde JS, en dan de agents uit de tabel "Verplichte

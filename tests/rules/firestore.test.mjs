@@ -16,7 +16,7 @@ const als = (email, geverifieerd = true) =>
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-ys',
-    firestore: { rules: readFileSync(process.env.RULES_FILE || 'firestore.rules', 'utf8') },
+    firestore: { rules: readFileSync(process.env.RULES_FILE || 'firebase/firestore.rules', 'utf8') },
   });
 });
 after(async () => { await env?.cleanup(); });

@@ -1,6 +1,6 @@
 // Betaling melden door een klant (fase 1, docs/app-roadmap.md). De klant boekt niets:
 // hier komt alleen een melding in bedrijven/{bedrijf}/betaalmeldingen/{factuurId}. De
-// eigenaar bevestigt en boekt op de desktop (src/js/betaalmeldingen.js).
+// eigenaar bevestigt en boekt op de desktop (src/js/klant/betaalmeldingen.js).
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
 const { leesId, eisGast, kassierNaam } = require('./hulp');

@@ -10,14 +10,14 @@ Controleer of de factuurdocumenten die de app aan klanten geeft voldoen aan de N
 
 ## Waar de factuur vandaan komt
 
-Er is **één gedeelde template**: `bouwFactuurHtml(o)` in `src/js/facturen.js`. Die bouwt de
+Er is **één gedeelde template**: `bouwFactuurHtml(o)` in `src/js/boekhouding/facturen.js`. Die bouwt de
 HTML; de aanroepers leveren de gegevens aan. Er zijn drie soorten factuur, en alle drie moeten voldoen:
 
 | Aanroeper | Bestand | Soort factuur |
 |---|---|---|
-| `bouwVerkoopFactuurDocument(f)` | `src/js/facturen.js` | Gewone verkoopfactuur — gebruikt door `toonVerkoopFactuur(id)` (desktop) én `mobToonFactuur(id)` (kassier-app, activa.js) |
-| `maakUrenFactuur(...)` | `src/js/kassier.js` | Uren-/dagfactuur uit goedgekeurde uren (reeks `UF-`) |
-| `maakSalesFactuur(...)` | `src/js/kassier.js` | Salesfactuur per opdrachtgever per maand (reeks `SF-`, regels aantal 1 × bedrag) |
+| `bouwVerkoopFactuurDocument(f)` | `src/js/boekhouding/facturen.js` | Gewone verkoopfactuur — gebruikt door `toonVerkoopFactuur(id)` (desktop) én `mobToonFactuur(id)` (kassier-app, activa.js) |
+| `maakUrenFactuur(...)` | `src/js/klant/kassier.js` | Uren-/dagfactuur uit goedgekeurde uren (reeks `UF-`) |
+| `maakSalesFactuur(...)` | `src/js/klant/kassier.js` | Salesfactuur per opdrachtgever per maand (reeks `SF-`, regels aantal 1 × bedrag) |
 
 Lees dus de template `bouwFactuurHtml` én elke aanroeper. Een veld kan in de template staan
 maar door één aanroeper niet gevuld worden — dat is net zo goed een fout. Meld expliciet welke

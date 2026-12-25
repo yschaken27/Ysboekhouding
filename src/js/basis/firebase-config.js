@@ -392,7 +392,7 @@
     async dienSalesIn(bedrijf, d){ return _roepFunctie('dienSalesIn', { bedrijf, ...d }); },
     async trekUrenIn(bedrijf, d){ return _roepFunctie('trekUrenIn', { bedrijf, ...d }); },
 
-    // Ingediende kassalijsten, zie src/js/kassa-ingediend.js. Zelfde opzet als betaalmeldingen:
+    // Ingediende kassalijsten, zie src/js/klant/kassa-ingediend.js. Zelfde opzet als betaalmeldingen:
     // een klant schrijft alleen via de Cloud Functions.
     luisterKassaIngediend(bedrijf, callback){
       return _kassaIngediendRef(bedrijf).onSnapshot(
@@ -410,7 +410,7 @@
     async dienKassalijstIn(bedrijf, lijst){ return _roepFunctie('dienKassalijstIn', { bedrijf, ...lijst }); },
     async trekKassalijstIn(bedrijf, id){ return _roepFunctie('trekKassalijstIn', { bedrijf, id }); },
 
-    // Betaalmeldingen van klanten, zie src/js/betaalmeldingen.js. Een klant schrijft alleen
+    // Betaalmeldingen van klanten, zie src/js/klant/betaalmeldingen.js. Een klant schrijft alleen
     // via de Cloud Functions; afwijzen en verwijderen doet de eigenaar.
     luisterBetaalmeldingen(bedrijf, callback){
       return _betaalmeldingen(bedrijf).onSnapshot(

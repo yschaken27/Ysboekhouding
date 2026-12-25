@@ -132,7 +132,7 @@ demo-account met fictief bedrijf (Apple 2.1), screenshots, iconen, launch screen
 Ysboekhouding/                 deze repo (publiek via GitHub Pages — geen secrets!)
   index.html, src/…            desktop, zoals nu
   functions/                   Cloud Functions (TypeScript), deploy via CLI
-  firestore.rules, storage.rules, firebase.json, .firebaserc
+  firebase/ (firestore.rules, storage.rules), firebase.json, .firebaserc
   tests/rules/                 emulator-tests voor de rules
   docs/app-roadmap.md          dit bestand
 
