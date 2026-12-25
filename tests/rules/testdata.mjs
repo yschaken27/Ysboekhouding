@@ -12,7 +12,11 @@ export async function vulTestdata(db) {
     db.doc(`bedrijven/${naam}`).set({ naam: profielNaam }),
     db.doc(`bedrijven/${naam}/toegang/lijst`).set({ emails: [klant] }),
     db.doc(`bedrijven/${naam}/data/main`).set({
-      profiel: { naam: profielNaam, btwStandaard: '21' },
+      profiel: { naam: profielNaam, btwStandaard: '21', urenAan: true, opdrachtgevers: [
+        { naam: 'Evenement BV', eenheid: 'uur', tarieven: [{ naam: 'Standaard', bedrag: 22.35 }, { naam: 'Nacht', bedrag: 30 }] },
+        { naam: 'Dagwerk BV', eenheid: 'dag', tarieven: [{ naam: '', bedrag: 200 }] },
+        { naam: 'Flex BV', eenheid: 'uur', flexibelTarief: true, tarieven: [{ naam: 'Standaard', bedrag: 25 }] },
+      ] },
       grootboek: [
         { id: 'g1000', nummer: '1000', naam: 'Kas', type: 'activa', saldo: 0 },
         { id: 'g1100', nummer: '1100', naam: 'Bank', type: 'activa', subtype: 'bank', saldo: 0 },

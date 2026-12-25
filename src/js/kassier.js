@@ -138,6 +138,51 @@ function slaUrenOpCloud(ingave){
     });
 }
 
+// ── Klant: uren en sales indienen, wijzigen en intrekken via de Cloud Functions ──
+// De server rekent tarief en bedrag uit (functions/uren.js) en geeft de opgeslagen ingave terug.
+let _ingaveBezig = false;
+const _ingavePogingen = {}; // inhoud → id: opnieuw versturen na een fout gebruikt hetzelfde id, dus nooit dubbel
+
+async function _stuurKlantIngave(functie, data){
+  if(!checkOnline()) return null;
+  if(_ingaveBezig){ toast('Even wachten, de vorige actie loopt nog.','warning'); return null; }
+  const bedrijf = huidigBedrijf;
+  const sleutel = JSON.stringify([bedrijf, functie, data]);
+  if(!data.id) data = { ...data, id: _ingavePogingen[sleutel] ||= uid() };
+  _ingaveBezig = true;
+  toonSyncStatus('opslaan');
+  try{
+    const { ingave } = await fbAanroep(fb=>fb[functie](bedrijf, data));
+    delete _ingavePogingen[sleutel];
+    toonSyncStatus('opgeslagen');
+    if(huidigBedrijf !== bedrijf) return null; // intussen ander bedrijf open: niets aan dit scherm wijzigen
+    // Meteen tonen; de listener brengt zo dezelfde stand uit de cloud. Was die er eerder met een nieuwe
+    // ingave, dan is die stand nieuwer. Intrekken geeft geen ingave terug.
+    const alBinnen = functie.startsWith('dien') && (DB.uren||[]).some(u=>u.id===data.id);
+    if(!alBinnen) DB.uren = (DB.uren||[]).filter(u=>u.id!==data.id).concat(ingave || []);
+    try{ localStorage.setItem(storageKey(), JSON.stringify(DB)); }catch(e){ console.warn('[Uren] Lokale kopie niet bewaard', e); }
+    return { ingave };
+  }catch(e){
+    console.warn('['+functie+']', e);
+    toonSyncStatus('fout');
+    toast('Niet gelukt: '+(e.message||'probeer het opnieuw.'),'error',7000);
+    return null;
+  }finally{ _ingaveBezig = false; }
+}
+
+async function mobTrekIngaveIn(id){
+  const u = (DB.uren||[]).find(x=>x.id===id);
+  if(!u || !checkOnline()) return;
+  const wat = isSalesIngave(u)
+    ? `Sales ${_salesMaandLabel(u.maand)} voor ${u.opdrachtgever} (${fmt(u.bedrag)})`
+    : `${eenheidAantalTekst(u.uren, u.eenheid)} voor ${u.opdrachtgever} op ${new Date(u.datum).toLocaleDateString('nl-NL',{day:'numeric',month:'long'})}`;
+  if(!await bevestig(wat+' intrekken?', 'Intrekken', 'Intrekken')) return;
+  if(!await _stuurKlantIngave('trekUrenIn', { id })) return;
+  toast('Ingetrokken.','success');
+  renderMobUrenLijst();
+  renderMobSales();
+}
+
 // Schrijf de kassiers-lijst direct naar Firebase, los van save() en de balanscheck.
 // Wordt aangeroepen na elke wijziging aan een gebruiker (toevoegen/bewerken/verwijderen).
 // Schrijft de VOLLEDIGE huidige DB.kassiers, zodat wijzigen en verwijderen ook
@@ -177,10 +222,34 @@ function initMobUren(){
   // Opdrachtgever-dropdown vullen
   const sel = document.getElementById('mob-uren-opdrachtgever');
   const lijst = _mobUrenOpdrachtgevers();
+  // Draait ook bij elke wijziging uit de cloud: alleen opnieuw vullen als het register anders is,
+  // anders springt de keuze van de klant terug terwijl hij aan het invullen is.
+  const register = JSON.stringify([huidigBedrijf, lijst]);
+  if(sel?._register === register){ renderMobUrenLijst(); return; }
+  const el = id => document.getElementById('mob-uren-'+id);
+  const vorige = sel?._bedrijf === huidigBedrijf
+    ? { naam: sel.selectedOptions[0]?.textContent, tarief: el('tarief')?.selectedOptions[0]?.textContent, eigen: el('eigen-tarief')?.value } : null;
   if(sel){
+    sel._register = register;
+    sel._bedrijf = huidigBedrijf;
     sel.innerHTML = lijst.map((o,i)=>`<option value="${i}">${esc(o.naam)}</option>`).join('');
   }
-  mobUrenVulTarieven();
+  if(vorige){
+    // Keuze terugzetten; bestaat de opdrachtgever niet meer, dan leeg zodat de klant zelf kiest.
+    if(vorige.naam) sel.selectedIndex = lijst.findIndex(o=>o.naam===vorige.naam);
+    mobUrenVulTarieven();
+    const ti = [...(el('tarief')?.options||[])].findIndex(o=>o.textContent===vorige.tarief);
+    if(ti >= 0){
+      el('tarief').selectedIndex = ti;
+      if(el('eigen-tarief')) el('eigen-tarief').value = vorige.eigen;
+    }
+    mobUrenHerbereken();
+  } else {
+    // Ander bedrijf: geen half ingevulde invoer van het vorige meenemen.
+    ['aantal','notitie'].forEach(id=>{ if(el(id)) el(id).value = ''; });
+    _zetToeslagVeld('mob-uren', 0);
+    mobUrenVulTarieven();
+  }
   renderMobUrenLijst();
 }
 
@@ -289,14 +358,15 @@ function _mobUrenBasisTarief(){
   const eenheid = opdr.eenheid === 'dag' ? 'dag' : 'uur';
   const ti = tarieven.length > 1 ? parseInt(document.getElementById('mob-uren-tarief')?.value||'0') : 0;
   const t = tarieven[ti] || tarieven[0] || null;
+  const keuze = { index: tarieven[ti] ? ti : 0, naam: t?.naam || '' }; // zo zoekt de server het tarief op
   if(opdr.flexibelTarief){
     // Kassier vult zelf het tarief in; label blijft het vaste tarief als het bedrag gelijk is
     const eigen = parseDecimaalInvoer(document.getElementById('mob-uren-eigen-tarief')?.value);
     const label = (t && parseFloat(t.bedrag) === eigen) ? (t.naam || eenheidInfo(eenheid).gewerkt) : 'Eigen tarief';
-    return { opdrachtgever: opdr.naam, eenheid, flexibel: true, tarief: { label, bedrag: eigen } };
+    return { opdrachtgever: opdr.naam, eenheid, keuze, flexibel: true, tarief: { label, bedrag: eigen } };
   }
   if(!t) return null;
-  return { opdrachtgever: opdr.naam, eenheid, tarief: { label: t.naam || eenheidInfo(eenheid).gewerkt, bedrag: t.bedrag || 0 } };
+  return { opdrachtgever: opdr.naam, eenheid, keuze, tarief: { label: t.naam || eenheidInfo(eenheid).gewerkt, bedrag: parseFloat(t.bedrag) || 0 } };
 }
 
 function mobUrenHerbereken(){
@@ -306,10 +376,10 @@ function mobUrenHerbereken(){
   if(!el) return;
   if(!g || !aantal){ el.textContent = '—'; return; }
   const bedrag = aantal * (g.tarief.bedrag || 0);
-  el.textContent = fmt(bedrag);
+  el.textContent = fmt(rond(bedrag));
 }
 
-function mobSlaUrenOp(){
+async function mobSlaUrenOp(){
   const datum = document.getElementById('mob-uren-datum')?.value;
   const aantal = parseDecimaalInvoer(document.getElementById('mob-uren-aantal')?.value);
   const notitie = document.getElementById('mob-uren-notitie')?.value.trim() || '';
@@ -319,36 +389,18 @@ function mobSlaUrenOp(){
   if(!datum){ toast('Kies een datum.','error'); return; }
   if(!g){ toast('Kies een opdrachtgever.','error'); return; }
   if(aantal <= 0){ toast('Vul het aantal '+eenheidInfo(g.eenheid).meervoud+' in.','error'); return; }
-  if(g.flexibel && !(g.tarief.bedrag > 0)){ toast('Vul een tarief in.','error'); return; }
+  if(g.flexibel && !(g.basisTarief > 0)){ toast('Vul een tarief in.','error'); return; }
 
-  const bedrag = aantal * (g.tarief.bedrag || 0);
-  const ingave = {
-    id: uid(),
-    datum,
-    wie: _actieveKassier?.naam || '',
-    opdrachtgever: g.opdrachtgever,
-    eenheid: g.eenheid || 'uur',
-    tariefLabel: g.tarief.label || '',
-    tariefBedrag: g.tarief.bedrag || 0,
-    uren: aantal,
-    bedrag: Math.round(bedrag*100)/100,
-    notitie,
-    status: 'ingediend',
-    aangemaakt: new Date().toISOString()
-  };
-  if(g.toeslagPct){
-    ingave.toeslagPct = g.toeslagPct;
-    ingave.basisTarief = g.basisTarief;
-    ingave.basisLabel = g.basisLabel;
-  }
+  const btn = document.getElementById('mob-uren-indienen-btn');
+  if(btn) btn.disabled = true;
+  const r = await _stuurKlantIngave('dienUrenIn', {
+    datum, opdrachtgever: g.opdrachtgever, tarief: { ...g.keuze, bedrag: g.basisTarief },
+    toeslagPct: g.toeslagPct, aantal, notitie
+  });
+  if(btn) btn.disabled = false;
+  if(!r) return; // formulier blijft ingevuld
 
-  if(!DB.uren) DB.uren = [];
-  DB.uren.push(ingave);
-  // Lokaal cachen voor directe weergave; cloud krijgt alleen deze ene ingave
-  localStorage.setItem(storageKey(), JSON.stringify(DB));
-  slaUrenOpCloud(ingave);
-
-  toast('Uren ingediend.','success');
+  toast('Uren ingediend: '+fmt(r.ingave.bedrag)+'.','success');
   // Formulier deels resetten — datum en opdrachtgever laten staan voor snel volgende ingave.
   // Toeslag gaat ook uit: anders krijgt de volgende gewone dienst per ongeluk 150%.
   document.getElementById('mob-uren-aantal').value = '';
@@ -395,7 +447,8 @@ function renderMobUrenLijst(){
     const dd = new Date(u.datum).toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
     const status = u.status==='goedgekeurd' ? '<span style="color:#34d399;">✓ goedgekeurd</span>' : u.status==='afgewezen' ? '<span style="color:#f87171;">✗ afgewezen</span>' : 'ingediend';
     const wijzigBtn = u.status==='ingediend'
-      ? `<button onclick="openEigenaarUrenModal('${u.id}')" class="mob-uren-wijzig-btn">Wijzigen</button>`
+      ? `<button onclick="openEigenaarUrenModal('${u.id}')" class="mob-uren-wijzig-btn">Wijzigen</button>
+         <button onclick="mobTrekIngaveIn('${u.id}')" class="mob-uren-wijzig-btn">Intrekken</button>`
       : '';
     return `<div class="mob-uren-kaart">
       <div class="mob-uren-kaart-top">
@@ -586,8 +639,8 @@ function openEigenaarUrenModal(editId){
     let tarLijst = Array.isArray(o.tarieven) ? o.tarieven : [{naam:'Standaard',bedrag:o.tarief||0}];
     // Flexibele opdrachtgever zonder vaste tarieven moet toch kiesbaar zijn
     if(!tarLijst.length && flexibel) tarLijst = [{naam:'Eigen tarief', bedrag:0}];
-    tarLijst.forEach(t=>{
-      opties.push({ opdrachtgever: o.naam, eenheid, flexibel, tariefLabel: t.naam||t.label||'Standaard', tariefBedrag: parseFloat(t.bedrag||0) });
+    tarLijst.forEach((t,index)=>{
+      opties.push({ keuze: { index, naam: t.naam||'' }, opdrachtgever: o.naam, eenheid, flexibel, tariefLabel: t.naam||t.label||eenheidInfo(eenheid).gewerkt, tariefBedrag: parseFloat(t.bedrag||0) });
     });
   });
   if(!opties.length){ toast('Geen opdrachtgevers ingesteld. Voeg ze toe via ⚙ Opdrachtgevers.','warning'); return; }
@@ -602,11 +655,18 @@ function openEigenaarUrenModal(editId){
     if(datumEl) datumEl.value = bestaand.datum || '';
     document.getElementById('eu-uren').value = bestaand.uren != null ? String(bestaand.uren).replace('.',',') : '';
     document.getElementById('eu-notitie').value = bestaand.notitie || '';
-    // Tarief-optie zoeken op opdrachtgever + label (flexibele entry: val terug op opdrachtgever).
+    // Tarief-optie zoeken op opdrachtgever + label + bedrag, dan steeds ruimer (een tarief zonder naam
+    // kreeg vroeger het label 'Standaard'; flexibele entry: val terug op opdrachtgever).
     // Bij een toeslag-ingave staat het oorspronkelijke label in basisLabel.
     const zoekLabel = bestaand.toeslagPct ? bestaand.basisLabel : bestaand.tariefLabel;
-    let matchIdx = opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever && o.tariefLabel===zoekLabel);
-    if(matchIdx < 0) matchIdx = opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever);
+    const zoekBedrag = parseFloat(bestaand.toeslagPct ? bestaand.basisTarief : bestaand.tariefBedrag)||0;
+    const zoek = extra => opties.findIndex(o=>o.opdrachtgever===bestaand.opdrachtgever && extra(o));
+    const matchIdx = [
+      zoek(o=>o.tariefLabel===zoekLabel && o.tariefBedrag===zoekBedrag),
+      zoek(o=>o.tariefBedrag===zoekBedrag),
+      zoek(o=>o.tariefLabel===zoekLabel),
+      zoek(()=>true)
+    ].find(i=>i>=0) ?? -1;
     if(matchIdx >= 0) tarSelect.value = matchIdx;
   } else {
     if(datumEl && !datumEl.value) datumEl.value = new Date().toISOString().slice(0,10);
@@ -660,7 +720,7 @@ function eigenaarUrenHerbereken(){
   if(lbl) lbl.textContent = 'Aantal ' + eenheidInfo(tarief.eenheid).meervoud;
 }
 
-function eigenaarVoegUrenToe(){
+async function eigenaarVoegUrenToe(){
   const editId = document.getElementById('eu-edit-id')?.value || '';
   const datum = document.getElementById('eu-datum')?.value;
   const kasEl = document.getElementById('eu-kassier');
@@ -689,6 +749,18 @@ function eigenaarVoegUrenToe(){
     if(tariefBedrag !== tarief.tariefBedrag) tariefLabel = 'Eigen tarief';
   }
 
+  if(!isEigenaarView){
+    const r = await _stuurKlantIngave('wijzigUrenIn', {
+      id: editId, datum, opdrachtgever: tarief.opdrachtgever, tarief: { ...tarief.keuze, bedrag: tariefBedrag },
+      toeslagPct: _leesToeslag('eu'), aantal: uren, notitie
+    });
+    if(!r) return;
+    if(document.getElementById('eu-edit-id')?.value === editId) closeModal('modal-eigenaar-uren');
+    renderMobUrenLijst();
+    toast('Uren bijgewerkt: '+fmt(r.ingave.bedrag)+'.','success');
+    return;
+  }
+
   // Toeslag bovenop het (vaste of eigen) tarief. De drie toeslagvelden gaan bij
   // bewerken ALTIJD mee: updateUrenItem merget, dus een weggehaalde toeslag moet
   // expliciet op 0 gezet worden, anders blijft het oude percentage op de ingave staan.
@@ -715,7 +787,7 @@ function eigenaarVoegUrenToe(){
     localStorage.setItem(storageKey(), JSON.stringify(DB));
     _urenCloudWrite(fb=>fb.updateUrenItem(huidigBedrijf, editId, JSON.stringify(velden)), 'Opslaan mislukt — probeer opnieuw.');
     closeModal('modal-eigenaar-uren');
-    if(isEigenaarView) renderUrenoverzicht(); else renderMobUrenLijst();
+    renderUrenoverzicht();
     toast('Uren bijgewerkt.','success');
     return;
   }
@@ -728,7 +800,7 @@ function eigenaarVoegUrenToe(){
     tariefLabel,
     tariefBedrag,
     uren, bedrag, notitie,
-    status: isEigenaarView ? 'goedgekeurd' : 'ingediend',
+    status: 'goedgekeurd',
     aangemaakt: new Date().toISOString()
   };
   if(toeslagPct) Object.assign(ingave, { toeslagPct, basisTarief, basisLabel });
@@ -737,7 +809,7 @@ function eigenaarVoegUrenToe(){
   localStorage.setItem(storageKey(), JSON.stringify(DB));
   slaUrenOpCloud(ingave);
   closeModal('modal-eigenaar-uren');
-  if(isEigenaarView) renderUrenoverzicht(); else renderMobUrenLijst();
+  renderUrenoverzicht();
   toast(`Uren toegevoegd voor ${wie}.`,'success');
 }
 
@@ -1163,7 +1235,7 @@ function _boekGegenereerdeFactuur(entry, vervangen){
 // data/uren) met soort:'sales'. Zo werken de bestaande directe cloud-writes
 // (voegUrenToe, updateUrenStatus, updateUrenItem, verwijderUrenItem — alle vier
 // transactioneel, en de enige schrijvers van data/uren: save() raakt het niet)
-// en de security rules ongewijzigd, en hoeft de sync-set (#22) niet uitgebreid.
+// en de security rules ongewijzigd (een klant schrijft via functions/uren.js), en hoeft de sync-set (#22) niet uitgebreid.
 // Gevolg: ELKE uren-doorloop moet isSalesIngave() uitsluiten, anders telt een
 // salesbedrag als gewerkte uren mee.
 //
@@ -1234,6 +1306,11 @@ function renderMobSales(){
       : '<option value="">Geen opdrachtgevers — vraag de eigenaar</option>';
     if(lijst.includes(vorige)) sel.value = vorige;
   }
+  const formulier = document.getElementById('mob-sales-form');
+  if(formulier && formulier._bedrijf !== huidigBedrijf){ // geen invoer van een ander bedrijf meenemen
+    formulier._bedrijf = huidigBedrijf;
+    ['mob-sales-bedrag','mob-sales-notitie'].forEach(id=>{ document.getElementById(id).value = ''; });
+  }
   const maandEl = document.getElementById('mob-sales-maand');
   if(maandEl && !maandEl.value) maandEl.value = _salesHuidigeMaand();
 
@@ -1253,7 +1330,7 @@ function renderMobSales(){
              : u.status==='afgewezen'   ? ['afgekeurd','Afgewezen']
              : ['ingediend','Ingediend'];
     const intrekken = u.status==='ingediend'
-      ? `<button class="mob-factuur-btn terug" onclick="mobTrekSalesIn('${u.id}')">↩ Intrekken</button>` : '';
+      ? `<button class="mob-factuur-btn terug" onclick="mobTrekIngaveIn('${u.id}')">↩ Intrekken</button>` : '';
     return `<div class="mob-lijst-item mob-factuur-item">
       <div class="mob-factuur-top">
         <div>
@@ -1268,7 +1345,7 @@ function renderMobSales(){
   }).join('');
 }
 
-function mobSlaSalesOp(){
+async function mobSlaSalesOp(){
   if(!checkOnline()) return;
   const opdr    = document.getElementById('mob-sales-opdrachtgever')?.value || '';
   const maand   = document.getElementById('mob-sales-maand')?.value || '';
@@ -1288,50 +1365,15 @@ function mobSlaSalesOp(){
     return;
   }
 
-  const ingave = {
-    id: uid(), soort:'sales', maand, datum: maand+'-01',
-    wie, wieEmail, opdrachtgever: opdr,
-    bedrag, notitie,
-    status: 'ingediend',
-    aangemaakt: new Date().toISOString()
-  };
-  if(!DB.uren) DB.uren = [];
-  DB.uren.push(ingave);
-  localStorage.setItem(storageKey(), JSON.stringify(DB));
-  slaUrenOpCloud(ingave);
+  const btn = document.getElementById('mob-sales-indienen-btn');
+  if(btn) btn.disabled = true;
+  const r = await _stuurKlantIngave('dienSalesIn', { opdrachtgever: opdr, maand, bedrag, notitie });
+  if(btn) btn.disabled = false;
+  if(!r) return;
 
   toast(`Sales ${_salesMaandLabel(maand)} ingediend: ${fmt(bedrag)} excl. BTW.`,'success');
   document.getElementById('mob-sales-bedrag').value = '';
   document.getElementById('mob-sales-notitie').value = '';
-  renderMobSales();
-}
-
-async function mobTrekSalesIn(id){
-  if(!checkOnline()) return;
-  const u = (DB.uren||[]).find(x=>x.id===id);
-  if(!u || !isSalesIngave(u)) return;
-  if(u.status!=='ingediend'){ toast('Deze is al beoordeeld en kan niet meer ingetrokken worden.','error'); return; }
-  const ok = await bevestig(`Sales ${_salesMaandLabel(u.maand)} voor ${u.opdrachtgever} (${fmt(u.bedrag)}) intrekken?`, 'Intrekken', 'Intrekken');
-  if(!ok) return;
-  // Dit scherm kan achterlopen (PWA in het geheugen, #9). De cloud controleert
-  // in dezelfde transactie als het verwijderen of de status nog 'ingediend' is:
-  // heeft de eigenaar intussen goedgekeurd — misschien al gefactureerd — dan
-  // blijft de ingave staan. Pas na bevestiging lokaal weghalen.
-  toonSyncStatus('opslaan');
-  let r;
-  try{
-    r = JSON.parse(await fbAanroep(fb=>fb.verwijderUrenItem(huidigBedrijf, id, 'ingediend')) || '{}');
-  }catch(e){ toonSyncStatus('fout'); toast('Intrekken mislukt — probeer opnieuw.','error'); return; }
-  if(!r.ok && r.reden==='status'){
-    toonSyncStatus('fout');
-    toast('De eigenaar heeft deze al beoordeeld — intrekken kan niet meer.','error',7000);
-    renderMobFacturen();
-    return;
-  }
-  // ok, of 'niet gevonden' (al weg in de cloud): lokaal ook weg
-  toonSyncStatus('opgeslagen');
-  DB.uren = DB.uren.filter(x=>x.id!==id);
-  localStorage.setItem(storageKey(), JSON.stringify(DB));
   renderMobSales();
 }
 

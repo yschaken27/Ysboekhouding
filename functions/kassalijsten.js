@@ -4,14 +4,12 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
 const { randomUUID } = require('node:crypto');
-const { leesId, eisGast, kassierNaam } = require('./hulp');
+const { leesId, leesDatum, eisGast, kassierNaam } = require('./hulp');
 
 const fout = tekst => new HttpsError('invalid-argument', tekst);
 
-function leesDatum(waarde) {
-  const ok = typeof waarde === 'string' && /^20\d\d-\d\d-\d\d$/.test(waarde)
-    && !isNaN(Date.parse(waarde)) && new Date(waarde).toISOString().startsWith(waarde);
-  if (!ok) throw fout('Kies een geldige datum.');
+function leesKassadatum(waarde) {
+  leesDatum(waarde);
   const vandaag = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
   if (waarde > vandaag) throw fout('De datum ligt in de toekomst.');
   return waarde;
@@ -25,7 +23,7 @@ function leesBedrag(waarde, naam) {
 exports.dienKassalijstIn = onCall(async (request) => {
   const d = request.data || {};
   const bedrijfRef = getFirestore().collection('bedrijven').doc(leesId(d.bedrijf, 'bedrijfsnaam'));
-  const datum = leesDatum(d.datum);
+  const datum = leesKassadatum(d.datum);
   const beginsaldo = leesBedrag(d.beginsaldo, 'beginsaldo');
   const eindsaldo = leesBedrag(d.eindsaldo, 'eindsaldo');
   if (eindsaldo <= beginsaldo) throw fout('Eindsaldo moet hoger zijn dan beginsaldo.');

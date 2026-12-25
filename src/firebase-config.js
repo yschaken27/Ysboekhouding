@@ -35,11 +35,14 @@
   async function _roepFunctie(naam, data){
     const u = firebase.auth().currentUser;
     if(!u) throw new Error('Je bent niet ingelogd.');
+    const stop = new AbortController();
+    const klok = setTimeout(()=>stop.abort(), 30000); // een hangende verbinding mag het scherm niet blokkeren
     const antwoord = await fetch(_FUNCTIES_URL + naam, {
       method: 'POST',
+      signal: stop.signal,
       headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + await u.getIdToken() },
       body: JSON.stringify({ data: data }),
-    });
+    }).catch(()=>{ throw new Error('geen verbinding. Probeer het opnieuw.'); }).finally(()=>clearTimeout(klok));
     const json = await antwoord.json().catch(()=>({}));
     if(!antwoord.ok || json.error) throw new Error((json.error && json.error.message) || 'Server gaf fout ' + antwoord.status);
     return json.result;
@@ -370,19 +373,21 @@
       });
     },
 
-    // vereisteStatus (optioneel): alleen verwijderen als de ingave in de cloud
-    // nog die status heeft. Een kassier trekt in met 'ingediend' — heeft de
-    // eigenaar intussen goedgekeurd (misschien al gefactureerd), dan blijft hij staan.
-    async verwijderUrenItem(bedrijf, id, vereisteStatus){
+    async verwijderUrenItem(bedrijf, id){
       return _urenTransactie(bedrijf, 'verwijderUrenItem', items=>{
         const idx = items.findIndex(u=>u.id===id);
         if(idx === -1) return {ok:false, reden:'niet gevonden'};
-        if(vereisteStatus && items[idx].status !== vereisteStatus)
-          return {ok:false, reden:'status', status: items[idx].status};
         items.splice(idx, 1);
         return {ok:true};
       });
     },
+
+    // Klant: indienen, wijzigen en intrekken via de server (functions/uren.js). De vier hierboven
+    // zijn voor de eigenaar.
+    async dienUrenIn(bedrijf, d){ return _roepFunctie('dienUrenIn', { bedrijf, ...d }); },
+    async wijzigUrenIn(bedrijf, d){ return _roepFunctie('wijzigUrenIn', { bedrijf, ...d }); },
+    async dienSalesIn(bedrijf, d){ return _roepFunctie('dienSalesIn', { bedrijf, ...d }); },
+    async trekUrenIn(bedrijf, d){ return _roepFunctie('trekUrenIn', { bedrijf, ...d }); },
 
     // Ingediende kassalijsten, zie src/js/kassa-ingediend.js. Zelfde opzet als betaalmeldingen:
     // een klant schrijft alleen via de Cloud Functions.

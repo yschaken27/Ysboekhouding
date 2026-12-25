@@ -102,10 +102,12 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   Regels: **elke wijziging aan `DB.uren` moet óók via één van die vier functies naar de cloud** —
   een lokale mutatie + `save()` persisteert niets meer en verdwijnt bij de volgende snapshot. Doe
   `checkOnline()` vóór de lokale wijziging (offline is er geen `save()` meer die het later "redt").
-  `verwijderUrenItem(bedrijf, id, vereisteStatus)` weigert (`{ok:false, reden:'status'}`) als de
-  status in de cloud afwijkt — `mobTrekSalesIn` gebruikt `'ingediend'`, zodat een kassier via een
-  verouderd scherm geen al goedgekeurde ingave kan intrekken. Zet `uren` nooit terug in
-  `_bouwSaveData()`/`slaAllesOp()`.
+  **Een klant gebruikt die vier niet meer** (dec 2026): hij dient in, wijzigt en trekt in via de Cloud
+  Functions `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` (`functions/uren.js`, client:
+  `_stuurKlantIngave` in kassier.js). De server rekent tarief, toeslag, label en bedrag uit het register;
+  wijzig je die formules in kassier.js, wijzig ze dan ook daar. Alleen bij status `ingediend`. Het id komt
+  van de telefoon, zodat opnieuw versturen na een fout nooit dubbel is.
+  Zet `uren` nooit terug in `_bouwSaveData()`/`slaAllesOp()`.
 - **`kassa_ingediend/{kassaId}`** (dec 2026): een klant dient een kassalijst in via de Cloud Functions
   `dienKassalijstIn` / `trekKassalijstIn` (`functions/kassalijsten.js`). Alleen ruwe invoer (datum, begin,
   eind, notities), buiten `save()` en `DB`, zodat een save van de eigenaar hem niet overschrijft. BTW

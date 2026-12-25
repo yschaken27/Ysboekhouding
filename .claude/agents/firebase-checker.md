@@ -79,6 +79,7 @@ Het oude veld `opdrachtgevers` (filter per gebruiker) is afgeschaft en wordt nie
 
 - `data/uren` wordt UITSLUITEND geschreven via `_urenTransactie` (voegUrenToe, updateUrenStatus,
   updateUrenItem, verwijderUrenItem). Een directe `.set()` op `data/uren` elders is een fout.
+  Een klant schrijft alleen via de Cloud Functions in `functions/uren.js`.
 - `betaalmeldingen/{factuurId}`: klant alleen via Cloud Functions, eigenaar mag afwijzen/verwijderen; boekt nooit zelf.
 - In elke transactie: eerst alle `tx.get`, dan pas schrijven; geen side-effects (DOM, toasts,
   globale variabelen) binnen de callback — Firestore kan hem meerdere keren uitvoeren.

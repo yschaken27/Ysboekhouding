@@ -9,6 +9,13 @@ function leesId(waarde, naam) {
   return waarde;
 }
 
+function leesDatum(waarde) {
+  const ok = typeof waarde === 'string' && /^20\d\d-\d\d-\d\d$/.test(waarde)
+    && !isNaN(Date.parse(waarde)) && new Date(waarde).toISOString().startsWith(waarde);
+  if (!ok) throw new HttpsError('invalid-argument', 'Kies een geldige datum.');
+  return waarde;
+}
+
 // Zelfde toegang als isGast() in firestore.rules: het adres staat op de gastenlijst.
 async function eisGast(tx, bedrijfRef, request) {
   const email = String(request.auth?.token.email || '').toLowerCase();
@@ -26,4 +33,4 @@ function kassierNaam(main, email) {
   return kassier?.naam || email;
 }
 
-module.exports = { leesId, eisGast, kassierNaam };
+module.exports = { leesId, leesDatum, eisGast, kassierNaam };
