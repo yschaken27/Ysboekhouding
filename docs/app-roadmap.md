@@ -38,8 +38,7 @@ Verbetert ook de huidige PWA meteen.
      Lost ook het kassalijst-lek uit CLAUDE.md op (eigen doc per lijst, buiten `save()`).
    - `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` → bedrag rekent de Function uit het opdrachtgever-register
      (alleen bij `flexibelTarief` komt het tarief van de klant).
-     **Gebouwd 25 dec 2026 op `fase1-uren-sales`, nog niet live.** Volgorde: functions → schermen → later
-     het oude schrijfrecht op `data/uren` dicht.
+     ✅ functions live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/uren` dicht.
 4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten` en `data/main` intrekken.
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
