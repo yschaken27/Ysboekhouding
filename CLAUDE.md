@@ -313,7 +313,8 @@ actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
   (in de Console-URL `/u/1/`), en sinds 25 dec 2026 op **Blaze**. De Firestore-database staat in `eur3`.
-  Storage was op 24 dec 2026 nog niet actief (`storage.rules` stond nergens live).
+  Storage staat sinds 25 dec 2026 aan (`boekhouding-6bcfe.firebasestorage.app`, europe-west1), met `storage.rules`
+  uit de repo live. Wijzigen: `npx firebase deploy --only storage --project prod`.
 - **Tests:** `npm run test:rules` (emulator, Java nodig) controleert de regels, inclusief wat de
   klant-app moet kunnen. `RULES_FILE=<pad> npm run test:rules` test een andere versie (bv. een
   kopie van wat live staat). Zie `tests/rules/` en `docs/app-roadmap.md` (fase 0/1).

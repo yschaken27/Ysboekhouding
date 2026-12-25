@@ -42,8 +42,8 @@ Verbetert ook de huidige PWA meteen.
 4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten` en `data/main` intrekken.
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
-   *Gebouwd en getest (dec 2026), nog niet live. Volgorde: `laadAlles()` zonder bonnen → Storage aanzetten,
-   `storage.rules` en functions → schermen → oude bonnen verhuizen. Een thumbnail bleek niet nodig: de lijst
+   *Live sinds 25 dec 2026: `laadAlles()` zonder bonnen, Storage met `storage.rules`, en de functions.
+   Nog te doen: schermen live zetten, daarna oude bonnen verhuizen. Een thumbnail bleek niet nodig: de lijst
    toont alleen naam, datum en status.*
 6. App Check op Firestore, Storage en Functions.
 7. Desktop: inbox voor betaalmeldingen/kassalijsten verwerken (enige functionele desktopwijziging).
