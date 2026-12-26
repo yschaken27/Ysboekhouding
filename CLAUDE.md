@@ -684,6 +684,9 @@ Elke saldo-mutatie hoort een tegenboeking te hebben:
   méérdere gekoppelde deelbetalingen hebben en die moeten allemaal teruggedraaid worden.
 - **Elke factuur-koppelflow zet `t.factuurId`** (`inlineBevestig`, `snelKoppelFactuur`,
   `bevestigKoppeling`, `koppelAanMatch`). Zonder dat veld leunt de kasstelsel-ratio op tekstmatch.
+- **Creditnota (negatief `totaalIncl`)**: een terugbetaling koppel je aan de creditnota. Reken met `_alsBetaling(bedrag, type)` (met teken),
+  nooit met `Math.abs(t.bedrag)`; `betaald`, `restBedrag` en `betalingsverschil` hebben daar hetzelfde teken als het totaal.
+  `_pastBijFactuur` weigert geld in de verkeerde richting; elke nieuwe koppelflow roept die eerst aan.
 - **Vast activum via bankkoppeling**: de `fakeFactuur.totaalExcl` moet EXCL. BTW zijn
   (`bedrag/((100+btwTarief)/100)`), anders schrijft het schema af over de BTW heen.
 

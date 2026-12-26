@@ -336,7 +336,7 @@ function renderOpenPosten(){
         <td>${f.datum}</td>
         <td>${f.vervaldatum||'—'}</td>
         <td class="mono amount-pos"><strong>${fmt(f.totaalIncl)}</strong></td>
-        <td class="mono" style="font-size:11px;color:var(--text-mid);">${f.restBedrag>0?'Rest: '+fmt(f.restBedrag):''}</td>
+        <td class="mono" style="font-size:11px;color:var(--text-mid);">${Math.abs(f.restBedrag)>0.01?'Rest: '+fmt(f.restBedrag):''}</td>
         <td>${badge(f.status)}</td>
         <td>${dagenBadge(dagen)}</td>
         <td><button class="btn btn-secondary btn-sm" onclick="showPage('verkoop')">Bekijk</button></td>
@@ -977,10 +977,10 @@ function bouwGrootboekkaart(gbId){
       if(Math.abs(eff)>0.005) posten.push({datum:d,bron:'Bankkoppeling',oms:t.omschrijving||'',effect:eff,ref:{p:'bank'}});
     }
     if(t.gekoppeldType==='verkoop' && nr==='1300' && Math.abs(bedrag)>0.005){
-      posten.push({datum:d,bron:'Bankbetaling',oms:'Ontvangst — '+(koppelStr||t.omschrijving||''),effect:-Math.abs(bedrag),ref:{p:'bank'}});
+      posten.push({datum:d,bron:'Bankbetaling',oms:(bedrag>0?'Ontvangst — ':'Terugbetaling — ')+(koppelStr||t.omschrijving||''),effect:-bedrag,ref:{p:'bank'}});
     }
     if(t.gekoppeldType==='inkoop' && nr==='2100' && Math.abs(bedrag)>0.005){
-      posten.push({datum:d,bron:'Bankbetaling',oms:'Betaling — '+(koppelStr||t.omschrijving||''),effect:-Math.abs(bedrag),ref:{p:'bank'}});
+      posten.push({datum:d,bron:'Bankbetaling',oms:(bedrag<0?'Betaling — ':'Terugbetaling — ')+(koppelStr||t.omschrijving||''),effect:bedrag,ref:{p:'bank'}});
     }
   });
   (DB.memoriaal||[]).forEach(m=>{

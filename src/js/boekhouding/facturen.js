@@ -554,16 +554,16 @@ function slaRelatiesModalOp(){
   toast('Relaties opgeslagen.','success');
 }
 
-// Betaalstand van een factuur met gekoppelde bankbetalingen, of null als die er niet zijn (creditnota's ook
-// niet). Een afgeboekt betalingsverschil telt mee, zodat het restant gelijk is aan wat er op 1300/2100 openstaat.
+// Betaalstand van een factuur met gekoppelde bankbetalingen, of null als die er niet zijn. Bij een creditnota
+// zijn betaald en restBedrag negatief, net als het totaal. Een afgeboekt betalingsverschil telt mee, zodat het restant gelijk is aan wat er op 1300/2100 openstaat.
 function _betaalstandUitBank(betalingen, totaalIncl, type){
   const totaal = parseFloat(totaalIncl)||0;
-  const richting = type==='verkoop' ? 1 : -1;
-  const betaald = rond(betalingen.reduce((a,t)=>a+Math.max(0, richting*(parseFloat(t.bedrag)||0)), 0));
-  if(totaal<=0 || betaald<0.02) return null;
+  const teken = totaal<0 ? -1 : 1;
+  const betaald = teken*rond(betalingen.reduce((a,t)=>a+Math.max(0, teken*_alsBetaling(t.bedrag, type)), 0));
+  if(!totaal || Math.abs(betaald)<0.02) return null;
   const afgeboekt = betalingen.reduce((a,t)=>a+(parseFloat(t.betalingsverschil)||0), 0);
-  const restBedrag = rond(Math.max(0, totaal - betaald + afgeboekt));
-  return {betaald, restBedrag, status: restBedrag<0.02 ? 'betaald' : 'gedeeltelijk'};
+  const restBedrag = teken*rond(Math.max(0, teken*(totaal - betaald + afgeboekt)));
+  return {betaald, restBedrag, status: Math.abs(restBedrag)<0.02 ? 'betaald' : 'gedeeltelijk'};
 }
 
 // Een uren-/salesfactuur bewaart het adres op twee regels; een invoerveld kan er maar één tonen.
@@ -888,7 +888,7 @@ async function slaFactuurOp(){
   closeModal('modal-factuur');
   // Navigeer EERST zodat de pagina actief is, dan pas renderen
   navTo(savedType);
-  const tegoed = f.betaald ? rond(f.betaald - f.totaalIncl - betalingen.reduce((a,t)=>a+(parseFloat(t.betalingsverschil)||0), 0)) : 0;
+  const tegoed = f.betaald ? Math.sign(f.totaalIncl)*rond(f.betaald - f.totaalIncl - betalingen.reduce((a,t)=>a+(parseFloat(t.betalingsverschil)||0), 0)) : 0;
   if(tegoed>0.02) toast(`Factuur opgeslagen, maar er is ${fmt(tegoed)} meer betaald of afgeboekt dan het nieuwe bedrag. Dat staat nog open als tegoed.`,'warning',9000);
   else toast('Factuur opgeslagen.','success');
 

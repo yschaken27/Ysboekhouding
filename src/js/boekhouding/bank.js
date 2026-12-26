@@ -426,9 +426,9 @@ async function inlineBevestig(tId, totalBedrag){
     if(!selVal){toast('Kies een rekening of factuur.','error');return;}
     const [prefix,id]=selVal.split(':');
     if(prefix==='vk'){
-      const f=DB.verkoop.find(f=>f.id===id); if(!f) return;
+      const f=DB.verkoop.find(f=>f.id===id); if(!f || !_pastBijFactuur(t,f,'verkoop')) return;
       // Bedragvalidatie: banktransactie moet overeenkomen met factuurbedrag (±1 cent marge)
-      const verschilVK = Math.abs(Math.abs(bedrag) - parseFloat(f.totaalIncl||0));
+      const verschilVK = Math.abs(Math.abs(bedrag) - Math.abs(parseFloat(f.totaalIncl)||0));
       if(verschilVK > 0.02){
         const bevestigd = await bevestig(
           `Het bankbedrag (${fmt(Math.abs(bedrag))}) wijkt af van de factuur (${fmt(f.totaalIncl)}).
@@ -442,20 +442,12 @@ Wil je toch koppelen?`,
         if(!bevestigd) return;
       }
       t.gekoppeldAan=f.nummer+' — '+f.klant; t.gekoppeldType='verkoop'; t.status='gekoppeld'; t.factuurId=f.id;
-      if(bedrag>0){
-        const totaal = parseFloat(f.totaalIncl||0);
-        const reedsBetaald = parseFloat(f.betaald||0);
-        const nieuwBetaald = rond(reedsBetaald + Math.abs(bedrag));
-        f.betaald = nieuwBetaald;
-        f.restBedrag = rond(Math.max(0, totaal - nieuwBetaald));
-        f.status = f.restBedrag < 0.02 ? 'betaald' : 'gedeeltelijk';
-      }
       boekBank(t,bedrag); boekFactuurTegenboeking(t,'verkoop','boek');
-      if(bedrag>0) boekBetalingsverschil(t, f, 'verkoop');
+      boekBetalingsverschil(t, f, 'verkoop');
     } else if(prefix==='ik'){
-      const f=DB.inkoop.find(f=>f.id===id); if(!f) return;
+      const f=DB.inkoop.find(f=>f.id===id); if(!f || !_pastBijFactuur(t,f,'inkoop')) return;
       // Bedragvalidatie
-      const verschilIK = Math.abs(Math.abs(bedrag) - parseFloat(f.totaalIncl||0));
+      const verschilIK = Math.abs(Math.abs(bedrag) - Math.abs(parseFloat(f.totaalIncl)||0));
       if(verschilIK > 0.02){
         const bevestigd = await bevestig(
           `Het bankbedrag (${fmt(Math.abs(bedrag))}) wijkt af van de factuur (${fmt(f.totaalIncl)}).
@@ -469,16 +461,8 @@ Wil je toch koppelen?`,
         if(!bevestigd) return;
       }
       t.gekoppeldAan=f.nummer+' — '+f.klant; t.gekoppeldType='inkoop'; t.status='gekoppeld'; t.factuurId=f.id;
-      if(bedrag<0){
-        const totaal = parseFloat(f.totaalIncl||0);
-        const reedsBetaald = parseFloat(f.betaald||0);
-        const nieuwBetaald = rond(reedsBetaald + Math.abs(bedrag));
-        f.betaald = nieuwBetaald;
-        f.restBedrag = rond(Math.max(0, totaal - nieuwBetaald));
-        f.status = f.restBedrag < 0.02 ? 'betaald' : 'gedeeltelijk';
-      }
       boekBank(t,bedrag); boekFactuurTegenboeking(t,'inkoop','boek');
-      if(bedrag<0) boekBetalingsverschil(t, f, 'inkoop');
+      boekBetalingsverschil(t, f, 'inkoop');
     } else {
       const g=DB.grootboek.find(g=>g.id===id); if(!g) return;
       _boekTegenrekening(g, bedrag, btwTarief);
@@ -523,9 +507,9 @@ function boekBetalingsverschil(t, f, factuurType){
   const afgeboekt = eerdere.reduce((a,x)=>a+(parseFloat(x.betalingsverschil)||0), 0);
   Object.assign(f, _betaalstandUitBank([...eerdere, t], totaal, factuurType));
   const betaald = parseFloat(f.betaald)||0; // pas nu lezen: f.betaald kon door eerder bewerken verloren zijn
-  const verschil = rond(betaald - totaal - afgeboekt); // >0 = te veel betaald, <0 = te weinig
+  const verschil = rond(betaald - totaal - afgeboekt); // >0 = te veel betaald, <0 = te weinig (creditnota: omgekeerd)
   if(Math.abs(verschil) < 0.02) return;
-  if(verschil < 0 && Math.abs(verschil) > AFBOEKGRENS_BETALINGSVERSCHIL) return;
+  if(verschil*totaal < 0 && Math.abs(verschil) > AFBOEKGRENS_BETALINGSVERSCHIL) return;
   const rek = DB.grootboek.find(g=>g.nummer==='8900'||g.naam==='Betalingsverschillen');
   const post = factuurType==='verkoop'
     ? (DB.grootboek.find(g=>g.nummer==='1300')||DB.grootboek.find(g=>g.naam.toLowerCase().includes('debiteuren')))
@@ -597,12 +581,23 @@ function boekBank(t, bedrag){
 }
 
 // Pas tegenboeking aan op factuur (debiteuren/crediteuren)
+// Hoeveel een bankbedrag van deze factuur afboekt, met teken: een terugbetaling op een creditnota is negatief,
+// net als het totaal van die creditnota. Geld in telt voor verkoop, geld uit voor inkoop.
+function _alsBetaling(bedrag, fType){ return (fType==='verkoop' ? 1 : -1) * (parseFloat(bedrag)||0); }
+function _pastBijFactuur(t, f, fType){
+  const totaal=parseFloat(f.totaalIncl)||0;
+  if(_alsBetaling(t.bedrag, fType)*totaal > 0) return true;
+  toast(`Dit kan niet: ${fmt(t.bedrag)} is geld ${parseFloat(t.bedrag)>0?'dat binnenkomt':'dat eruit gaat'} en past niet bij deze ${fType==='verkoop'?'verkoop':'inkoop'}${totaal<0?'creditnota':'factuur'}. Is het een terugbetaling? Koppel hem dan aan de creditnota.`,'error',9000);
+  return false;
+}
+function _zelfdeBedrag(t, f, fType, marge){ return Math.abs((parseFloat(f.totaalIncl)||0) - _alsBetaling(t.bedrag, fType)) <= marge; }
+
 function boekFactuurTegenboeking(t, factuurType, actie){
   // Wordt aangeroepen bij KOPPELEN van bankbetaling aan factuur
   // Op dit punt is omzet/kosten al geboekt bij aanmaken factuur
   // Hier boeken we alleen: Bank ↔ Debiteuren/Crediteuren
   const mult = actie==='draai' ? -1 : 1;
-  const bedrag = Math.abs(parseFloat(t.bedrag)||0);
+  const bedrag = _alsBetaling(t.bedrag, factuurType); // met teken: bij een creditnota de andere kant op
 
   if(factuurType==='verkoop'){
     // Debet Bank (al gedaan via boekBank)
@@ -774,9 +769,12 @@ function getSuggestie(t){
   const marge=Math.abs(bedrag)*0.01;
 
   // 1. Factuurmatch op bedrag
-  const factuurArr=isPos?DB.verkoop:DB.inkoop;
-  const factuurMatch=factuurArr.find(f=>f.status!=='betaald'&&Math.abs(Math.abs(parseFloat(f.totaalIncl))-Math.abs(bedrag))<=marge);
-  if(factuurMatch) return {type:'factuur',factuur:factuurMatch,factuurType:isPos?'verkoop':'inkoop'};
+  // Eerst een gewone factuur in deze richting, anders een creditnota van de andere kant (terugbetaling).
+  const zoek=type=>DB[type].find(f=>f.status!=='betaald'&&_zelfdeBedrag(t,f,type,marge));
+  let factuurType=isPos?'verkoop':'inkoop';
+  let factuurMatch=zoek(factuurType);
+  if(!factuurMatch){ factuurType=isPos?'inkoop':'verkoop'; factuurMatch=zoek(factuurType); }
+  if(factuurMatch) return {type:'factuur',factuur:factuurMatch,factuurType};
 
   // 2. Handmatige regels
   const oms=t.omschrijving.toLowerCase();
@@ -806,10 +804,10 @@ function getSuggestie(t){
 async function snelKoppelFactuur(tId, fId, fType){
   const t=DB.transacties.find(t=>t.id===tId); if(!t) return;
   const arr=fType==='verkoop'?DB.verkoop:DB.inkoop;
-  const f=arr.find(f=>f.id===fId); if(!f) return;
+  const f=arr.find(f=>f.id===fId); if(!f || !_pastBijFactuur(t,f,fType)) return;
   // Bedragvalidatie
   const bankBedrag = Math.abs(parseFloat(t.bedrag));
-  const factuurBedrag = parseFloat(f.totaalIncl||0);
+  const factuurBedrag = Math.abs(parseFloat(f.totaalIncl)||0);
   const verschil = Math.abs(bankBedrag - factuurBedrag);
   if(verschil > 0.02){
     const ok = await bevestig(
@@ -826,21 +824,9 @@ Wil je toch koppelen?`,
   t.gekoppeldType=fType;
   t.status='gekoppeld';
   t.factuurId=f.id; // expliciete koppeling — kasstelsel-ratio en terugdraai leunen anders op tekstmatch (audit R4)
-  if(fType==='verkoop'&&parseFloat(t.bedrag)>0){
-    const totaal=parseFloat(f.totaalIncl||0);
-    const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-    f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-    f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-  }
-  if(fType==='inkoop'&&parseFloat(t.bedrag)<0){
-    const totaal=parseFloat(f.totaalIncl||0);
-    const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-    f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-    f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-  }
   boekBank(t, t.bedrag);
   boekFactuurTegenboeking(t, fType, 'boek');
-  if((fType==='verkoop'&&parseFloat(t.bedrag)>0)||(fType==='inkoop'&&parseFloat(t.bedrag)<0)) boekBetalingsverschil(t, f, fType);
+  boekBetalingsverschil(t, f, fType);
   if(!save()) return; updateBankStats();
   toast(`Gekoppeld aan ${f.nummer} — ${f.klant}`,'success');
   renderTransacties(false);
@@ -1194,7 +1180,7 @@ function draaiBoekingTerug(t){
     if(f){
       const totaal = parseFloat(f.totaalIncl)||0;
       Object.assign(f, _betaalstandUitBank(_getBetalingen(f).filter(x=>x!==t), totaal, t.gekoppeldType)
-        || {betaald:0, restBedrag:rond(Math.max(0, totaal)), status:t.gekoppeldType==='verkoop'?'verstuurd':'te betalen'});
+        || {betaald:0, restBedrag:rond(totaal), status:t.gekoppeldType==='verkoop'?'verstuurd':'te betalen'});
     }
   } else if(t.gekoppeldType==='grootboek'){
     // Draai de tegenboeking EXACT terug zoals _boekTegenrekening hem maakte
@@ -1255,8 +1241,8 @@ function openKoppelModal(id){
 
   // AUTO-MATCH: zoek facturen met zelfde bedrag (±1% marge)
   const marge=Math.abs(bedrag)*0.01;
-  const matchesVK=DB.verkoop.filter(f=>f.status!=='betaald'&&Math.abs(Math.abs(parseFloat(f.totaalIncl))-Math.abs(bedrag))<=marge);
-  const matchesIK=DB.inkoop.filter(f=>f.status!=='betaald'&&Math.abs(Math.abs(parseFloat(f.totaalIncl))-Math.abs(bedrag))<=marge);
+  const matchesVK=DB.verkoop.filter(f=>f.status!=='betaald'&&_zelfdeBedrag(t,f,'verkoop',marge));
+  const matchesIK=DB.inkoop.filter(f=>f.status!=='betaald'&&_zelfdeBedrag(t,f,'inkoop',marge));
   const allMatches=[...matchesVK.map(f=>({...f,_mtype:'verkoop'})),...matchesIK.map(f=>({...f,_mtype:'inkoop'}))];
 
   const matchWrap=document.getElementById('koppel-matches-wrap');
@@ -1291,23 +1277,11 @@ function koppelAanMatch(factuurId, type){
   if(!t) return;
   const arr=type==='verkoop'?DB.verkoop:DB.inkoop;
   const f=arr.find(f=>f.id===factuurId);
-  if(!f) return;
+  if(!f || !_pastBijFactuur(t,f,type)) return;
   t.gekoppeldAan=f.nummer+' — '+f.klant;
   t.gekoppeldType=type;
   t.factuurId=f.id; // expliciete koppeling; zonder dit valt _getBetalingen terug op tekstmatch
   t.status='gekoppeld';
-  if(type==='verkoop'&&parseFloat(t.bedrag)>0){
-    const totaal=parseFloat(f.totaalIncl||0);
-    const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-    f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-    f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-  }
-  if(type==='inkoop'&&parseFloat(t.bedrag)<0){
-    const totaal=parseFloat(f.totaalIncl||0);
-    const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-    f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-    f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-  }
   boekBank(t, t.bedrag);
   boekFactuurTegenboeking(t, type, 'boek');
   Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, type));
@@ -1333,28 +1307,18 @@ function bevestigKoppeling(){
   const type=document.getElementById('koppel-type').value;
   if(type==='verkoop'){
     const f=DB.verkoop.find(f=>f.id===document.getElementById('koppel-vk-sel').value);
+    if(f && !_pastBijFactuur(t,f,'verkoop')) return;
     if(f){
       t.gekoppeldAan=f.nummer+' — '+f.klant; t.gekoppeldType='verkoop'; t.factuurId=f.id;
-      if(parseFloat(t.bedrag)>0){
-        const totaal=parseFloat(f.totaalIncl||0);
-        const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-        f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-        f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-      }
       boekBank(t, t.bedrag);
       boekFactuurTegenboeking(t,'verkoop','boek');
       Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, 'verkoop'));
     }
   } else if(type==='inkoop'){
     const f=DB.inkoop.find(f=>f.id===document.getElementById('koppel-ik-sel').value);
+    if(f && !_pastBijFactuur(t,f,'inkoop')) return;
     if(f){
       t.gekoppeldAan=f.nummer+' — '+f.klant; t.gekoppeldType='inkoop'; t.factuurId=f.id;
-      if(parseFloat(t.bedrag)<0){
-        const totaal=parseFloat(f.totaalIncl||0);
-        const nieuwBetaald=rond((parseFloat(f.betaald||0))+Math.abs(parseFloat(t.bedrag)));
-        f.betaald=nieuwBetaald; f.restBedrag=rond(Math.max(0,totaal-nieuwBetaald));
-        f.status=f.restBedrag<0.02?'betaald':'gedeeltelijk';
-      }
       boekBank(t, t.bedrag);
       boekFactuurTegenboeking(t,'inkoop','boek');
       Object.assign(f, _betaalstandUitBank([..._getBetalingen(f).filter(x=>x!==t), t], f.totaalIncl, 'inkoop'));
@@ -1381,11 +1345,11 @@ function openKoppelVanafFactuur(factuurId){
 
   // Zoek ongekoppelde transacties die qua bedrag matchen
   const bedrag = parseFloat(f.totaalIncl||0);
-  const marge = Math.max(bedrag * 0.02, 0.05); // 2% of €0.05
+  const marge = Math.max(Math.abs(bedrag) * 0.02, 0.05); // 2% of €0.05
   const matches = DB.transacties.filter(t=>
     t.status==='ongekoppeld' &&
-    Math.abs(Math.abs(parseFloat(t.bedrag)) - bedrag) <= marge
-  ).sort((a,b)=> Math.abs(Math.abs(parseFloat(a.bedrag))-bedrag) - Math.abs(Math.abs(parseFloat(b.bedrag))-bedrag));
+    _zelfdeBedrag(t, f, 'inkoop', marge)
+  ).sort((a,b)=> Math.abs(_alsBetaling(a.bedrag,'inkoop')-bedrag) - Math.abs(_alsBetaling(b.bedrag,'inkoop')-bedrag));
 
   if(!matches.length){
     // Geen automatische match — open standaard koppel modal met inkoop voorgeselecteerd

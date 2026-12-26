@@ -1545,8 +1545,8 @@ function _zoekBetalingen(factuur){
 // Altijd 1 bij factuurstelsel
 function _getBetaaldRatio(factuur){
   if(!isKasstelsel()) return 1;
-  const totaalIncl = parseFloat(factuur.totaalIncl||0);
-  if(totaalIncl <= 0) return 0;
+  const totaalIncl = Math.abs(parseFloat(factuur.totaalIncl)||0); // ook een creditnota telt mee zodra hij verrekend is
+  if(!totaalIncl) return 0;
   const betalingen = _getBetalingen(factuur);
   // Handmatig op betaald gezet zonder bankkoppeling: telt volledig mee
   if(!betalingen.length) return factuur.status==='betaald' ? 1 : 0;
