@@ -130,12 +130,18 @@ demo-account met fictief bedrijf (Apple 2.1), screenshots, iconen, launch screen
 Nagelopen op 26 dec 2026. Tussen haakjes staat het nummer van de regel. Kijk vóór fase 9 of er een nieuwere versie is.
 Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
 
-**Eerst beslissen, vóór fase 3**
-- [ ] Op wiens naam komt de app? Voor financiële diensten en gevoelige gegevens wil Apple een rechtspersoon als
-      aanbieder, geen particulier (5.1.1 ix). Uitzoeken of dat voor een boekhoud-app geldt en welk account past bij de
-      rechtsvorm van de eigenaar.
-- [ ] Openbaar in de App Store of alleen voor eigen klanten? Apple raadt de winkel af voor een heel kleine kring.
-      Uitzoeken: niet-vermelde app (alleen via een link) of verspreiding via Apple Business.
+**Besloten door de eigenaar (26 dec 2026)**
+- [x] **Alleen via een link te vinden** ("unlisted app"): niet in zoekresultaten of categorieën. De app gaat wel gewoon
+      langs App Review en moet af zijn, geen bèta. Aanvragen: in de reviewnotities melden en het formulier van Apple
+      invullen. Iedereen met de link kan installeren, dus de inlog en de toegang per bedrijf blijven de echte beveiliging.
+- [x] **Rechtsvorm: eenmanszaak.** Apple schrijft een eenmanszaak in als persoon ("individual"): geen D-U-N-S-nummer, en
+      de wettelijke naam van de eigenaar staat als verkoper bij de app. Kosten: 99 dollar per jaar.
+
+**Nog uitzoeken, vóór fase 3**
+- [ ] Apple wil bij financiële diensten en gevoelige gegevens een rechtspersoon als aanbieder (5.1.1 ix); een eenmanszaak
+      is dat niet. Vooraf bij Apple navragen of een app waarin klanten hun eigen administratie zien daaronder valt.
+      De app doet geen betalingen, leningen of beleggingen: zet dat ook in de reviewnotities.
+- [ ] Google Play: welk account past bij een eenmanszaak, en kan de app daar ook alleen via een link?
 
 **Inloggen en account (fase 4)**
 - [ ] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v).
