@@ -40,6 +40,7 @@ Je oordeelt op bewijs uit de code, niet op wat een document belooft.
 ## Vaste eisen: klaar voor de App Store en Google Play (vóór fase 9)
 - Account verwijderen in de app; privacybeleid en supportpagina online.
 - App Privacy (Apple) en Data safety (Google) ingevuld; demo-account met een verzonnen bedrijf.
+- Alle punten onder "Eisen van Apple" in `docs/app-roadmap.md` nagekeken (de eerste twee al vóór fase 3).
 - App Check aan; budgetalarm; verwerkersovereenkomst en datalocatie nagekeken.
 - Getest op een echte iPhone en Android, ook zonder internet; cijfers gelijk aan de desktop.
 

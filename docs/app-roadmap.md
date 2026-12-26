@@ -126,6 +126,44 @@ demo-account met fictief bedrijf (Apple 2.1), screenshots, iconen, launch screen
 
 **Totaal:** ± 50–75 werkdagen + wachttijd van de stores.
 
+## Eisen van Apple (App Review Guidelines, versie 16 oktober 2026)
+Nagelopen op 26 dec 2026. Tussen haakjes staat het nummer van de regel. Kijk vóór fase 9 of er een nieuwere versie is.
+Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
+
+**Eerst beslissen, vóór fase 3**
+- [ ] Op wiens naam komt de app? Voor financiële diensten en gevoelige gegevens wil Apple een rechtspersoon als
+      aanbieder, geen particulier (5.1.1 ix). Uitzoeken of dat voor een boekhoud-app geldt en welk account past bij de
+      rechtsvorm van de eigenaar.
+- [ ] Openbaar in de App Store of alleen voor eigen klanten? Apple raadt de winkel af voor een heel kleine kring.
+      Uitzoeken: niet-vermelde app (alleen via een link) of verspreiding via Apple Business.
+
+**Inloggen en account (fase 4)**
+- [ ] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v).
+- [ ] Alleen ons eigen e-mailadres + wachtwoord. Komt er ooit inloggen met Google bij, dan is ook een
+      privacyvriendelijke tweede keuze nodig, zoals Inloggen met Apple (4.8).
+- [ ] Privacybeleid en contactgegevens makkelijk te vinden in de app, niet alleen in de winkel (5.1.1 i, 1.5).
+
+**Schermen en modules (fase 5 en 6)**
+- [ ] Een echte app, geen verpakte website (4.2). Daarom Expo met eigen schermen.
+- [ ] Geen prijzen, betaalknoppen of "neem een abonnement" in de app: klanten betalen de boekhouder erbuiten (3.1.1,
+      3.1.3). Leg in de reviewnotities uit hoe het verdienmodel werkt.
+- [ ] Camera pas vragen bij het maken van een bon, met een duidelijke reden. Voor foto's de systeemkiezer, geen toegang
+      tot alle foto's. Zonder camera moet een bestand kiezen ook kunnen, ook uit Bestanden/iCloud (5.1.1 ii-iv, 2.5.15).
+- [ ] Meldingen: de app werkt ook zonder, geen bedragen of klantnamen in de tekst, geen reclame (4.5.4).
+- [ ] Updates buiten de winkel om (EAS Update) alleen voor kleine reparaties, nooit voor nieuwe functies (2.5.2).
+
+**Testen (fase 7 en 8)**
+- [ ] Getest op een echte iPhone, werkt ook op iPad en op een netwerk met alleen IPv6 (2.1, 2.4.1, 2.5.5).
+
+**Indienen (fase 9)**
+- [ ] Privacybeleid noemt welke gegevens we bewaren, waarom, hoe lang, hoe je verwijdering vraagt en dat Google
+      Firebase ze voor ons opslaat (5.1.1 i, 5.1.2 i).
+- [ ] Demo-account met verzonnen bedrijf, bevestigd e-mailadres en alle modules aan; de server staat aan en App Check
+      houdt de beoordelaar niet tegen (2.1).
+- [ ] Reviewnotities: uitleg per module, en dat een klant alleen ziet wat de boekhouder aanzet (2.3.1, 2.5.19).
+- [ ] Naam maximaal 30 tekens, screenshots van de app in gebruik met verzonnen gegevens, geen verwijzing naar Android,
+      leeftijdsvragen eerlijk ingevuld (2.3.3, 2.3.6, 2.3.7, 2.3.9, 2.3.10).
+
 ## Bestandsstructuur
 
 ```
