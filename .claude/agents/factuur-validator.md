@@ -1,6 +1,6 @@
 ---
 name: factuur-validator
-description: Controleert of de factuurdocumenten (bouwFactuurHtml in facturen.js, gebruikt door toonVerkoopFactuur, maakUrenFactuur en maakSalesFactuur) voldoen aan alle Nederlandse wettelijke vereisten (Wet OB 1968, art. 35a). Checkt leveranciersgegevens, klantgegevens, factuurnummer, datums, BTW-blok en betalingsinstructie. Wordt automatisch aangeroepen na een edit aan facturen.js of kassier.js.
+description: Controleert of de factuurdocumenten (bouwFactuurHtml in facturen.js, gebruikt door toonVerkoopFactuur, maakUrenFactuur en maakSalesFactuur) voldoen aan alle Nederlandse wettelijke vereisten (Wet OB 1968, art. 35a). Checkt leveranciersgegevens, klantgegevens, factuurnummer, datums, BTW-blok en betalingsinstructie. Aanroepen na een wijziging aan facturen.js of kassier.js.
 tools: Read, Grep
 model: sonnet
 ---

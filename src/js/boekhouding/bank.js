@@ -518,11 +518,11 @@ function boekBetalingsverschil(t, f, factuurType){
   // Te veel betaald wordt altijd afgeboekt (anders blijft de post scheef hangen);
   // te weinig alleen onder de afboekgrens — daarboven is het een deelbetaling.
   const totaal = parseFloat(f.totaalIncl)||0;
-  const betaald = parseFloat(f.betaald)||0;
   // Wat bij een eerdere betaling al is afgeboekt niet nog eens boeken; de stand volgt uit alle betalingen samen.
   const eerdere = _getBetalingen(f).filter(x=>x!==t);
   const afgeboekt = eerdere.reduce((a,x)=>a+(parseFloat(x.betalingsverschil)||0), 0);
   Object.assign(f, _betaalstandUitBank([...eerdere, t], totaal, factuurType));
+  const betaald = parseFloat(f.betaald)||0; // pas nu lezen: f.betaald kon door eerder bewerken verloren zijn
   const verschil = rond(betaald - totaal - afgeboekt); // >0 = te veel betaald, <0 = te weinig
   if(Math.abs(verschil) < 0.02) return;
   if(verschil < 0 && Math.abs(verschil) > AFBOEKGRENS_BETALINGSVERSCHIL) return;

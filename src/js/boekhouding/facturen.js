@@ -933,7 +933,8 @@ function zetBonVerwerkt(bonId){
 }
 // Mislukt dit, dan blijft de bon op "nieuw" staan; f.bonId voorkomt dat hij nog eens geboekt wordt.
 function meldBonnenVerwerkt(bedrijf){
-  const klaar = _bonnenGeboekt.filter(b=>b.bedrijf===bedrijf);
+  // Alleen als de factuur er nog is: hij kan vóór de bevestigde save alweer verwijderd zijn.
+  const klaar = _bonnenGeboekt.filter(b=>b.bedrijf===bedrijf && bedrijf===huidigBedrijf && DB.inkoop.some(f=>f.bonId===b.bonId));
   _bonnenGeboekt = _bonnenGeboekt.filter(b=>b.bedrijf!==bedrijf);
   klaar.forEach(({bonId})=>fbAanroep(fb=>fb.updateUploadStatus(bedrijf, bonId, 'verwerkt'))
     .then(()=>{

@@ -389,8 +389,8 @@ rapportbedragen): test hem ook echt met voorbeelddata, oud vs nieuw.
 
 ### 7. Sessie altijd starten vanuit de juiste map
 Open Claude Code altijd met `Ysboekhouding/` als werkmap, niet de bovenliggende map.
-De hooks in `.claude/settings.json` (automatische agent-checks na elke edit: js-checker, css-checker, html-checker, factuur-validator, firebase-checker, boekhoud-checker, sync-checker — per bestandstype) zijn alleen actief als de CWD exact `Ysboekhouding/` is.
-Start je vanuit de parent-map, dan vuren de hooks niet en worden wijzigingen niet automatisch gecheckt.
+De agents uit `.claude/agents/` horen bij die map. Er zijn bewust geen automatische agent-hooks meer (dec 2026): die
+startten bij elke losse edit meerdere agents en kostten veel tokens. De hoofdsessie start ze zelf, zie #5.
 
 ### 8. `verrijkActieveKassier()` — altijd `.email` als lookup-sleutel, nooit `.naam`
 Na de eerste aanroep van `verrijkActieveKassier()` is `_actieveKassier.naam` de weergavenaam (bijv. "Jan"), NIET het e-mailadres. Elke volgende lookup op `.naam` zoekt dan op "Jan" in `DB.kassiers`, vindt niets, en retourneert `false` → module-wijzigingen propageren nooit naar de ingelogde kassier op andere apparaten of browsers.
