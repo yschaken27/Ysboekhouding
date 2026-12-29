@@ -55,6 +55,7 @@ instructies in `.claude/agents/js-checker.md` (Check 1-5) en `.claude/agents/css
 | Overige `.js` | js-checker |
 | `.css` | css-checker |
 | `.html` | html-checker |
+| App-repo `ys-boekhouding-app`: schermen, `app.config.ts`, `package.json`, teksten | apple-checker (met het pad en de diff) |
 
 De hoofdsessie start deze agents (parallel waar mogelijk); niet code-check zelf.
 Zuinig met tokens: is er niets in de bestanden van een agent gewijzigd, start hem dan niet. Start hem één keer, als de
