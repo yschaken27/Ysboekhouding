@@ -436,9 +436,13 @@
       const docs = JSON.parse(docsJson);
       Object.entries(docs).forEach(([id, inhoud])=>batch.set(map.doc(id), {...inhoud, bijgewerktOp}));
       // Een jaar zonder boekingen (bv. na een verbeterde datum) mag niet met oude cijfers blijven staan.
+      // Alleen jaardocumenten: 'ingaves' is van de server (firebase/functions/ingaves.js).
       if(docs.actueel){
-        const houden = ['actueel', ...docs.actueel.jaren.map(String)];
-        (await map.get()).docs.filter(d=>!houden.includes(d.id)).forEach(d=>batch.delete(d.ref));
+        const houden = docs.actueel.jaren.map(String);
+        (await map.get()).docs.filter(d=>{
+          const jaar = /^(?:facturen-)?(\d{4})$/.exec(d.id)?.[1];
+          return jaar && !houden.includes(jaar);
+        }).forEach(d=>batch.delete(d.ref));
       }
       await batch.commit();
     },

@@ -778,15 +778,12 @@ function renderMobDashboard(){
     if(heeftUren){
       // Gezamenlijk dashboard: álle uren van het bedrijf, niet alleen die van
       // de ingelogde kassier — iedereen met toegang ziet hetzelfde beeld.
-      const alleUren = (DB.uren||[]).filter(u=>!isSalesIngave(u) && inMaand(u.datum));
-      const urenOmzetExcl = alleUren.reduce((s,u)=>s+(parseFloat(u.bedrag)||0),0);
-      const btwFactor = DB.profiel?.urenZonderBtw ? 0 : 0.21;
-      const urenOmzetIncl = Math.round(urenOmzetExcl * (1 + btwFactor) * 100) / 100;
-      const totaalUren = alleUren.reduce((s,u)=>s+(parseFloat(u.uren)||0),0);
-      set('mob-uren-omzet', fmt(urenOmzetExcl));
-      set('mob-uren-omzet-incl', fmt(urenOmzetIncl));
-      set('mob-uren-ingediend', alleUren.filter(u=>u.status==='ingediend').length);
-      set('mob-uren-goedgekeurd', alleUren.filter(u=>u.status==='goedgekeurd').length);
+      const t = Rekenregels.urenTotaal((DB.uren||[]).filter(u=>inMaand(u.datum)), !!DB.profiel?.urenZonderBtw);
+      const totaalUren = t.uren + t.dagen;
+      set('mob-uren-omzet', fmt(t.excl));
+      set('mob-uren-omzet-incl', fmt(t.incl));
+      set('mob-uren-ingediend', t.ingediend);
+      set('mob-uren-goedgekeurd', t.goedgekeurd);
       set('mob-uren-totaal', totaalUren % 1 === 0 ? totaalUren+'u' : totaalUren.toFixed(1)+'u');
     }
   }

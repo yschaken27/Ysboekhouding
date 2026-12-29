@@ -294,14 +294,8 @@ function _leesToeslag(prefix){
   const pct = parseDecimaalInvoer(document.getElementById(prefix+'-toeslag-pct')?.value);
   return (pct > 0 && pct !== 100) ? pct : 0;
 }
-function toeslagTarief(basis, pct){
-  return pct > 0 ? rond((parseFloat(basis)||0) * pct / 100) : (parseFloat(basis)||0);
-}
-function toeslagLabel(label, pct){
-  if(!(pct > 0)) return label;
-  const getal = n => String(Math.round(n*100)/100).replace('.',',');
-  return pct > 100 ? `${label} + ${getal(pct-100)}% toeslag` : `${label} (${getal(pct)}% tarief)`;
-}
+// De server rekent met hetzelfde bestand: firebase/functions/rekenregels.js.
+const { toeslagTarief, toeslagLabel, urenBedrag } = Rekenregels;
 // Vinkje aan/uit: veld tonen, voorvullen met 150 en het bedrag herberekenen.
 function toggleToeslag(prefix){
   const aan = !!document.getElementById(prefix+'-toeslag-aan')?.checked;
@@ -375,8 +369,7 @@ function mobUrenHerbereken(){
   const el = document.getElementById('mob-uren-bedrag-val');
   if(!el) return;
   if(!g || !aantal){ el.textContent = '—'; return; }
-  const bedrag = aantal * (g.tarief.bedrag || 0);
-  el.textContent = fmt(rond(bedrag));
+  el.textContent = fmt(urenBedrag(aantal, g.tarief.bedrag));
 }
 
 async function mobSlaUrenOp(){
@@ -712,7 +705,7 @@ function eigenaarUrenHerbereken(){
     ? parseDecimaalInvoer(document.getElementById('eu-eigen-tarief')?.value)
     : (tarief.tariefBedrag||0);
   const perEenheid = toeslagTarief(basis, _leesToeslag('eu'));
-  const bedrag = Math.round(uren * perEenheid * 100) / 100;
+  const bedrag = urenBedrag(uren, perEenheid);
   const el = document.getElementById('eu-bedrag-preview');
   if(el) el.textContent = '€ ' + bedrag.toFixed(2).replace('.',',');
   // Aantal-label volgt de eenheid van de gekozen opdrachtgever
@@ -772,7 +765,7 @@ async function eigenaarVoegUrenToe(){
     tariefLabel  = toeslagLabel(basisLabel, toeslagPct);
   }
 
-  const bedrag = Math.round(uren * tariefBedrag * 100) / 100;
+  const bedrag = urenBedrag(uren, tariefBedrag);
   const eenheid = tarief.eenheid === 'dag' ? 'dag' : 'uur';
   // Uren gaan alleen via de losse cloud-write, niet via save() — offline zou de
   // wijziging bij de volgende snapshot verdwijnen. Dus eerst online controleren.

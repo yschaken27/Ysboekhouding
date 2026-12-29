@@ -4,10 +4,10 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
 const { leesId, leesDatum, eisGast, kassierNaam } = require('./hulp');
+const { rond, toeslagTarief, toeslagLabel, urenBedrag } = require('./rekenregels');
 
 const fout = tekst => new HttpsError('invalid-argument', tekst);
 const kanNiet = tekst => new HttpsError('failed-precondition', tekst);
-const rond = n => Math.round(n * 100) / 100;
 
 // Het id komt van de telefoon: na een weggevallen verbinding levert opnieuw versturen dan geen dubbele
 // ingave op. Streng, want de schermen zetten het in een onclick (zelfde vorm als uid() in state.js).
@@ -46,7 +46,6 @@ function zoekOpdrachtgever(main, naam) {
   return gevonden;
 }
 
-// Zelfde labels en afronding als toeslagLabel() / toeslagTarief() in src/js/klant/kassier.js.
 function berekenUren(main, u) {
   const o = zoekOpdrachtgever(main, u.opdrachtgever);
   const eenheid = o.eenheid === 'dag' ? 'dag' : 'uur';
@@ -65,16 +64,11 @@ function berekenUren(main, u) {
     throw kanNiet('Het tarief van deze opdrachtgever is gewijzigd. Open de app opnieuw en controleer het bedrag.');
   }
 
-  let tariefLabel = basisLabel, tariefBedrag = basisTarief;
-  if (u.toeslagPct) {
-    const getal = n => String(rond(n)).replace('.', ',');
-    tariefBedrag = rond(basisTarief * u.toeslagPct / 100);
-    tariefLabel = u.toeslagPct > 100
-      ? `${basisLabel} + ${getal(u.toeslagPct - 100)}% toeslag` : `${basisLabel} (${getal(u.toeslagPct)}% tarief)`;
-  }
+  const tariefBedrag = toeslagTarief(basisTarief, u.toeslagPct);
+  const tariefLabel = toeslagLabel(basisLabel, u.toeslagPct);
   return {
     datum: u.datum, opdrachtgever: o.naam, eenheid, tariefLabel, tariefBedrag,
-    uren: u.aantal, bedrag: rond(u.aantal * tariefBedrag), notitie: u.notitie,
+    uren: u.aantal, bedrag: urenBedrag(u.aantal, tariefBedrag), notitie: u.notitie,
     ...(u.toeslagPct && { toeslagPct: u.toeslagPct, basisTarief, basisLabel }),
   };
 }

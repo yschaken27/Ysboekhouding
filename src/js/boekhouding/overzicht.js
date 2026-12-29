@@ -1,6 +1,7 @@
 // ===== OVERZICHT VOOR DE KLANT-APP (fase 2, docs/app-roadmap.md) =====
 // De klant-app rekent niets zelf uit: de desktop van de eigenaar zet de uitkomsten klaar in
-// bedrijven/{b}/overzicht. Eén document per jaar, plus 'actueel' met de stand van nu. Alles komt uit
+// bedrijven/{b}/overzicht. Per jaar de cijfers en de verkoopfacturen ('facturen-{jaar}'), plus 'actueel' met de
+// stand van nu. Ingediende uren en kassalijsten telt de server op ('ingaves', firebase/functions/ingaves.js). Alles komt uit
 // dezelfde berekeningen als de rapporten (#32); reken hier nooit zelf omzet, kosten of BTW uit.
 // Afgeleide gegevens: buiten save() en DB, en mislukken mag het opslaan nooit raken.
 
@@ -35,7 +36,9 @@ function _bouwOverzichtDocs(){
 
   jaren.forEach(jaar=>{
     const perKlant = {};
-    DB.verkoop.filter(f=>_parseDatum(f.datum)?.jaar===jaar).forEach(f=>{
+    const verkoop = DB.verkoop.filter(f=>_parseDatum(f.datum)?.jaar===jaar);
+    docs['facturen-'+jaar] = _facturenVoorApp(verkoop);
+    verkoop.forEach(f=>{
       const naam = f.klant||'Onbekend';
       perKlant[naam] = (perKlant[naam]||0) + (parseFloat(f.totaalExcl)||0);
     });
@@ -55,6 +58,19 @@ function _bouwOverzichtDocs(){
   return docs;
 }
 
+// Verkoopfacturen zoals ze op het factuurdocument staan (zelfde berekening), voor 'facturen-{jaar}'.
+// Firestore kent geen lijst in een lijst: daarom is elke rij een object met cellen.
+function _facturenVoorApp(verkoop){
+  const p = DB.profiel || {};
+  const afzender = Object.fromEntries(['straat','postcode','stad','kvk','btw','iban'].map(k=>[k, p[k]||'']));
+  const facturen = verkoop.map(f=>{
+    const { bedrijf, rijen, ...g } = verkoopFactuurGegevens(f);
+    return { ...g, id:f.id, datum:f.datum||'', vervaldatum:f.vervaldatum||'', status:f.status||'', betaaldOp:f.betaaldOp||'',
+      klantNaam:g.klantNaam||'', factuurNr:g.factuurNr||'', klantRegels:g.klantRegels.filter(r=>r.trim()), rijen:rijen.map(cellen=>({ cellen })) };
+  }).sort((a,b)=>b.datum.localeCompare(a.datum));
+  return { afzender:{ naam:p.naam||huidigBedrijf, ...afzender }, facturen };
+}
+
 let _overzichtGeschreven = {}; // '<bedrijf>/<document>' → laatst geschreven inhoud (JSON)
 let _overzichtTimer = null;
 let _overzichtKeten = Promise.resolve(); // writes na elkaar: een trage oude mag nooit over een nieuwe heen
@@ -72,6 +88,12 @@ function werkOverzichtBij(bedrijf){
     });
     const nieuw = Object.entries(docs)
       .map(([id,inhoud])=>[bedrijf+'/'+id, id, JSON.stringify(inhoud)])
+      .filter(([,id,json])=>{
+        // Firestore weigert documenten boven 1 MB, en dan mislukt ook de rest.
+        const past = new Blob([json]).size < 900000;
+        if(!past) console.warn('[overzicht] te groot, overgeslagen:', id);
+        return past;
+      })
       .filter(([sleutel,,json])=>_overzichtGeschreven[sleutel]!==json);
     if(!nieuw.length) return;
     nieuw.forEach(([sleutel,,json])=>{ _overzichtGeschreven[sleutel] = json; });

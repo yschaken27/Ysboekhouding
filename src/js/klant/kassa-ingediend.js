@@ -25,11 +25,8 @@ function luisterKassaIngediend(bedrijf){
 // Ruwe invoer → volledige kassalijst. De BTW volgt uit het tarief van het bedrijf; is dat niet
 // ingesteld, dan blijft btwTarief null en weigert keurKassaGoed().
 function _kassalijstUitInzending(m){
-  const pct = parseInt(DB.profiel?.btwStandaard);
-  const tarief = isNaN(pct) ? null : pct;
-  const incl = rond(m.eindsaldo - m.beginsaldo);
-  const excl = rond(incl / (1 + (tarief||0)/100));
-  return { ...m, status:'ingediend', totaalOmzet:excl, totaalOmzetIncl:incl, omzetBtw:rond(incl-excl), btwTarief:tarief };
+  const { excl, btw, incl, btwTarief } = Rekenregels.kassaBedragen(m.beginsaldo, m.eindsaldo, DB.profiel?.btwStandaard);
+  return { ...m, status:'ingediend', totaalOmzet:excl, totaalOmzetIncl:incl, omzetBtw:btw, btwTarief };
 }
 
 function alleKassalijsten(){

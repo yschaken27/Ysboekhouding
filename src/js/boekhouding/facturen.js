@@ -1356,6 +1356,11 @@ async function toonVerkoopFactuur(id){
 // openen. Gedeeld door toonVerkoopFactuur() (eigenaar) en mobToonFactuur()
 // (kassier, activa.js), zodat beide exact dezelfde factuur laten zien.
 function bouwVerkoopFactuurDocument(f){
+  return bouwFactuurHtml({ ...verkoopFactuurGegevens(f), p: DB.profiel || {} });
+}
+
+// Alles wat op de verkoopfactuur staat, uitgerekend en opgemaakt. Ook voor de klant-app (overzicht.js).
+function verkoopFactuurGegevens(f){
   const p = DB.profiel || {};
   const bedrijf = p.naam || huidigBedrijf;
   const dFmt = d => d ? new Date(d).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'}) : '—';
@@ -1373,8 +1378,8 @@ function bouwVerkoopFactuurDocument(f){
     .map(pct=>({label:`BTW ${pct}%`, bedrag:perTarief[pct]}));
 
   const btwBedrag = parseFloat(f.btwBedrag)||0;
-  return bouwFactuurHtml({
-    bedrijf, p,
+  return {
+    bedrijf,
     klantNaam: f.klant,
     klantRegels: [ ...String(f.adres||'').split('\n'),
                    f.kvk?'KvK: '+f.kvk:'', f.btwnr?'BTW: '+f.btwnr:'' ],
@@ -1398,7 +1403,7 @@ function bouwVerkoopFactuurDocument(f){
     // moet het tarief zichtbaar blijven, dus dan gewoon het normale BTW-blok.
     zonderBtw: !!p.urenZonderBtw && Math.abs(btwBedrag) < 0.005,
     notities: f.notities||''
-  });
+  };
 }
 
 // Betalingstermijn in dagen uit de twee datums; valt terug op de standaardtekst
