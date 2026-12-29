@@ -271,7 +271,7 @@ function setBTW(tId, tarief, auto){
   const t=DB.transacties.find(t=>t.id===tId);
   if(t){
     const bedrag=Math.abs(parseFloat(t.bedrag));
-    const btwBedrag=tarief>0?bedrag-(bedrag/((100+tarief)/100)):0;
+    const btwBedrag=bedrag-Rekenregels.exclUitIncl(bedrag, tarief);
     const el=document.getElementById(`iw-btw-bedrag-${tId}`);
     if(el) el.textContent=tarief>0?`BTW: ${fmt(btwBedrag)}`:'';
   }
@@ -351,7 +351,7 @@ function setSplitsBTW(rowId, tarief, auto){
   // Bereken BTW bedrag
   const inp=row.querySelector('input[type="number"]');
   const bedrag=parseFloat(inp?.value)||0;
-  const btwBedrag=tarief>0?bedrag-(bedrag/((100+tarief)/100)):0;
+  const btwBedrag=bedrag-Rekenregels.exclUitIncl(bedrag, tarief);
   const label=row.querySelector('.splits-btw-bedrag');
   if(label) label.textContent=tarief>0?`BTW: ${fmt(btwBedrag)}`:'';
 }
@@ -369,7 +369,7 @@ function herbereken(tId){
     const tarief=parseInt(r.dataset.btwTarief||0);
     if(tarief>0){
       const bedrag=parseFloat(inp?.value)||0;
-      const btwBedrag=bedrag-(bedrag/((100+tarief)/100));
+      const btwBedrag=bedrag-Rekenregels.exclUitIncl(bedrag, tarief);
       const label=r.querySelector('.splits-btw-bedrag');
       if(label) label.textContent=`BTW: ${fmt(btwBedrag)}`;
     }
@@ -476,7 +476,7 @@ Wil je toch koppelen?`,
           const fakeFactuur={id:t.id,datum:t.datum,klant:t.omschrijving,
             nummer:'BANK-'+t.id.slice(-6),
             // Aanschafwaarde EXCL. BTW — het bankbedrag is incl. (audit R7)
-            totaalExcl:rond(btwTarief>0?Math.abs(bedrag)/((100+btwTarief)/100):Math.abs(bedrag)),
+            totaalExcl:rond(Rekenregels.exclUitIncl(Math.abs(bedrag), btwTarief)),
             regels:[{omschrijving:t.omschrijving}]};
           // Pas na een geslaagde save() vragen: bij een balansfout is de koppeling teruggedraaid.
           deprVraag=()=>openDeprVraagModal(fakeFactuur,g);
@@ -560,7 +560,7 @@ function _boekTegenrekening(g, bedrag, btwTarief, mult){
   btwTarief = parseFloat(btwTarief)||0;
   mult = (mult===-1) ? -1 : 1;
   const creditNorm = x => ['omzet','passiva','eigen_vermogen'].includes(x.type);
-  const exclSigned = rond(btwTarief>0 ? bedrag/((100+btwTarief)/100) : bedrag);
+  const exclSigned = rond(Rekenregels.exclUitIncl(bedrag, btwTarief));
   const btwSigned  = rond(bedrag - exclSigned);
   g.saldo = saldoPlus(g.saldo, mult*(creditNorm(g) ? exclSigned : -exclSigned));
   if(btwTarief>0 && Math.abs(btwSigned) > 0.001){
@@ -863,7 +863,7 @@ function snelKoppelGB(tId, gId, suggestie){
         nummer:'BANK-'+t.id.slice(-6),
         // Aanschafwaarde EXCL. BTW — het bankbedrag is incl.; het volle bedrag
         // gaf een afschrijvingsschema over de BTW heen (audit R7)
-        totaalExcl:rond(btwTarief>0?Math.abs(bedrag)/((100+btwTarief)/100):Math.abs(bedrag)),
+        totaalExcl:rond(Rekenregels.exclUitIncl(Math.abs(bedrag), btwTarief)),
         regels:[{omschrijving:t.omschrijving}]};
       setTimeout(()=>openDeprVraagModal(fakeFactuur,g),400);
     }

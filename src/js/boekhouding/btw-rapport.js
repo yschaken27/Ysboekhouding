@@ -378,11 +378,11 @@ function _factuurBoekRegels(f, fallbackType){
   const regels = Array.isArray(f.regels) ? f.regels : [];
   const totExcl = parseFloat(f.totaalExcl||0);
   const fallback = DB.grootboek.find(g=>g.type===fallbackType);
-  const regelSom = regels.reduce((a,r)=>a+(parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0),0);
+  const regelSom = regels.reduce((a,r)=>a+Rekenregels.regelBedrag(r),0);
   if(regels.length && Math.abs(regelSom - totExcl) < 0.02){
     const uit = regels.map(r=>{
       const rek = (r.gbId ? DB.grootboek.find(g=>g.id===r.gbId) : null) || fallback;
-      return { gbId: rek?.id || null, excl: (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0), r };
+      return { gbId: rek?.id || null, excl: Rekenregels.regelBedrag(r), r };
     });
     uit[uit.length-1].excl += totExcl - regelSom;
     return uit;
@@ -673,7 +673,7 @@ function _bankGbDelen(t){
 function _bankExclSigned(d){
   const bedrag = parseFloat(d.bedrag)||0;
   const tarief = parseFloat(d.btwTarief)||0;
-  return rond(tarief>0 ? bedrag/((100+tarief)/100) : bedrag);
+  return rond(Rekenregels.exclUitIncl(bedrag, tarief));
 }
 
 // Grootboekrekening van zo'n deelboeking: bij voorkeur via gbId (nieuw),
@@ -972,7 +972,7 @@ function bouwGrootboekkaart(gbId){
     const koppelStr = typeof t.gekoppeldAan==='string' ? t.gekoppeldAan : '';
     if(t.gekoppeldType==='grootboek' && (t.tegenrekeningId===g.id || koppelStr.startsWith(nr+' — '))){
       const tarief = parseFloat(t.btwTarief)||0;
-      const excl = tarief>0 ? rond(bedrag/((100+tarief)/100)) : bedrag; // excl. BTW als tarief bekend
+      const excl = tarief>0 ? rond(Rekenregels.exclUitIncl(bedrag, tarief)) : bedrag; // excl. BTW als tarief bekend
       const eff = creditNorm ? excl : -excl;
       if(Math.abs(eff)>0.005) posten.push({datum:d,bron:'Bankkoppeling',oms:t.omschrijving||'',effect:eff,ref:{p:'bank'}});
     }
@@ -1496,11 +1496,11 @@ function berekenBtwPeriode(jaar, maanden){
     const regels = f.regels||[];
     if(regels.length){
       regels.forEach(r=>{
-        const exclVolledig=(parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+        const exclVolledig=Rekenregels.regelBedrag(r);
         const excl = exclVolledig * ratio;
         const pct=parseInt(r.btw||f.btwTarief||21);
-        if(pct===21){ gs1a+=excl; btw1a+=Math.round(excl*21)/100; }
-        else if(pct===9){ gs1b+=excl; btw1b+=Math.round(excl*9)/100; }
+        if(pct===21){ gs1a+=excl; btw1a+=Rekenregels.btwOver(excl, 21); }
+        else if(pct===9){ gs1b+=excl; btw1b+=Rekenregels.btwOver(excl, 9); }
         else if(pct===0){ gs1d+=excl; }
       });
     } else {
@@ -1508,8 +1508,8 @@ function berekenBtwPeriode(jaar, maanden){
       // anders ontbreekt deze omzet in de aangifte terwijl 1510 de BTW wél bevat.
       const excl = (parseFloat(f.totaalExcl)||0) * ratio;
       const pct = _factuurBtwPct(f);
-      if(pct===21){ gs1a+=excl; btw1a+=Math.round(excl*21)/100; }
-      else if(pct===9){ gs1b+=excl; btw1b+=Math.round(excl*9)/100; }
+      if(pct===21){ gs1a+=excl; btw1a+=Rekenregels.btwOver(excl, 21); }
+      else if(pct===9){ gs1b+=excl; btw1b+=Rekenregels.btwOver(excl, 9); }
       else { gs1d+=excl; }
     }
   });
@@ -1525,12 +1525,12 @@ function berekenBtwPeriode(jaar, maanden){
     const regels = f.regels||[];
     if(regels.length){
       regels.forEach(r=>{
-        const exclVolledig=(parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+        const exclVolledig=Rekenregels.regelBedrag(r);
         const exclBetaald = exclVolledig * ratio;
         const pct=parseInt(r.btw||f.btwTarief||21);
         if(pct>0){
           gs5b += exclBetaald;
-          btw5b += Math.round(exclBetaald * pct) / 100; // correct: ratio al verwerkt in exclBetaald
+          btw5b += Rekenregels.btwOver(exclBetaald, pct); // correct: ratio al verwerkt in exclBetaald
         }
       });
     } else {
@@ -1539,7 +1539,7 @@ function berekenBtwPeriode(jaar, maanden){
       const pct = _factuurBtwPct(f);
       if(pct>0){
         gs5b += exclBetaald;
-        btw5b += Math.round(exclBetaald * pct) / 100;
+        btw5b += Rekenregels.btwOver(exclBetaald, pct);
       }
     }
   });
@@ -1567,7 +1567,7 @@ function berekenBtwPeriode(jaar, maanden){
       const tarief = parseFloat(d.btwTarief)||0;
       if(!bedrag) return;
       const abs = Math.abs(bedrag);
-      const excl = tarief>0 ? abs/((100+tarief)/100) : abs;
+      const excl = Rekenregels.exclUitIncl(abs, tarief);
       const btw = abs - excl;
       if(bedrag<0){
         if(tarief>0){ gs5b += excl; btw5b += btw; }
@@ -1665,7 +1665,7 @@ function _btwGeboektInPeriode(inPeriode){
       const tarief = parseFloat(d.btwTarief)||0;
       if(!bedrag || tarief<=0) return;
       const abs = Math.abs(bedrag);
-      const btw = abs - abs/((100+tarief)/100);
+      const btw = abs - Rekenregels.exclUitIncl(abs, tarief);
       if(bedrag>0) teBetalen += btw; else teVorderen += btw;
     });
   });

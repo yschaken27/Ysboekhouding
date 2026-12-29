@@ -25,7 +25,7 @@ function _bouwOverzichtDocs(){
       openstaand: dashboardSaldi().debiteuren,
       // Of een factuur vervallen is hangt van vandaag af: dat bepaalt de app uit vervaldatum.
       openFacturen: DB.verkoop.filter(f=>f.status!=='betaald').map(f=>{
-        const totaal = rond(f.totaalIncl ?? f.totaal);
+        const totaal = _bedragOpFactuur(f.totaalIncl ?? f.totaal);
         // Uit de betalingen zelf: f.restBedrag gaat verloren als een deelbetaalde factuur bewerkt wordt.
         const betaald = _getBetalingen(f).reduce((a,t)=>a+Math.abs(parseFloat(t.bedrag)||0), 0);
         return { id:f.id, nummer:f.nummer||'', klant:f.klant||'', datum:f.datum||'', vervaldatum:f.vervaldatum||'',
@@ -58,6 +58,9 @@ function _bouwOverzichtDocs(){
   return docs;
 }
 
+// Het bedrag zoals fmt() het op de factuur toont. rond() wijkt bij een halve cent soms een cent af.
+function _bedragOpFactuur(n){ return Number(parseFloat(n||0).toFixed(2)); }
+
 // Verkoopfacturen zoals ze op het factuurdocument staan (zelfde berekening), voor 'facturen-{jaar}'.
 // Firestore kent geen lijst in een lijst: daarom is elke rij een object met cellen.
 function _facturenVoorApp(verkoop){
@@ -65,7 +68,8 @@ function _facturenVoorApp(verkoop){
   const afzender = Object.fromEntries(['straat','postcode','stad','kvk','btw','iban'].map(k=>[k, p[k]||'']));
   const facturen = verkoop.map(f=>{
     const { bedrijf, rijen, ...g } = verkoopFactuurGegevens(f);
-    return { ...g, id:f.id, datum:f.datum||'', vervaldatum:f.vervaldatum||'', status:f.status||'', betaaldOp:f.betaaldOp||'',
+    return { ...g, subtotaalExcl:_bedragOpFactuur(g.subtotaalExcl), totaalIncl:_bedragOpFactuur(g.totaalIncl),
+      btwRegels:g.btwRegels.map(r=>({ ...r, bedrag:_bedragOpFactuur(r.bedrag) })), id:f.id, datum:f.datum||'', vervaldatum:f.vervaldatum||'', status:f.status||'', betaaldOp:f.betaaldOp||'',
       klantNaam:g.klantNaam||'', factuurNr:g.factuurNr||'', klantRegels:g.klantRegels.filter(r=>r.trim()), rijen:rijen.map(cellen=>({ cellen })) };
   }).sort((a,b)=>b.datum.localeCompare(a.datum));
   return { afzender:{ naam:p.naam||huidigBedrijf, ...afzender }, facturen };

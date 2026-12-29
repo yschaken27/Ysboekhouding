@@ -1010,7 +1010,7 @@ async function maakUrenFactuur(opdrEnc){
   // BTW-bedrag dan er op 1510 staat.
   const subtotaalExcl = regelLijst.reduce((a,r)=>a+r.bedrag,0);
   const btwBedrag = zonderBtw ? 0
-    : regelLijst.reduce((a,r)=>a+Math.round(r.bedrag*btwPct)/100,0);
+    : regelLijst.reduce((a,r)=>a+Rekenregels.btwOver(r.bedrag, btwPct),0);
   const totaalIncl = subtotaalExcl + btwBedrag;
 
   // ── Factuurnummer, factuurdatum en vervaldatum: de app stelt voor, de eigenaar
@@ -1708,7 +1708,7 @@ function _bouwSalesFactuurEntry(opdr, maand, items, {id, nummer, datum, vervalda
   // Zelfde formules als slaFactuurOp() (CLAUDE.md #30): subtotaal = som van
   // aantal × prijs (aantal is hier 1), BTW per regel afgerond.
   const subtotaalExcl = regelLijst.reduce((a,r)=>a+r.bedrag,0);
-  const btwBedrag = zonderBtw ? 0 : regelLijst.reduce((a,r)=>a+Math.round(r.bedrag*btwPct)/100,0);
+  const btwBedrag = zonderBtw ? 0 : regelLijst.reduce((a,r)=>a+Rekenregels.btwOver(r.bedrag, btwPct),0);
   const totaalIncl = subtotaalExcl + btwBedrag;
 
   const gbOmzetRek = nummer ? _zorgFactuurRekeningen() : null;

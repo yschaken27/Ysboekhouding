@@ -702,7 +702,7 @@ function berekenTotalen(){
     const bedrag=(parseFloat(inp[1]?.value)||0)*(parseFloat(inp[2]?.value)||0);
     const btwPct=parseInt(sels[1]?.value||'21')||0;
     sub+=bedrag;
-    btwTotaal+=Math.round(bedrag*btwPct)/100;
+    btwTotaal+=Rekenregels.btwOver(bedrag, btwPct);
   });
   if(isNaN(sub)) sub=0;
   if(isNaN(btwTotaal)) btwTotaal=0;
@@ -735,8 +735,8 @@ async function slaFactuurOp(){
       btw:sels[1]?.value||'21'
     });
   });
-  const sub2=regels.reduce((a,r)=>a+(parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0),0);
-  const btwTotaal=regels.reduce((a,r)=>a+Math.round((parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0)*(parseInt(r.btw)||0))/100,0);
+  const sub2=regels.reduce((a,r)=>a+Rekenregels.regelBedrag(r),0);
+  const btwTotaal=regels.reduce((a,r)=>a+Rekenregels.btwOver(Rekenregels.regelBedrag(r), parseInt(r.btw)||0),0);
   // Validatie: factuur mag geen bedrag van 0 hebben
   if(sub2 === 0){ toast('Factuur heeft een totaal van €0,00 — vul een bedrag in.','error'); return; }
   const isNieuw=!DB.editId;
@@ -808,7 +808,7 @@ async function slaFactuurOp(){
       if(debRek) debRek.saldo = (parseFloat(debRek.saldo)||0) + inclBedrag;
 
       f.regels.forEach(r=>{
-        const excl = (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+        const excl = Rekenregels.regelBedrag(r);
         const omzetRek = (r.gbId ? DB.grootboek.find(g=>g.id===r.gbId) : null)
                       || DB.grootboek.find(g=>g.type==='omzet');
         if(omzetRek) omzetRek.saldo = (parseFloat(omzetRek.saldo)||0) + excl;
@@ -827,7 +827,7 @@ async function slaFactuurOp(){
       if(credRek) credRek.saldo = (parseFloat(credRek.saldo)||0) + inclBedrag;
 
       f.regels.forEach(r=>{
-        const excl = (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+        const excl = Rekenregels.regelBedrag(r);
         const kostenRek = (r.gbId ? DB.grootboek.find(g=>g.id===r.gbId) : null)
                        || DB.grootboek.find(g=>g.type==='kosten');
         if(kostenRek) kostenRek.saldo = (parseFloat(kostenRek.saldo)||0) + excl;
@@ -966,7 +966,7 @@ function draaiFactuurGBTerug(f, type){
     const regels = f.regels||[];
     if(regels.length){
       regels.forEach(r=>{
-        const excl = (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+        const excl = Rekenregels.regelBedrag(r);
         const omzetRek = (r.gbId ? DB.grootboek.find(g=>g.id===r.gbId) : null)
                       || DB.grootboek.find(g=>g.type==='omzet');
         if(omzetRek) omzetRek.saldo = (parseFloat(omzetRek.saldo)||0) - excl;
@@ -996,7 +996,7 @@ function draaiFactuurGBTerug(f, type){
 
     // Draai kosten per regel terug
     (f.regels||[]).forEach(r=>{
-      const excl = (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
+      const excl = Rekenregels.regelBedrag(r);
       const kostenRek = (r.gbId ? DB.grootboek.find(g=>g.id===r.gbId) : null)
                      || DB.grootboek.find(g=>g.type==='kosten');
       if(kostenRek) kostenRek.saldo = (parseFloat(kostenRek.saldo)||0) - excl;
@@ -1371,8 +1371,8 @@ function verkoopFactuurGegevens(f){
   const perTarief = {};
   regels.forEach(r=>{
     const pct = parseInt(r.btw)||0;
-    const excl = (parseFloat(r.aantal)||0)*(parseFloat(r.prijs)||0);
-    perTarief[pct] = (perTarief[pct]||0) + Math.round(excl*pct)/100;
+    const excl = Rekenregels.regelBedrag(r);
+    perTarief[pct] = (perTarief[pct]||0) + Rekenregels.btwOver(excl, pct);
   });
   const btwRegels = Object.keys(perTarief).sort((a,b)=>b-a)
     .map(pct=>({label:`BTW ${pct}%`, bedrag:perTarief[pct]}));

@@ -46,6 +46,7 @@ de mobiele app is; de vaste activa zitten er ook in. De laadvolgorde staat in `i
 | `basis/state.js` | `DB`-object, `save()`, `load()`, helpers (`fmt`, `uid`, `esc`, `rond`, `toast`, `bevestig`, `badge`), **`openModal`/`closeModal`**, `fbAanroep`, `wisselBedrijf`, factuurnummers, bedrijfsprofiel, opdrachtgever-register (centraal) |
 | `basis/ui.js` | Klein (~86 regels): service-worker-registratie, `heeftToegang`, `showPage`, `laadAllePaginas`. Let op: `navTo` staat in `activa.js`, de modal-helpers in `state.js` |
 | `basis/auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
+| `../../firebase/functions/rekenregels.js` | Alle rekenformules, gedeeld door app en server (#36) |
 | `boekhouding/overzicht.js` | Kant-en-klare cijfers per jaar voor de klant-app (`bouwOverzicht`, `werkOverzichtBij`) |
 | `klant/betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
 | `klant/kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
@@ -109,8 +110,8 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   `checkOnline()` vóór de lokale wijziging (offline is er geen `save()` meer die het later "redt").
   **Een klant gebruikt die vier niet meer** (dec 2026): hij dient in, wijzigt en trekt in via de Cloud
   Functions `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` (`firebase/functions/uren.js`, client:
-  `_stuurKlantIngave` in kassier.js). De server rekent tarief, toeslag, label en bedrag uit het register;
-  wijzig je die formules in kassier.js, wijzig ze dan ook daar. Alleen bij status `ingediend`. Het id komt
+  `_stuurKlantIngave` in kassier.js). De server rekent tarief, toeslag, label en bedrag uit het register,
+  met dezelfde formules als de app (`rekenregels.js`, zie #36). Alleen bij status `ingediend`. Het id komt
   van de telefoon, zodat opnieuw versturen na een fout nooit dubbel is.
   Zet `uren` nooit terug in `_bouwSaveData()`/`slaAllesOp()`.
 - **`kassa_ingediend/{kassaId}`** (dec 2026): een klant dient een kassalijst in via de Cloud Functions
@@ -138,6 +139,9 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   klant-app, door de desktop van de eigenaar geschreven na elke bevestigde save en na clouddata. Afgeleid: buiten
   `save()` en `DB` (geen #22), mislukken raakt het opslaan niet. Alle bedragen komen uit `plVoorMaanden`,
   `plPerMaand`, `berekenBtwPeriode` en `dashboardSaldi`; reken er nooit zelf iets uit. Een klant leest alleen.
+  `overzicht/facturen-{jaar}`: de verkoopfacturen precies zoals op het factuurdocument (`verkoopFactuurGegevens`).
+  `overzicht/ingaves` is van de SERVER (`firebase/functions/ingaves.js`): uren per maand/jaar en open kassalijsten, opnieuw
+  geteld bij elke wijziging in `uren`, `kassalijsten`, `main` of `kassa_ingediend`. `schrijfOverzicht` ruimt alleen jaardocumenten op.
   `_getBetalingen` heeft tijdens het bouwen een cache (`_betalingenCache`), anders bevriest het scherm bij kasstelsel.
 - **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`firebase/functions/bonnen.js`,
   client `uploadBon`/`laadUploads`/`haalBon`). Het bestand (JPG/PNG/WebP/PDF, max 7 MB) staat in Storage op
@@ -874,6 +878,16 @@ verkeerde factuur terug. Alleen de balanscontrole hield het tegen.
   `huidigeBankId` hoort er bewust niet in (bewaarde keuze per toestel).
 - `openFactuurModal()` zet `dataset.type`/`dataset.id` op `#modal-factuur`; `slaFactuurOp()` weigert
   op te slaan als dat afwijkt van `DB.editType`/`DB.editId`. Niet weghalen.
+
+### 36. Eén formule per som: `firebase/functions/rekenregels.js`
+Dec 2026: `aantal × prijs`, BTW per regel en incl. → excl. stonden op meer dan twintig plekken uitgeschreven, en de
+toeslag stond twee keer (app en server). Nu staat elke som één keer in `rekenregels.js`; de app laadt dat bestand
+vóór state.js, de Cloud Functions met `require`. Het staat bij de functions omdat alleen die map naar de server gaat.
+- `regelBedrag` (ongerond, #30), `btwOver` (per regel op centen), `exclUitIncl` (ongerond), `urenBedrag`,
+  `toeslagTarief`, `toeslagLabel`, `kassaBedragen`, `urenTotaal`, `rond`. Schrijf zo'n som nooit opnieuw uit.
+- Wijzig je dit bestand, dan verandert de boekhouding én de server: vergelijk eerst oud en nieuw (zelfde boekingen,
+  saldi, aangifte en documenten), en rol daarna ook de functions uit. Oude facturen draaien terug met de formule van nu.
+- Wat al uitgerekend en bewaard is (`totaalIncl`, `btwBedrag`), toon je; je rekent het niet opnieuw uit.
 
 ## Losse eindjes (geen risico)
 - BTW-rubrieken bij terugbetalingen via de bank: een terugbetaalde kostenpost met BTW komt in

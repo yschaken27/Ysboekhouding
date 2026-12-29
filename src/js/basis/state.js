@@ -1580,7 +1580,7 @@ function today(){ return new Date().toISOString().split('T')[0]; }
 function fmt(n){ return '€ '+parseFloat(n||0).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
 function fmtRaw(n){ return parseFloat(n||0).toFixed(2).replace('.',','); }
 // Consistente afronding op 2 decimalen — voorkomt floating point fouten
-function rond(n){ return Math.round((parseFloat(n)||0)*100)/100; }
+const { rond } = Rekenregels;
 // Nieuw saldo = oud saldo + de AFGERONDE mutatie. Nooit het hele saldo afronden
 // (`rond(saldo + x)`): factuurboekingen zetten bewust halve centen op een rekening
 // (#30, bv. 8,5 × € 22,35), en dan rondt `rond(saldo + x)` die ene rekening een halve

@@ -14,6 +14,12 @@
   }
   const urenBedrag = (aantal, tarief) => rond(getal(aantal) * getal(tarief));
 
+  // Factuurregel. Bewust NIET afgerond (CLAUDE.md #30); de BTW wordt per regel wel op centen afgerond.
+  const regelBedrag = r => getal(r.aantal) * getal(r.prijs);
+  const btwOver = (excl, pct) => Math.round(excl * pct) / 100;
+  // Bedrag exclusief BTW uit een bedrag inclusief BTW. Niet afgerond: dat doet de aanroeper.
+  const exclUitIncl = (incl, pct) => (pct > 0 ? incl / ((100 + pct) / 100) : incl);
+
   // Kassalijst: begin- en eindsaldo zijn inclusief BTW. Zonder ingesteld tarief blijft btwTarief null.
   function kassaBedragen(beginsaldo, eindsaldo, btwStandaard) {
     const pct = parseInt(btwStandaard);
@@ -38,7 +44,7 @@
     };
   }
 
-  const regels = { rond, toeslagTarief, toeslagLabel, urenBedrag, kassaBedragen, urenTotaal };
+  const regels = { rond, toeslagTarief, toeslagLabel, urenBedrag, regelBedrag, btwOver, exclUitIncl, kassaBedragen, urenTotaal };
   if (typeof module !== 'undefined' && module.exports) module.exports = regels;
   else window.Rekenregels = regels;
 })();
