@@ -872,9 +872,8 @@ async function slaGebruikerDetailOp(){
   const gekozenBedrijven = [...bedrijvenChecks].map(c=>c.value);
   if(!gekozenBedrijven.length){ toast('Selecteer minimaal één bedrijf.','error'); return; }
 
-  const modChecks = document.querySelectorAll('#gd-modules input[type="checkbox"]:checked');
-  const gekozenModules = [...modChecks].map(c=>c.value);
-  if(!gekozenModules.length){ toast('Selecteer minimaal één module.','error'); return; }
+  const gekozenModules = _leesModules('gd-modules');
+  if(!gekozenModules) return;
 
   k.naam = naam;
   k.bedrijven = gekozenBedrijven;
@@ -960,6 +959,23 @@ async function syncToegangVoorEmail(email, gekozenBedrijven){
   return gelukt;
 }
 
+// Een gebruiker heeft uren óf sales, nooit allebei (besluit dec 2026). Het ene aanvinken zet het andere uit.
+function kiesUrenOfSales(vinkje){
+  const ander = { uren:'sales', sales:'uren' }[vinkje.value];
+  if(!ander || !vinkje.checked) return;
+  vinkje.closest('.uren-of-sales').querySelector(`input[value="${ander}"]`).checked = false;
+}
+
+// De aangevinkte modules, of null (met melding) als de keuze niet kan. Bij oude gebruikers kan allebei aan staan.
+function _leesModules(lijstId){
+  const modules = [...document.querySelectorAll(`#${lijstId} input[type="checkbox"]:checked`)].map(c=>c.value);
+  if(!modules.length){ toast('Selecteer minimaal één module.','error'); return null; }
+  if(modules.includes('uren') && modules.includes('sales')){
+    toast('Kies uren of sales, niet allebei. Zet een van de twee vinkjes uit.','error'); return null;
+  }
+  return modules;
+}
+
 async function voegKassierToe(){
   if(!checkOnline()) return;
   const naam  = document.getElementById('nk-naam')?.value.trim();
@@ -972,9 +988,8 @@ async function voegKassierToe(){
   const bedrijven = [...checks].map(c=>c.value);
   if(!bedrijven.length){ toast('Selecteer minimaal één bedrijf.','error'); return; }
 
-  const modChecks = document.querySelectorAll('#nk-modules input[type="checkbox"]:checked');
-  const modules = [...modChecks].map(c=>c.value);
-  if(!modules.length){ toast('Selecteer minimaal één module.','error'); return; }
+  const modules = _leesModules('nk-modules');
+  if(!modules) return;
 
   // Voorkom dubbele invoer van hetzelfde e-mailadres.
   if((DB.kassiers||[]).some(k=>String(k.email||'').toLowerCase()===email)){

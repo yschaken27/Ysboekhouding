@@ -53,7 +53,7 @@ test('open kassalijsten: bedrag met btw, en weg zodra hij verwerkt is', async ()
   assert.equal((await wachtTot(x => x?.kassaOpen['2030']))?.kassaOpen['2030'].excl, 10);
   await doc('data/kassalijsten').set({ items: [] });
   await doc('kassa_ingediend/k1').set(lijst);
-  const s = await wachtTot(x => x?.kassaLijsten.length === 1);
+  const s = await wachtTot(x => x?.kassaLijsten.length === 1 && x.kassaLijsten[0].id === 'k1'); // niet nog de oude lijst
   assert.deepEqual(s.kassaLijsten[0], { id: 'k1', datum: '2031-05-04', excl: 200, btw: 18, incl: 218, btwTarief: 9 });
   assert.deepEqual(s.kassaOpen, { 2031: { aantal: 1, excl: 200, btw: 18, incl: 218 }, '2031-05': { aantal: 1, excl: 200, btw: 18, incl: 218 } });
 

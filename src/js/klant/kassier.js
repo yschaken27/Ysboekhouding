@@ -1277,8 +1277,9 @@ function _salesDubbel(wieEmail, wieNaam, opdr, maand, notitie, behalveId){
 }
 
 // Eigenaar: zichtbaar als minstens één medewerker van dit bedrijf de module heeft.
+// Ook zolang er sales staan: anders is ingediende sales onvindbaar zodra de laatste gebruiker geen sales meer heeft.
 function isSalesInGebruik(){
-  return (DB.kassiers||[]).some(k=>
+  return (DB.uren||[]).some(isSalesIngave) || (DB.kassiers||[]).some(k=>
     (k.modules||[]).includes('sales') && (k.bedrijven||[]).includes(huidigBedrijf));
 }
 

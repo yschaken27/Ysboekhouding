@@ -16,6 +16,10 @@ const items = async () => (await doc('uren').get()).data().items;
 const uren = { bedrijf: BEDRIJF_A, id: 'id_1_a', datum: '2026-12-01', opdrachtgever: 'Evenement BV', tarief: { index: 0, naam: 'Standaard', bedrag: 22.35 }, aantal: 8.5, notitie: ' avond ' };
 const sales = { bedrijf: BEDRIJF_A, id: 'id_2_a', opdrachtgever: 'Flex BV', maand: '2026-11', bedrag: 2500, notitie: 'Promotievideo' };
 const foutStatus = async (naam, data, token) => (await roep(naam, data, token)).error?.status;
+const zetModules = async (...modules) => {
+  const { kassiers } = (await doc('main').get()).data();
+  await doc('main').update({ kassiers: kassiers.map(k => (k.email === KLANT_A ? { ...k, modules } : k)) });
+};
 const alles = ['dienUrenIn', 'wijzigUrenIn', 'dienSalesIn', 'trekUrenIn'];
 
 beforeEach(async () => {
@@ -95,6 +99,7 @@ test('beoordeelde uren kan de klant niet meer wijzigen of intrekken; open uren w
 });
 
 test('sales: vaste velden, dubbel geweigerd, na afwijzen of andere omschrijving mag het', async () => {
+  await zetModules('sales');
   const t = await inlogToken(KLANT_A, true);
   const { aangemaakt, ...rest } = (await roep('dienSalesIn', { ...sales, status: 'goedgekeurd', wieEmail: 'x@test.nl' }, t)).result.ingave;
   assert.deepEqual(rest, {
@@ -106,9 +111,32 @@ test('sales: vaste velden, dubbel geweigerd, na afwijzen of andere omschrijving 
   assert.ok((await roep('dienSalesIn', { ...sales, id: 'id_2_c', notitie: 'Sales' }, t)).result);
   await doc('uren').set({ items: [{ ...rest, status: 'afgewezen' }] });
   assert.ok((await roep('dienSalesIn', { ...sales, id: 'id_2_d' }, t)).result);
+  await zetModules('uren');
   assert.equal(await foutStatus('wijzigUrenIn', { ...uren, id: 'id_2_d' }, t), 'FAILED_PRECONDITION', 'sales is geen uren');
   assert.ok((await roep('trekUrenIn', { ...sales, id: 'id_2_d' }, t)).result);
   assert.equal((await items()).length, 1);
+});
+
+test('alleen wat de eigenaar heeft aangezet: uren of sales', async () => {
+  const t = await inlogToken(KLANT_A, true);
+  await roep('dienUrenIn', uren, t);
+  assert.equal(await foutStatus('dienSalesIn', sales, t), 'PERMISSION_DENIED', 'uren-gebruiker dient sales in');
+
+  await zetModules('dashboard', 'sales');
+  assert.equal(await foutStatus('dienUrenIn', { ...uren, id: 'id_1_b' }, t), 'PERMISSION_DENIED', 'sales-gebruiker dient uren in');
+  assert.equal(await foutStatus('wijzigUrenIn', { ...uren, aantal: 2 }, t), 'PERMISSION_DENIED');
+  assert.ok((await roep('dienSalesIn', sales, t)).result);
+  assert.deepEqual((await items()).map(u => [u.id, u.soort]), [['id_1_a', undefined], ['id_2_a', 'sales']]);
+  assert.ok((await roep('trekUrenIn', uren, t)).result, 'eigen open uren intrekken mag nog');
+
+  await zetModules('uren');
+  await doc('main').update({ 'profiel.urenAan': false });
+  assert.equal(await foutStatus('dienUrenIn', { ...uren, id: 'id_1_c' }, t), 'PERMISSION_DENIED', 'uren uit voor het bedrijf');
+  await doc('main').update({ kassiers: [] });
+  for (const [naam, data] of [['dienUrenIn', { ...uren, id: 'id_1_d' }], ['dienSalesIn', { ...sales, id: 'id_2_e' }]]) {
+    assert.equal(await foutStatus(naam, data, t), 'PERMISSION_DENIED', naam);
+  }
+  assert.deepEqual((await items()).map(u => u.id), ['id_2_a']);
 });
 
 test('zonder toegang en met ongeldige invoer gebeurt er niets', async () => {

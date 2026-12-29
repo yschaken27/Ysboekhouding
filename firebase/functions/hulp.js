@@ -53,4 +53,15 @@ function kassierNaam(main, email) {
   return kassier?.naam || email;
 }
 
-module.exports = { leesId, leesDatum, eisEigenaar, eisGast, eisToegang, kassierNaam };
+// Uren en sales zet de eigenaar per gebruiker aan. De app verbergt het scherm; dit is de echte controle.
+// Uren moeten ook voor het bedrijf aan staan, anders ziet de eigenaar ze nergens terug.
+function eisModule(main, email, module) {
+  const { kassiers = [], profiel = {} } = main.data() || {};
+  const kassier = kassiers.find(k => String(k?.email || '').toLowerCase() === email);
+  if (!(kassier?.modules || []).includes(module) || (module === 'uren' && !profiel.urenAan)) {
+    const wat = module === 'uren' ? 'Uren invullen' : 'Sales invullen';
+    throw new HttpsError('permission-denied', `${wat} staat niet aan voor jouw account. Vraag je boekhouder om het aan te zetten.`);
+  }
+}
+
+module.exports = { leesId, leesDatum, eisEigenaar, eisGast, eisToegang, eisModule, kassierNaam };

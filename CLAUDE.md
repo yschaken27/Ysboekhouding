@@ -242,8 +242,8 @@ volgen het ook.
 ## Sales-module (okt 2026)
 Een gebruiker met module `sales` (vinkje bij de gebruiker) vult in het Facturen-tabblad van de
 kassier-app per opdrachtgever per maand één bedrag excl. BTW in; eigenaar keurt goed in
-Rapportages → Salesoverzicht (alleen zichtbaar als een gebruiker van dit bedrijf de module heeft,
-`updateSalesNav()`) en maakt per opdrachtgever per maand een factuur (`maakSalesFactuur`,
+Rapportages → Salesoverzicht (alleen zichtbaar als een gebruiker van dit bedrijf de module heeft of er
+nog sales-ingaves staan, `updateSalesNav()`) en maakt per opdrachtgever per maand een factuur (`maakSalesFactuur`,
 type `'sales'`, reeks `SF-`, regels aantal 1 × bedrag). Logica in kassier.js, sectie "SALES"; de
 tab- en sectiezichtbaarheid in activa.js.
 - **Opslag: sales-ingaves staan in `DB.uren` met `soort:'sales'`** (zelfde transactionele
@@ -282,7 +282,9 @@ Wat een gebruiker ziet, hangt af van de modules die de boekhouder per gebruiker 
 staat in auth.js. Voeg je een module of tab toe, raak dan modDefs, `mobBouwNav`, de starttab én
 `mobNav()` (`allTabs`/`titels`). De Uren-tab vraagt ook `DB.profiel.urenAan`; de tab Lijsten volgt
 de module `kassa`.
-- `sales` is geen eigen tab maar zit in Facturen; `btw` is een blok op het Dashboard (en toont
+- **Uren óf sales, nooit allebei** (dec 2026): `kiesUrenOfSales`/`_leesModules` (auth.js) bewaken de vinkjes, `eisModule`
+  (`firebase/functions/hulp.js`) weigert op de server wat niet aan staat. Uren vragen daar ook `profiel.urenAan`.
+- `sales` is geen eigen tab maar zit in Facturen (in de telefoon-app straks in Uren); `btw` is een blok op het Dashboard (en toont
   daarom ook de Dashboard-tab).
 - **Dashboard** (`renderMobDashboard`): jaarknoppen, jaaromzet, grafiek van 6 maanden met bedrag
   erboven, cijfers van de getikte maand, BTW per kwartaal (`_renderMobBtw`, module `btw`).

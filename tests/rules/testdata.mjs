@@ -8,6 +8,9 @@ export const BEDRIJF_A = 'BakkerijTest';
 export const BEDRIJF_B = 'KapperTest';
 
 export async function vulTestdata(db) {
+  // Een gebruiker heeft uren óf sales: de bakker uren, de kapper sales.
+  const kassier = (naam, email, soort) => ({ id: 'k_' + naam, email, naam: 'Testklant', bedrijven: [naam], modules: ['dashboard', 'kassa', 'facturen', 'uploads', soort] });
+  const kassiers = [kassier(BEDRIJF_A, KLANT_A, 'uren'), kassier(BEDRIJF_B, KLANT_B, 'sales')]; // staat in elk bedrijf, net als in het echt
   const bedrijf = (naam, klant, profielNaam) => [
     db.doc(`bedrijven/${naam}`).set({ naam: profielNaam }),
     db.doc(`bedrijven/${naam}/toegang/lijst`).set({ emails: [klant] }),
@@ -24,7 +27,7 @@ export async function vulTestdata(db) {
         { id: 'g1510', nummer: '1510', naam: 'BTW te betalen', type: 'passiva', saldo: 210 },
         { id: 'g4000', nummer: '4000', naam: 'Omzet', type: 'omzet', saldo: 1000 },
       ],
-      kassiers: [{ email: klant, naam: 'Testklant', bedrijven: [naam] }],
+      kassiers,
     }),
     db.doc(`bedrijven/${naam}/data/verkoop`).set({
       items: [{ id: 'f1', nummer: 'VK-2026-001', klant: 'Fictieve Klant BV', totaalExcl: 1000, totaalIncl: 1210, status: 'open' }],

@@ -3,7 +3,7 @@
 // opdrachtgever-register. Schrijft in data/uren, dat buiten save() van de eigenaar valt.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
-const { leesId, leesDatum, eisGast, kassierNaam } = require('./hulp');
+const { leesId, leesDatum, eisGast, eisModule, kassierNaam } = require('./hulp');
 const { rond, toeslagTarief, toeslagLabel, urenBedrag } = require('./rekenregels');
 
 const fout = tekst => new HttpsError('invalid-argument', tekst);
@@ -97,6 +97,7 @@ exports.dienUrenIn = onCall((request) => {
   return metIngaves(request, (items, main, email) => {
     const bestaand = items.find(u => u?.id === id);
     if (bestaand) return { ingave: bestaand };
+    eisModule(main, email, 'uren');
     const ingave = {
       id, wie: kassierNaam(main, email), ...berekenUren(main, invoer), status: 'ingediend', aangemaakt: new Date().toISOString(),
     };
@@ -107,7 +108,8 @@ exports.dienUrenIn = onCall((request) => {
 exports.wijzigUrenIn = onCall((request) => {
   const id = leesId(request.data?.id, 'ingave');
   const invoer = leesUren(request.data);
-  return metIngaves(request, (items, main) => {
+  return metIngaves(request, (items, main, email) => {
+    eisModule(main, email, 'uren');
     const oud = items.find(u => u?.id === id && u.soort !== 'sales');
     if (!oud) throw kanNiet('Deze uren bestaan niet meer.');
     eisOpen(oud);
@@ -127,6 +129,7 @@ exports.dienSalesIn = onCall((request) => {
   return metIngaves(request, (items, main, email) => {
     const bestaand = items.find(u => u?.id === id);
     if (bestaand) return { ingave: bestaand };
+    eisModule(main, email, 'sales');
     const opdrachtgever = zoekOpdrachtgever(main, d.opdrachtgever).naam;
     // Zelfde regel als _salesDubbel() in src/js/klant/kassier.js.
     const dubbel = items.some(u => u?.soort === 'sales' && u.status !== 'afgewezen'
@@ -141,7 +144,7 @@ exports.dienSalesIn = onCall((request) => {
   });
 });
 
-// Uren en sales. Iedereen van het bedrijf mag een open ingave intrekken, net als wijzigen.
+// Uren en sales. Iedereen van het bedrijf mag een open ingave intrekken, ook als de module intussen uit staat.
 exports.trekUrenIn = onCall((request) => {
   const id = leesId(request.data?.id, 'ingave');
   return metIngaves(request, (items) => {
