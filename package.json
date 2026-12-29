@@ -7,7 +7,8 @@
     "test:functions": "cd firebase && set FUNCTIONS_DISCOVERY_TIMEOUT=60&& firebase emulators:exec --only auth,firestore,functions,storage --project demo-ys \"node --test --test-concurrency=1 ../tests/functions/*.test.mjs\"",
     "firebase": "cd firebase && firebase",
     "emulator": "cd firebase && firebase emulators:start --only auth,firestore,functions,storage --project demo-ys",
-    "emulator:seed": "node tests/emulator/seed.mjs"
+    "emulator:seed": "node tests/emulator/seed.mjs",
+    "emulator:voorbeeld": "node tests/emulator/voorbeeld.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
