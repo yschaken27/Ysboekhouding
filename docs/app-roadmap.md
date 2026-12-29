@@ -32,16 +32,16 @@ Verbetert ook de huidige PWA meteen.
      en boekt op de desktop (vervangt de grootboek-write van `markeerFactuurBetaald` door klanten).
      **Gebouwd 25 dec 2026 op `fase1-betaling-melden`.** Volgorde, elk met akkoord:
      ✅ functions (`meldBetaling`, `trekBetaalmeldingIn`) en Firestore-regels (leesrecht) live → ✅ schermen live (25 dec 2026) → na
-     een paar dagen de oude schrijfrechten dicht (punt 4).
+     een paar dagen de oude schrijfrechten dicht (punt 4) ✅ 29 dec 2026.
    - `dienKassalijstIn` / `trekKassalijstIn` → alleen begin/eind; BTW-splitsing pas bij goedkeuring (`keurKassaGoed`).
-    ✅ functions + regels live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/kassalijsten` dicht.
+    ✅ functions + regels live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/kassalijsten` dicht ✅ 29 dec 2026.
      Lost ook het kassalijst-lek uit CLAUDE.md op (eigen doc per lijst, buiten `save()`).
    - `dienUrenIn` / `wijzigUrenIn` / `dienSalesIn` / `trekUrenIn` → bedrag rekent de Function uit het opdrachtgever-register
      (alleen bij `flexibelTarief` komt het tarief van de klant).
-     ✅ functions live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/uren` dicht.
+     ✅ functions live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/uren` dicht ✅ 29 dec 2026.
 4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten`, `data/uren`, `data/main` en `uploads` intrekken.
-   *Voorbereid 29 dec 2026: `firestore.rules` geeft een klant alleen nog leesrecht. Getest op de testserver met de klantwebsite,
-   de desktop en alle functions. Nog live zetten, na akkoord.*
+   ✅ *Live sinds 29 dec 2026: `firestore.rules` geeft een klant alleen nog leesrecht. Getest op de testserver met de klantwebsite,
+   de desktop en alle functions.*
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
    *Live sinds 25 dec 2026: `laadAlles()` zonder bonnen, Storage met `storage.rules`, en de functions.
@@ -160,8 +160,7 @@ offline/foutpaden, sync desktop ↔ app. Alleen fictieve data.
     terwijl drie klanten 57 dingen instuurden. Niets kwijt of dubbel, elke lijst één keer geboekt.
   - Bedragen app en desktop: 24 maanden, 8 kwartalen en alle facturen gelijk tot op de cent.
   - Traag of weggevallen internet, leeg bedrijf, onderdelen uit, schermen van 320 tot 1024 breed.
-- Nog te doen: echte Android-telefoon en iPad, een bedrijf met heel veel gegevens, en opnieuw testen als het oude schrijfrecht
-  van klanten dicht is (fase 1).
+- Nog te doen: echte Android-telefoon en iPad, een bedrijf met heel veel gegevens. (Opnieuw getest met alleen leesrecht voor klanten: goed, 29 dec 2026.)
 
 ## Fase 8 — Bèta (M, 3–5 dagen + wachttijd)
 TestFlight; Google Play gesloten test (persoonlijk account: 12 testers, 14 dagen; organisatie-

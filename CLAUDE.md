@@ -331,9 +331,8 @@ Alleen `src/js/basis/firebase-config.js` staat bij de app. Ze zijn NIET automati
 actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
 `npm run firebase -- deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
-- **Live sinds 2026-12-25 = exact `firestore.rules` uit de repo** (nagelezen na publicatie; met leesrecht
-  op `betaalmeldingen` en `kassa_ingediend`).
-  Daarvoor stond er sinds aug 2026 een ruimere versie live. Wijzig je `firestore.rules`, publiceer
+- **Live sinds 2026-12-29 = exact `firestore.rules` uit branch `overzicht-compleet`** (nagelezen na publicatie: een
+  tweede deploy meldt "already up to date"). Op `main` staat tot de merge nog de vorige versie: publiceer die nooit. Wijzig je `firestore.rules`, publiceer
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
   (in de Console-URL `/u/1/`), en sinds 25 dec 2026 op **Blaze**. De Firestore-database staat in `eur3`.
@@ -349,7 +348,6 @@ Wat de regels toestaan, kort:
 - Een kassier mag alleen bij bedrijven waar zijn e-mail in `bedrijven/{bedrijf}/toegang/lijst`
   (veld `emails`) staat, en mag daar alleen LEZEN. Alles wat hij indient gaat via de Cloud Functions.
   Geef een klant nooit schrijfrecht terug; een nieuwe klantactie = een nieuwe function.
-  (Klaar in de repo en getest op 29 dec 2026, publicatie wacht op akkoord: zie stap 1.4 in `docs/app-status.md`.)
 - Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}` en `{bedrijf}/bonnen/{pad=**}`. De `**` is nodig voor
   `listAll` bij bedrijf verwijderen (okt 2026) — terugzetten naar `{factuurId}/{bestand}` breekt
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).
