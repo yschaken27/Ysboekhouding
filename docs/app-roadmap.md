@@ -118,6 +118,10 @@ Leest het overzichtsdocument + eigen ingaves. Cijfers moeten gelijk zijn aan de 
 Uren, sales, kassa, bonnen (camera/bestand, compressie), facturen bekijken (verkoop + inkoop),
 betaling melden, profiel/instellingen, pushmeldingen ("uren goedgekeurd", "factuur vervallen").
 Rapporten uitgebreid → v1.1.
+- **Besluit 29 dec 2026: sales zit in het tabblad Uren, niet bij Facturen.** Een gebruiker heeft uren óf sales; met alleen
+  sales heet het tabblad "Sales". Uren gaan via `dienUrenIn` naar het Urenoverzicht, sales via `dienSalesIn` naar het
+  Salesoverzicht van de eigenaar. Nog te bouwen: de server controleert de module (nu bepaalt alleen het scherm wat iemand kan
+  indienen) en de eigenaar kiest per gebruiker uren óf sales. Eerst nagaan of er nu iemand allebei heeft.
 
 ## Fase 7 — Testen (L, 5–8 dagen)
 Rechten en onbevoegde toegang (emulator), scheiding tussen bedrijven, cijfers app vs desktop,
