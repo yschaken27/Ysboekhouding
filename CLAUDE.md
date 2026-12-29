@@ -347,12 +347,9 @@ Wat de regels toestaan, kort:
 - Hoofdeigenaar (`ymeraldo@hotmail.com`, hardgecodeerd op drie plekken — wijzig je het adres,
   wijzig het overal) mag alles.
 - Een kassier mag alleen bij bedrijven waar zijn e-mail in `bedrijven/{bedrijf}/toegang/lijst`
-  (veld `emails`) staat, en schrijft daarbinnen alleen `data/uren`, `data/kassalijsten`,
-  `data/verkoop`, `data/kassierboekingen` en het veld `grootboek` van `data/main`, plus
-  `create`/`update` in de collectie `uploads` (bonnen).
-  De rechten op `verkoop`, `kassierboekingen` en `grootboek` zijn alleen nog voor oudere versies van de
-  app en gaan dicht zodra de nieuwe overal draait, net als `kassalijsten`. `betaalmeldingen` en
-  `kassa_ingediend` mag hij alleen lezen.
+  (veld `emails`) staat, en mag daar alleen LEZEN. Alles wat hij indient gaat via de Cloud Functions.
+  Geef een klant nooit schrijfrecht terug; een nieuwe klantactie = een nieuwe function.
+  (Klaar in de repo en getest op 29 dec 2026, publicatie wacht op akkoord: zie stap 1.4 in `docs/app-status.md`.)
 - Storage: alleen de hoofdeigenaar, op `{bedrijf}/facturen/{pad=**}` en `{bedrijf}/bonnen/{pad=**}`. De `**` is nodig voor
   `listAll` bij bedrijf verwijderen (okt 2026) — terugzetten naar `{factuurId}/{bestand}` breekt
   het opruimen van oude bijlagen (er is dan een terugval, maar die mist losse bestanden).

@@ -5,11 +5,11 @@ rules_version = '2';
 // ============================================================
 // Plakken in Firebase Console → Firestore Database → Regels → Publiceren.
 //
-// Uitgangspunt: de hoofdeigenaar mag alles; een medewerker mag alleen bij de
-// bedrijven waar zijn e-mailadres op de gastenlijst staat, en daarbinnen alleen
-// schrijven wat de app hem laat doen. Dat is bewust nauwer dan "alles binnen
-// zijn bedrijf": zonder die grens zou een medewerker met de config uit de
-// browser het hele grootboek kunnen herschrijven.
+// Uitgangspunt: de hoofdeigenaar mag alles; een klant ("medewerker") mag alleen LEZEN,
+// en alleen bij de bedrijven waar zijn e-mailadres op de gastenlijst staat. Alles wat hij
+// indient (uren, sales, kassalijsten, bonnen, betaalmeldingen) gaat via de Cloud Functions
+// in firebase/functions: die controleren de invoer en gaan zelf langs deze regels.
+// Geef een klant hier nooit schrijfrecht terug.
 //
 // De twee lijsten die de toegang bepalen worden allebei door de eigenaar
 // bijgehouden in syncToegangVoorEmail() (auth.js):
@@ -52,14 +52,6 @@ service cloud.firestore {
       return isEigenaar() || isGast(bedrijf);
     }
 
-    // Een medewerker mag van data/main UITSLUITEND het veld grootboek wijzigen.
-    // Alleen nog voor oudere versies van de app, die een betaling zelf boekten;
-    // nieuwe versies melden via betaalmeldingen. Gaat dicht in fase 1. profiel, kassiers, imports, memoriaal,
-    // vasteActiva en btwNotities blijven van de eigenaar.
-    function alleenGrootboek() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grootboek']);
-    }
-
     // ---------- bedrijven ----------
 
     match /bedrijven/{bedrijf} {
@@ -73,26 +65,12 @@ service cloud.firestore {
       match /data/{docId} {
         allow read: if magBedrijf(bedrijf);
         allow write: if isEigenaar();
-
-        // Wat een medewerker zelf wegschrijft:
-        //   uren, kassalijsten  → eigen invoer (voegUrenToe / voegKassalijstToe)
-        //   verkoop             → factuur op betaald zetten (alleen oudere app-versies)
-        //   kassierboekingen    → het logboek van diezelfde handeling
-        allow create, update: if isGast(bedrijf)
-          && docId in ['uren', 'kassalijsten', 'verkoop', 'kassierboekingen'];
-
-        // main alleen voor de grootboekboeking die bij die betaling hoort.
-        allow update: if isGast(bedrijf) && docId == 'main' && alleenGrootboek();
-
-        // Verwijderen doet alleen de eigenaar (verwijderBedrijfCloud).
-        allow delete: if isEigenaar();
       }
 
-      // Bonnen: base64 in Firestore. Een medewerker uploadt ze en ziet ze terug.
+      // Bonnen (het bestand zelf staat in Storage; oude bonnen als base64 in het document). Insturen via dienBonIn.
       match /uploads/{bonId} {
         allow read: if magBedrijf(bedrijf);
-        allow create, update: if magBedrijf(bedrijf);
-        allow delete: if isEigenaar();
+        allow write: if isEigenaar();
       }
 
       // Betaalmeldingen. Een klant leest ze, maar schrijft alleen via de Cloud

@@ -40,6 +40,8 @@ Verbetert ook de huidige PWA meteen.
      (alleen bij `flexibelTarief` komt het tarief van de klant).
      ✅ functions live → ✅ schermen live (25 dec 2026) → na een paar dagen: oude schrijfrecht op `data/uren` dicht.
 4. Schrijfrechten van klanten op `data/verkoop`, `data/kassalijsten`, `data/uren`, `data/main` en `uploads` intrekken.
+   *Voorbereid 29 dec 2026: `firestore.rules` geeft een klant alleen nog leesrecht. Getest op de testserver met de klantwebsite,
+   de desktop en alle functions. Nog live zetten, na akkoord.*
 5. Bonnen naar Storage (+ thumbnail), alleen metadata in Firestore; `laadAlles()` haalt geen
    beelden meer op. Bestaande base64-bonnen migreren.
    *Live sinds 25 dec 2026: `laadAlles()` zonder bonnen, Storage met `storage.rules`, en de functions.

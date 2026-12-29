@@ -13,7 +13,7 @@ Bijgewerkt: 29 december 2026 (alleen fase 2 tot en met 6, met de hand; de rest i
 | 1.1 Bevestigd e-mailadres verplicht | 🟡 | Bevestigscherm is live, met knop "Later". De regels staan op branch `fase1-verificatie-regels`, niet live. |
 | 1.2 Uitnodigen en account | 🟡 | Live volgens documentatie, met test. Open: eigen scherm via actie-URL ❓, alle klanten bevestigd ❓, zelf registreren uit in Console ❓. |
 | 1.3 Klantinvoer via server (betaling, kassa, uren, sales) | ✅ | Code, tests en schermen er; functies en leesregels live volgens documentatie. |
-| 1.4 Oude schrijfrechten dicht | ⬜ | Geldt voor `verkoop`, `kassalijsten`, `uren`, `main` en het oude logboek. Tests staan klaar als "todo". |
+| 1.4 Oude schrijfrechten dicht | 🟡 | Klaar en getest op de testserver (29 dec 2026): een klant mag alleen nog lezen. Moet nog live, na akkoord. |
 | 1.5 Bonnen naar Storage | 🟡 | Live volgens documentatie, met test. Oude bonnen nog verhuizen (geen haast). |
 | 1.6 App Check | ⬜ | Niets van in de code. |
 | 1.7 Verwerken op de desktop | ✅ | Betaling bevestigen en kassalijst goedkeuren zitten in de desktop. |
@@ -34,7 +34,7 @@ Van de eisen vóór fase 3:
 |---|---|---|
 | De app hoeft niets te rekenen | ✅ | Alles staat klaar in `overzicht/`; een test in de app houdt rekenwerk tegen. |
 | Alle klantinvoer heeft een serverfunctie | ✅ | Betaling, kassalijst, uren, sales en bonnen. |
-| Klant schrijft niet rechtstreeks in facturen, grootboek, kassalijsten, uren | ⬜ | Zie stap 1.4. |
+| Klant schrijft niet rechtstreeks in facturen, grootboek, kassalijsten, uren | 🟡 | Klaar, nog niet live. Zie stap 1.4. |
 | Klant ziet alleen eigen bedrijf, met test | ✅ | Regels en tests aanwezig; live volgens documentatie. |
 | Accounts: uitnodigen, wachtwoord kiezen en vergeten, bevestigd adres verplicht | 🟡 | Alleen "verplicht" ontbreekt nog. |
 | `overzicht/` bevat alles voor het dashboard | ✅ | Jaar, maanden, BTW, openstaand, uren en "nog goed te keuren". |
