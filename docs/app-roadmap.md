@@ -95,7 +95,7 @@ in de app (zit in fase 4).
   btwKwartalen, topKlanten) en `overzicht/actueel` (jaren, openstaand, openFacturen). De app leest alleen jaren uit
   `actueel.jaren` en bepaalt zelf aan `vervaldatum` of een factuur vervallen is. Volgorde: eerst
   `firestore.rules`, dan de desktop (anders mislukt ook bedrijf verwijderen).
-- **Gebouwd op branch `overzicht-compleet`, nog niet live (29 dec 2026):** `overzicht/facturen-{jaar}` (verkoopfacturen zoals op
+- **Desktop live sinds 29 dec 2026, de functions `telIngaves…` nog niet:** `overzicht/facturen-{jaar}` (verkoopfacturen zoals op
   het document, door de desktop) en `overzicht/ingaves` (uren en open kassalijsten, door de server). Volgorde: eerst de desktop,
   dan de functions: een oude desktop verwijdert `ingaves`. Inkoopfacturen zitten er nog niet in.
 
