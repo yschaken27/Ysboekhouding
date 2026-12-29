@@ -95,13 +95,17 @@ in de app (zit in fase 4).
   btwKwartalen, topKlanten) en `overzicht/actueel` (jaren, openstaand, openFacturen). De app leest alleen jaren uit
   `actueel.jaren` en bepaalt zelf aan `vervaldatum` of een factuur vervallen is. Volgorde: eerst
   `firestore.rules`, dan de desktop (anders mislukt ook bedrijf verwijderen).
-- **Desktop live sinds 29 dec 2026, de functions `telIngaves…` nog niet:** `overzicht/facturen-{jaar}` (verkoopfacturen zoals op
+- **Live sinds 29 dec 2026** (desktop en de functions `telIngaves…`): `overzicht/facturen-{jaar}` (verkoopfacturen zoals op
   het document, door de desktop) en `overzicht/ingaves` (uren en open kassalijsten, door de server). Volgorde: eerst de desktop,
   dan de functions: een oude desktop verwijdert `ingaves`. Inkoopfacturen zitten er nog niet in.
 
 ## Fase 3 — Expo-project opzetten (S, 2–3 dagen)
 Expo + expo-router + TypeScript, EAS Build/Submit, huisstijl (navy/blauw, donker thema),
 Firebase JS SDK (modulair) met AsyncStorage-persistentie.
+- **Basis gebouwd 29 dec 2026** in de map `ys-boekhouding-app` naast deze repo (nog alleen op de computer): Expo SDK 58,
+  huisstijl licht en donker, zes tabbladen met lege pagina's, verbinding met alleen de testdatabase, en een test die
+  rekenwerk in de app tegenhoudt. EAS Build/Submit volgt als er een Apple-account is. Nakijken bij de eerste echte build:
+  staat `NSAllowsArbitraryLoads` uit?
 
 ## Fase 4 — Inloggen en toegang (M, 4–6 dagen)
 Wachtwoord-login, verificatie, wachtwoord vergeten, bedrijfskiezer + wisselen,
@@ -184,11 +188,11 @@ Ysboekhouding/                 deze repo (publiek via GitHub Pages — geen secr
   docs/app-roadmap.md          dit bestand
 
 ys-boekhouding-app/            nieuwe repo (Expo)
-  app/                         schermen (expo-router)
+  src/app/                     schermen (expo-router)
     (auth)/                    inloggen, registreren, verifiëren, wachtwoord vergeten
     (tabs)/                    dashboard, uren, facturen, bonnen, kassa, profiel
     bedrijf-kiezen.tsx
-  src/
+  src/                         verder:
     firebase/                  init, auth, lezen (overzicht, facturen, ingaves), Functions-aanroepen
     hooks/                     useBedrijf, useOverzicht, useIngaves …
     components/                kaarten, knoppen, formulieren
