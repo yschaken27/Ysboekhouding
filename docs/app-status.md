@@ -22,7 +22,7 @@ Bijgewerkt: 29 december 2026 (alleen fase 2 tot en met 6, met de hand; de rest i
 | 3 Expo-project | 🟡 | Basis staat in `ys-boekhouding-app` en is op een iPhone bekeken. EAS volgt met het Apple-account. |
 | 4 Inloggen en toegang | 🟡 | Gebouwd en door de eigenaar op een iPhone bekeken, met verzonnen bedrijven. Twee functies nog niet live; Face ID testen in de eerste eigen build. |
 | 5 Dashboard | 🟡 | Gebouwd en vergeleken met de desktop. Nog op een telefoon bekijken. |
-| 6 Modules | 🟡 | Uren en Sales gebouwd en getest; nog op een telefoon bekijken. Facturen, bonnen en kassa nog niet. |
+| 6 Modules | 🟡 | Uren, Sales en Facturen (met betaling melden) gebouwd en getest; nog op een telefoon bekijken. Bonnen en kassa nog niet. |
 | 7 Testen | ⬜ | |
 | 8 Bèta | ⬜ | |
 | 9 Publicatie | ⬜ | Geen privacybeleid of supportpagina gevonden. |

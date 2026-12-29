@@ -139,7 +139,10 @@ Rapporten uitgebreid → v1.1.
   dagtarief. De app rekent niets: hij toont het tarief en na het indienen het bedrag van de server. Opdrachtgevers en tarieven
   komen mee met `mijnBedrijven`. **Nog niet live** (uitrollen vóór de app met de echte database praat): `mijnBedrijven`,
   `verwijderMijnAccount`, en opnieuw `dienUrenIn`, `wijzigUrenIn` en de vier `telIngaves…`-functies.
-- Volgende: facturen bekijken en betaling melden, dan bonnen, dan kassa.
+- **Facturen gebouwd 29 dec 2026**, getest met verzonnen bedrijven: open, vervallen en betaalde verkoopfacturen per jaar, de factuur
+  zelf (dezelfde bedragen als het factuurdocument op de website), betaling melden en intrekken. Alles komt uit `overzicht/actueel` en
+  `overzicht/facturen-{jaar}`; er was geen nieuwe server- of desktopcode voor nodig. Nog niet: inkoopfacturen en de factuur als PDF delen.
+- Volgende: bonnen, dan kassa.
 
 ## Fase 7 — Testen (L, 5–8 dagen)
 Rechten en onbevoegde toegang (emulator), scheiding tussen bedrijven, cijfers app vs desktop,
