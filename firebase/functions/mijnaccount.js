@@ -1,0 +1,65 @@
+// Wat de telefoon-app van de ingelogde klant zelf moet weten, en zijn account verwijderen (fase 4, docs/app-roadmap.md).
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { getAuth } = require('firebase-admin/auth');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { HOOFD_EIGENAAR } = require('./hulp');
+
+const STANDAARD_MODULES = ['dashboard', 'kassa', 'uploads']; // zelfde als verrijkActieveKassier() in src/js/basis/auth.js
+const VERS = 5 * 60; // seconden sinds het wachtwoord is ingevuld
+
+function eisIngelogd(request) {
+  const token = request.auth?.token;
+  const email = String(token?.email || '').toLowerCase();
+  if (!email) throw new HttpsError('unauthenticated', 'Log eerst in.');
+  return { email, token };
+}
+
+// De bedrijven waar deze klant bij mag, met naam en aangezette onderdelen. Zo hoeft de app data/main
+// (de hele boekhouding) niet te lezen. Iemand mag alleen iets zien als hij op de gastenlijst staat.
+exports.mijnBedrijven = onCall(async (request) => {
+  const { email, token } = eisIngelogd(request);
+  if (!token.email_verified) throw new HttpsError('failed-precondition', 'Bevestig eerst je e-mailadres.');
+  const db = getFirestore();
+  const namen = (await db.collection('bedrijven_toegang').doc(email).get()).data()?.bedrijven || [];
+  if (!namen.length) return { bedrijven: [] };
+  const refs = namen.flatMap((naam) => {
+    const ref = db.collection('bedrijven').doc(naam);
+    return [ref.collection('toegang').doc('lijst'), ref.collection('data').doc('main')];
+  });
+  const docs = await db.getAll(...refs, { fieldMask: ['emails', 'kassiers', 'profiel'] });
+  const bedrijven = namen.flatMap((id, i) => {
+    const lijst = docs[i * 2].data(), main = docs[i * 2 + 1].data();
+    if (!main || !(lijst?.emails || []).includes(email)) return [];
+    const ik = (main.kassiers || []).find(k => String(k?.email || '').toLowerCase() === email);
+    const modules = (ik?.modules || STANDAARD_MODULES).filter(m => m !== 'uren' || main.profiel?.urenAan);
+    return [{ id, naam: main.profiel?.naam || id, mijnNaam: ik?.naam || '', modules }];
+  });
+  return { bedrijven };
+});
+
+// Login en toegang weg; de boekhouding van het bedrijf blijft staan (bewaarplicht). Eerst de toegang, de login
+// als laatste: gaat er iets mis, dan kan de klant nog inloggen en het opnieuw proberen.
+exports.verwijderMijnAccount = onCall(async (request) => {
+  const { email, token } = eisIngelogd(request);
+  if (email === HOOFD_EIGENAAR) throw new HttpsError('permission-denied', 'Het account van de boekhouder kan hier niet weg.');
+  if (Date.now() / 1000 - token.auth_time > VERS) throw new HttpsError('failed-precondition', 'Vul je wachtwoord opnieuw in.');
+
+  // Zonder bevestigd adres staat niet vast dat het zijn adres is: dan alleen de login, niet de toegang van dat adres.
+  if (token.email_verified) {
+    const db = getFirestore();
+    // listDocuments geeft ook bedrijven zonder velden op het hoofddocument (zie getBedrijvenLijst).
+    for (const bedrijf of await db.collection('bedrijven').listDocuments()) {
+      const lijst = bedrijf.collection('toegang').doc('lijst'), main = bedrijf.collection('data').doc('main');
+      await db.runTransaction(async (tx) => {
+        const [l, m] = await tx.getAll(lijst, main, { fieldMask: ['emails', 'kassiers'] });
+        const kassiers = m.data()?.kassiers || [];
+        const over = kassiers.filter(k => String(k?.email || '').toLowerCase() !== email);
+        if ((l.data()?.emails || []).includes(email)) tx.update(lijst, { emails: FieldValue.arrayRemove(email) });
+        if (over.length !== kassiers.length) tx.update(main, { kassiers: over });
+      });
+    }
+    await db.collection('bedrijven_toegang').doc(email).delete();
+  }
+  await getAuth().deleteUser(request.auth.uid);
+  return { verwijderd: true };
+});

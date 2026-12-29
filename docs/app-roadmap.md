@@ -110,6 +110,12 @@ Firebase JS SDK (modulair) met AsyncStorage-persistentie.
 ## Fase 4 — Inloggen en toegang (M, 4–6 dagen)
 Wachtwoord-login, verificatie, wachtwoord vergeten, bedrijfskiezer + wisselen,
 account verwijderen (login + toegang weg; boekhouding 7 jaar bewaard, art. 52 AWR — uitleggen).
+- **Gebouwd 29 dec 2026**, getest met verzonnen bedrijven. De app haalt naam en onderdelen op via `mijnBedrijven`, zodat hij
+  `data/main` niet hoeft te lezen; `verwijderMijnAccount` vraagt opnieuw het wachtwoord en laat de boekhouding staan
+  (`firebase/functions/mijnaccount.js`). Een bevestigd adres is in de app verplicht. **Deze twee functies staan nog niet live.**
+- Bekend: staat er bij de eigenaar nog een opslag open terwijl een klant zijn account verwijdert, dan kan de naam terugkomen
+  in de gebruikerslijst. Toegang en login komen daar niet mee terug. Voor het indienen nog oplossen.
+- Op de telefoon bekijken: `npm run emulator` en `npm run emulator:seed` hier, dan in de app-map `npm run telefoon` en Expo Go.
 
 ## Fase 5 — Dashboard (M, 3–5 dagen)
 Leest het overzichtsdocument + eigen ingaves. Cijfers moeten gelijk zijn aan de desktop.
@@ -121,7 +127,7 @@ Rapporten uitgebreid → v1.1.
 - **Besluit 29 dec 2026: sales zit in het tabblad Uren, niet bij Facturen.** Een gebruiker heeft uren óf sales; met alleen
   sales heet het tabblad "Sales". Uren gaan via `dienUrenIn` naar het Urenoverzicht, sales via `dienSalesIn` naar het
   Salesoverzicht van de eigenaar. De server controleert de module (`eisModule`) en de eigenaar kiest per gebruiker uren óf
-  sales: gebouwd en getest, nog niet live.
+  sales: live sinds 29 dec 2026.
 
 ## Fase 7 — Testen (L, 5–8 dagen)
 Rechten en onbevoegde toegang (emulator), scheiding tussen bedrijven, cijfers app vs desktop,
@@ -155,7 +161,7 @@ Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
 - [ ] Google Play: welk account past bij een eenmanszaak, en kan de app daar ook alleen via een link?
 
 **Inloggen en account (fase 4)**
-- [ ] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v).
+- [x] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v). Gebouwd, nog niet live.
 - [ ] Alleen ons eigen e-mailadres + wachtwoord. Komt er ooit inloggen met Google bij, dan is ook een
       privacyvriendelijke tweede keuze nodig, zoals Inloggen met Apple (4.8).
 - [ ] Privacybeleid en contactgegevens makkelijk te vinden in de app, niet alleen in de winkel (5.1.1 i, 1.5).
@@ -193,12 +199,13 @@ Ysboekhouding/                 deze repo (publiek via GitHub Pages — geen secr
 
 ys-boekhouding-app/            nieuwe repo (Expo)
   src/app/                     schermen (expo-router)
-    (auth)/                    inloggen, registreren, verifiëren, wachtwoord vergeten
+    (auth)/                    inloggen, bevestigen, wachtwoord vergeten
     (tabs)/                    dashboard, uren, facturen, bonnen, kassa, profiel
-    bedrijf-kiezen.tsx
+    bedrijf-kiezen.tsx, account-verwijderen.tsx
   src/                         verder:
     firebase/                  init, auth, lezen (overzicht, facturen, ingaves), Functions-aanroepen
-    hooks/                     useBedrijf, useOverzicht, useIngaves …
+    sessie/                    wie is ingelogd en welk bedrijf (Sessie.tsx)
+    toegang.ts                 welke tabbladen iemand ziet
     components/                kaarten, knoppen, formulieren
     theme/                     kleuren, typografie
     format/                    fmt (€), datums — alleen weergave, geen boekhoudlogica

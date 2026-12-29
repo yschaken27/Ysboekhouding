@@ -1,5 +1,5 @@
 # Hoe ver zijn we met de telefoon-app?
-Bijgewerkt: 29 december 2026 (alleen fase 2 en 3, met de hand; de rest is van 25 december) · op basis van d7e2327 (gelijk aan origin/main), plus de nog niet vastgelegde tekst in de roadmap en CLAUDE.md
+Bijgewerkt: 29 december 2026 (alleen fase 2, 3 en 4, met de hand; de rest is van 25 december) · op basis van d7e2327 (gelijk aan origin/main), plus de nog niet vastgelegde tekst in de roadmap en CLAUDE.md
 
 **Klaar om aan de app te beginnen: nog niet** — klanten hebben nog oude schrijfrechten en een bevestigd e-mailadres is nog niet verplicht. De basis van de app staat er al, met alleen de testdatabase.
 **Volgende stap:** alle klanten hun e-mailadres laten bevestigen (status staat in Instellingen).
@@ -19,8 +19,8 @@ Bijgewerkt: 29 december 2026 (alleen fase 2 en 3, met de hand; de rest is van 25
 | 1.7 Verwerken op de desktop | ✅ | Betaling bevestigen en kassalijst goedkeuren zitten in de desktop. |
 | 1.8 Datalocatie en verwerkersovereenkomst | ❓ | Database `eur3`, opslag `europe-west1` volgens documentatie. Overeenkomst: eigenaar. |
 | 2 Overzichtsdocument | ✅ | Live, ook facturen, urentotalen en open kassalijsten, met tests. Inkoopfacturen zitten er nog niet in. |
-| 3 Expo-project | 🟡 | Basis staat in `ys-boekhouding-app`, alleen op de computer. Nog niet op een telefoon bekeken; EAS volgt met het Apple-account. |
-| 4 Inloggen en toegang | ⬜ | Ook "account verwijderen" bestaat nog niet. |
+| 3 Expo-project | 🟡 | Basis staat in `ys-boekhouding-app` en is op een iPhone bekeken. EAS volgt met het Apple-account. |
+| 4 Inloggen en toegang | 🟡 | Gebouwd en getest in de browser met verzonnen bedrijven. Nog op een telefoon bekijken; twee functies nog niet live. |
 | 5 Dashboard | ⬜ | |
 | 6 Modules | ⬜ | |
 | 7 Testen | ⬜ | |

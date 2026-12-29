@@ -83,4 +83,4 @@ exports.accountStatus = onCall(async (request) => {
 });
 
 Object.assign(exports, require('./betaalmeldingen'), require('./kassalijsten'), require('./uren'), require('./bonnen'),
-  require('./ingaves'));
+  require('./ingaves'), require('./mijnaccount'));

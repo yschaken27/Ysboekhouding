@@ -64,4 +64,4 @@ function eisModule(main, email, module) {
   }
 }
 
-module.exports = { leesId, leesDatum, eisEigenaar, eisGast, eisToegang, eisModule, kassierNaam };
+module.exports = { HOOFD_EIGENAAR, leesId, leesDatum, eisEigenaar, eisGast, eisToegang, eisModule, kassierNaam };
