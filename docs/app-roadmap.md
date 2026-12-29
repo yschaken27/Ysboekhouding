@@ -150,6 +150,16 @@ Rapporten uitgebreid → v1.1.
 ## Fase 7 — Testen (L, 5–8 dagen)
 Rechten en onbevoegde toegang (emulator), scheiding tussen bedrijven, cijfers app vs desktop,
 offline/foutpaden, sync desktop ↔ app. Alleen fictieve data.
+- **Eerste ronde 29 dec 2026, op de testserver:**
+  - Afscherming (`tests/functions/afscherming.test.mjs`): elke functie, elk document en elk bestand van een ander bedrijf wordt
+    geweigerd, ook direct nadat de toegang is ingetrokken. Een nieuwe functie die niet in die test staat, laat hem falen.
+  - Tegelijk werken (`tests/functions/tegelijk.test.mjs`): vijf klanten van twee bedrijven sturen tegelijk uren, kassalijsten en bonnen in;
+    elk bestand in Storage hoort bij de juiste bon. Ook gedaan met de echte desktop open: 46 keer opslaan en goedkeuren
+    terwijl drie klanten 57 dingen instuurden. Niets kwijt of dubbel, elke lijst één keer geboekt.
+  - Bedragen app en desktop: 24 maanden, 8 kwartalen en alle facturen gelijk tot op de cent.
+  - Traag of weggevallen internet, leeg bedrijf, onderdelen uit, schermen van 320 tot 1024 breed.
+- Nog te doen: echte Android-telefoon en iPad, een bedrijf met heel veel gegevens, en opnieuw testen als het oude schrijfrecht
+  van klanten dicht is (fase 1).
 
 ## Fase 8 — Bèta (M, 3–5 dagen + wachttijd)
 TestFlight; Google Play gesloten test (persoonlijk account: 12 testers, 14 dagen; organisatie-
