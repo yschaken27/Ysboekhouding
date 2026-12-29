@@ -2,7 +2,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { HOOFD_EIGENAAR, tarievenVan } = require('./hulp');
+const { HOOFD_EIGENAAR, eisEigenaar, leesId, tarievenVan } = require('./hulp');
 
 const STANDAARD_MODULES = ['dashboard', 'kassa', 'uploads']; // zelfde als verrijkActieveKassier() in src/js/basis/auth.js
 const VERS = 5 * 60; // seconden sinds het wachtwoord is ingevuld
@@ -53,6 +53,7 @@ exports.verwijderMijnAccount = onCall(async (request) => {
   // Zonder bevestigd adres staat niet vast dat het zijn adres is: dan alleen de login, niet de toegang van dat adres.
   if (token.email_verified) {
     const db = getFirestore();
+    const melding = db.collection('accounts_verwijderd').doc(email), op = new Date().toISOString(); // voor de eigenaar
     // listDocuments geeft ook bedrijven zonder velden op het hoofddocument (zie getBedrijvenLijst).
     for (const bedrijf of await db.collection('bedrijven').listDocuments()) {
       const lijst = bedrijf.collection('toegang').doc('lijst'), main = bedrijf.collection('data').doc('main');
@@ -60,12 +61,36 @@ exports.verwijderMijnAccount = onCall(async (request) => {
         const [l, m] = await tx.getAll(lijst, main, { fieldMask: ['emails', 'kassiers'] });
         const kassiers = m.data()?.kassiers || [];
         const over = kassiers.filter(k => String(k?.email || '').toLowerCase() !== email);
-        if ((l.data()?.emails || []).includes(email)) tx.update(lijst, { emails: FieldValue.arrayRemove(email) });
+        if ((l.data()?.emails || []).includes(email)) {
+          const ik = kassiers.find(k => String(k?.email || '').toLowerCase() === email);
+          tx.update(lijst, { emails: FieldValue.arrayRemove(email) });
+          tx.set(melding, { email, naam: ik?.naam || '', op, bedrijven: FieldValue.arrayUnion(bedrijf.id) }, { merge: true });
+        }
         if (over.length !== kassiers.length) tx.update(main, { kassiers: over });
       });
     }
     await db.collection('bedrijven_toegang').doc(email).delete();
   }
   await getAuth().deleteUser(request.auth.uid);
+  return { verwijderd: true };
+});
+
+// De eigenaar ruimt een klant op (archief.js, auth.js). Alleen als die nergens meer toegang heeft.
+exports.verwijderKlantLogin = onCall(async (request) => {
+  eisEigenaar(request);
+  const email = leesId(request.data?.email, 'e-mailadres').trim().toLowerCase();
+  if (email === HOOFD_EIGENAAR) throw new HttpsError('permission-denied', 'Je eigen account kan hier niet weg.');
+  const db = getFirestore(), eigen = db.collection('bedrijven_toegang').doc(email);
+  const bedrijven = await db.collection('bedrijven').listDocuments();
+  const [toegang, ...lijsten] = await db.getAll(eigen, ...bedrijven.map(b => b.collection('toegang').doc('lijst')));
+  if (toegang.data()?.bedrijven?.length || lijsten.some(l => (l.data()?.emails || []).includes(email))) {
+    throw new HttpsError('failed-precondition', 'Deze klant heeft nog toegang tot een bedrijf.');
+  }
+  const account = await getAuth().getUserByEmail(email).catch((e) => {
+    if (e.code === 'auth/user-not-found') return null;
+    throw e;
+  });
+  if (account) await getAuth().deleteUser(account.uid);
+  await eigen.delete();
   return { verwijderd: true };
 });

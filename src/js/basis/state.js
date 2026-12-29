@@ -944,12 +944,13 @@ function loadCloud(){
   if(!window.FB){ toonSyncStatus('fout'); return; }
   const stopMeldingen = luisterBetaalmeldingen(huidigBedrijf);
   const stopKassa = luisterKassaIngediend(huidigBedrijf);
+  const stopAccounts = luisterVerwijderdeAccounts();
   const stopAlles = window.FB.luisterAlles(
     huidigBedrijf,
     verwerkCloudData,
     err=>{ toonSyncStatus('fout'); toast('Cloud laden mislukt.','warning'); console.error('Load fout:', err); }
   );
-  _stopCloudListeners = ()=>{ stopAlles(); stopMeldingen(); stopKassa(); };
+  _stopCloudListeners = ()=>{ stopAlles(); stopMeldingen(); stopKassa(); stopAccounts(); };
   laadGebruikersInDB();
 }
 async function laadGebruikersInDB(){
@@ -995,6 +996,7 @@ async function _verlaatHuidigBedrijf(){
 }
 
 async function _wisselBedrijfKern(naam){
+  if(bedrijfWegBezig()) return false; // openen tijdens het verwijderen zou het bedrijf opnieuw aanmaken
   const verlaten = await _verlaatHuidigBedrijf(); // altijd eerst (#15)
   if(!verlaten) return false;
   huidigBedrijf=naam;
@@ -1103,50 +1105,6 @@ async function _slaaBijlagenIDB(factuurId){
     await idbSla(bijlageIdbId(factuurId, i)+'_data', b.data);
   }
   return _bijlagenBuffer.map(b=>({naam:b.naam, type:b.type, datum:b.datum}));
-}
-
-async function verwijderBedrijf(naam){
-  if(naam===huidigBedrijf){toast('Wissel eerst naar een ander bedrijf voor je dit verwijdert.','warning');return;}
-  const ok=await bevestig(`Bedrijf "${naam}" en alle data permanent verwijderen?\n\nDit verwijdert ook alle data in Firebase.`,'Bedrijf verwijderen','Ja, verwijder dit bedrijf');
-  if(!ok) return;
-  if(!checkOnline()) return;
-  // Een save die nog onderweg is (bv. van dit bedrijf, van vóór de wissel) zou het na het
-  // verwijderen opnieuw aanmaken — eerst alles wegschrijven.
-  await flushSave();
-  if(_heeftOnbevestigdeSave()){
-    toast('Er staan nog wijzigingen die niet zijn opgeslagen. Probeer het zo opnieuw.','warning');
-    return;
-  }
-  // Ook een overzicht dat nog in de rij staat zou na het verwijderen terugkomen. Begrensd: zonder netwerk blijft het hangen.
-  await Promise.race([_overzichtKeten, new Promise(r=>setTimeout(r, 8000))]);
-  // Eerst de cloud; pas als die helemaal gelukt is lokaal weghalen. Mislukt er iets, dan
-  // blijft het bedrijf in de lijst zodat verwijderen opnieuw geprobeerd kan worden.
-  let res;
-  try{
-    res = JSON.parse(await fbAanroep(fb=>fb.verwijderBedrijfCloud(naam)) || '{}');
-  }catch(e){
-    console.error('Firebase verwijder fout:', e);
-    toast(`Bedrijf "${naam}" niet verwijderd — de cloud gaf een fout. Probeer het opnieuw.`,'error');
-    return;
-  }
-  if(!res.ok){
-    const mislukt = res.mislukt||[];
-    const tekst = mislukt.slice(0,5).join(', ') + (mislukt.length>5 ? ` en nog ${mislukt.length-5}` : '');
-    toast(`Bedrijf "${naam}" niet volledig verwijderd. Mislukt: ${tekst}. Probeer het opnieuw.`,'error');
-    return;
-  }
-  localStorage.removeItem('ledger_'+naam.replace(/\s+/g,'_').toLowerCase());
-  saveBedrijven(getBedrijven().filter(b=>b!==naam));
-  // Ook uit de bedrijvenlijst per gebruiker (gebruikersbeheer). Pas ná saveBedrijven:
-  // slaKassiersOpCloud schrijft naar alle bedrijven in de lijst en zou het verwijderde
-  // bedrijf anders opnieuw aanmaken.
-  const metBedrijf = (DB.kassiers||[]).filter(k=>Array.isArray(k.bedrijven) && k.bedrijven.includes(naam));
-  if(metBedrijf.length){
-    metBedrijf.forEach(k=>{ k.bedrijven = k.bedrijven.filter(b=>b!==naam); });
-    await slaKassiersOpCloud();
-  }
-  toast(`Bedrijf "${naam}" volledig verwijderd.`,'info');
-  renderBedrijfList();
 }
 
 function switchBedrijfTab(tab){
@@ -1316,6 +1274,7 @@ function renderBedrijfList(behoudZoek){
         <div class="entity-meta">${isActief?'Je werkt nu in deze administratie':esc(_bedrijfLaatstTekst(laatst[b]))}</div>
       </div>
       <div class="entity-acties">
+        ${isActief?'<button class="btn btn-secondary btn-sm" id="archief-knop" onclick="downloadArchief()">Archief downloaden</button>':''}
         ${magWeg?`<button class="entity-del" title="Bedrijf verwijderen"
            onclick="event.stopPropagation();verwijderBedrijf('${veilig}')">🗑</button>`:''}
         ${isActief?'':'<span class="entity-chevron">›</span>'}

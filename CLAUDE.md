@@ -48,6 +48,7 @@ de mobiele app is; de vaste activa zitten er ook in. De laadvolgorde staat in `i
 | `basis/auth.js` | Inloggen, rolbepaling, kassier-beheer (CRUD), gebruiker-detail modal |
 | `../../firebase/functions/rekenregels.js` | Alle rekenformules, gedeeld door app en server (#36) |
 | `boekhouding/overzicht.js` | Kant-en-klare cijfers per jaar voor de klant-app (`bouwOverzicht`, `werkOverzichtBij`) |
+| `boekhouding/archief.js` | Bedrijf downloaden als zip, terugzetten en verwijderen; melding als een klant zijn account verwijderde |
 | `klant/betaalmeldingen.js` | Betaling melden (klant) en bevestigen/afwijzen op het dashboard (eigenaar) |
 | `klant/kassa-ingediend.js` | Kassalijst indienen/intrekken (klant) en overnemen bij goedkeuren/afwijzen (eigenaar) |
 | `boekhouding/facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
@@ -191,7 +192,23 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   `verwijderBijlage` en `verwijderAlleBijlagen` halen bijlagen mét `driveUrl` ook uit Storage
   (`verwijderBijlagenCloud`).
 
-## Bedrijf verwijderen (`verwijderBedrijf` → `verwijderBedrijfCloud`)
+## Archief en bedrijf verwijderen (`src/js/boekhouding/archief.js`, dec 2026)
+"Archief downloaden" bij het open bedrijf maakt één zip: facturen, bonnen, bijlagen, jaaroverzichten, lijsten voor Excel en
+`Reservekopie/gegevens.json` (de Firestore-documenten zoals ze zijn, zonder `kassiers`: daar staan ook andere klanten in).
+Verwijderen kan pas als de eigenaar die zip aanwijst en de inhoud gelijk is aan de cloud (`_controleerArchief`), en vlak voor het
+verwijderen nog eens. "Archief terugzetten" zet het bedrijf weer neer; de gebruikers moeten opnieuw worden toegevoegd.
+- **Komt er een nieuwe collectie onder `bedrijven/{b}`**, zet hem dan in `haalBedrijfRuw` én `verwijderBedrijfCloud`, anders gaat hij
+  stil verloren of blijft hij achter. Nieuw veld in `data/*`: gaat vanzelf mee.
+- Bijlagen bij facturen staan alleen op de computer waar ze zijn toegevoegd: daar het archief maken. Wat ontbreekt staat in "Lees mij".
+- Heeft een klant geen ander bedrijf meer, dan gaat zijn login mee weg (Cloud Function `verwijderKlantLogin`, weigert zolang hij ergens
+  toegang heeft). Verwijdert een klant zelf zijn account, dan schrijft de server `accounts_verwijderd/{email}` en staat dat op het dashboard.
+
+- `voerBedrijfWegUit` sluit eerst de toegang van de klant, vergelijkt dan nog eens met het archief en wist pas daarna; is er niets
+  gewist, dan gaat de toegang weer open. Een tweede poging mag documenten missen die al weg zijn (`_allesInArchief`), nooit nieuwe
+  of gewijzigde hebben. Zolang het loopt blokkeert `bedrijfWegBezig()` het wisselen van bedrijf: niet weghalen.
+- De lijsten rekenen niets zelf uit: ze gebruiken dezelfde functies als de rapporten (`_factuurBoekRegels`, `_kassaBedragen`, `_bankGbDelen`, `berekenSchema`).
+
+Het verwijderen zelf (`verwijderBedrijfCloud`):
 Cloud eerst, lokaal pas bij `{ok:true}`; anders blijft het bedrijf in de lijst en kan het opnieuw.
 Volgorde, elke stap alleen als de vorige gelukt is: bijlagepaden verzamelen (`listAll` op
 `{bedrijf}/facturen/`, terugval op `bijlagenMeta`, plus `{bedrijf}/bonnen/` zonder terugval) → Storage + `bedrijven_toegang` bijwerken →

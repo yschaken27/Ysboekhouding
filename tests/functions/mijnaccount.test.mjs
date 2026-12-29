@@ -18,6 +18,7 @@ beforeEach(async () => {
   await wisAccounts();
   await db.recursiveDelete(db.collection('bedrijven'));
   await db.recursiveDelete(db.collection('bedrijven_toegang'));
+  await db.recursiveDelete(db.collection('accounts_verwijderd'));
   await vulTestdata(db);
 });
 after(() => deleteApp(app));
@@ -54,6 +55,9 @@ test('account verwijderen: login en toegang weg, boekhouding en andere klant bli
   for (const b of [BEDRIJF_A, BEDRIJF_B]) assert.deepEqual((await lees(`bedrijven/${b}/data/main`)).kassiers.map(k => k.email), [KLANT_B]);
   assert.deepEqual(await lees(`bedrijven/${BEDRIJF_A}/toegang/lijst`), { emails: [] });
   assert.equal(await lees(`bedrijven_toegang/${KLANT_A}`), undefined);
+  const { op, naam, ...melding } = await lees(`accounts_verwijderd/${KLANT_A}`);
+  assert.ok(op && naam);
+  assert.deepEqual(melding, { email: KLANT_A, bedrijven: [BEDRIJF_A] });
   // De oude sessie werkt nog even door; toegang is er niet meer.
   assert.equal((await roep('bonnenLijst', { bedrijf: BEDRIJF_A }, t)).error.status, 'PERMISSION_DENIED');
 
@@ -93,4 +97,23 @@ test('uren indienen lukt met precies het tarief dat mijnBedrijven geeft, ook bij
     assert.equal(r.result?.ingave.tariefBedrag, tarief.bedrag, JSON.stringify(r));
   }
   assert.equal(n, 3);
+});
+
+test('klantlogin verwijderen: alleen door de eigenaar, en pas als de klant nergens meer toegang heeft', async () => {
+  const eigenaar = await inlogToken(EIGENAAR, true), klant = await inlogToken(KLANT_A, true);
+  const weg = (email, t = eigenaar) => roep('verwijderKlantLogin', { email }, t);
+  assert.equal((await roep('verwijderKlantLogin', { email: KLANT_A })).error.status, 'PERMISSION_DENIED');
+  assert.equal((await weg(KLANT_B, klant)).error.status, 'PERMISSION_DENIED');
+  assert.equal((await weg(EIGENAAR)).error.status, 'PERMISSION_DENIED');
+  assert.equal((await weg('a/b')).error.status, 'INVALID_ARGUMENT');
+  assert.equal((await weg(KLANT_A)).error.status, 'FAILED_PRECONDITION');
+  // Eigen lijst leeg, maar nog wel op een gastenlijst: ook dan niet.
+  await db.doc(`bedrijven_toegang/${KLANT_A}`).set({ bedrijven: [] });
+  assert.equal((await weg(KLANT_A)).error.status, 'FAILED_PRECONDITION');
+  assert.equal(await inlogFout(KLANT_A), undefined);
+  await db.doc(`bedrijven/${BEDRIJF_A}/toegang/lijst`).set({ emails: [] });
+  assert.deepEqual((await weg(KLANT_A)).result, { verwijderd: true });
+  assert.ok(await inlogFout(KLANT_A));
+  assert.equal(await lees(`bedrijven_toegang/${KLANT_A}`), undefined);
+  assert.deepEqual((await weg(KLANT_A)).result, { verwijderd: true }); // nog een keer mag
 });

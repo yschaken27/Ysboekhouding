@@ -508,6 +508,45 @@
       return JSON.stringify({exists:true, bedrijven: Array.isArray(data.bedrijven) ? data.bedrijven : []});
     },
 
+    // ===== Archief (archief.js) =====
+    // Alles wat van dit bedrijf in Firestore staat, zoals het er staat. 'overzicht' (afgeleid) en 'toegang' horen er niet bij.
+    async haalBedrijfRuw(bedrijf){
+      const ref = db.collection('bedrijven').doc(bedrijf), uit = {};
+      await Promise.all(['data','uploads','betaalmeldingen','kassa_ingediend'].map(async sub=>{
+        const snap = await ref.collection(sub).get({source:'server'});
+        uit[sub] = Object.fromEntries(snap.docs.map(d=>[d.id, d.data()]));
+      }));
+      return JSON.stringify(uit);
+    },
+    // Zet de gegevens van haalBedrijfRuw terug als nieuw bedrijf. De aanroeper controleert dat het nog niet bestaat.
+    async zetBedrijfTerug(bedrijf, ruwJson, kassiersJson){
+      const ruw = JSON.parse(ruwJson), ref = db.collection('bedrijven').doc(bedrijf);
+      ruw.data.main = { ...ruw.data.main, kassiers: JSON.parse(kassiersJson) };
+      await ref.set({ naam: bedrijf, aangemaakt: firebase.firestore.FieldValue.serverTimestamp() });
+      await Promise.all(Object.entries(ruw).flatMap(([sub, docs])=>
+        Object.entries(docs).map(([id, inhoud])=>ref.collection(sub).doc(id).set(inhoud))));
+    },
+    async zetBonTerug(bedrijf, id, blob){ await storage.ref(`${bedrijf}/bonnen/${id}`).put(blob, { contentType: blob.type }); },
+    async haalBijlage(bedrijf, factuurId, naam){
+      const antwoord = await fetch(await storage.ref(`${bedrijf}/facturen/${factuurId}/${naam}`).getDownloadURL());
+      if(!antwoord.ok) throw new Error('Bijlage ophalen mislukt.');
+      return antwoord.blob();
+    },
+    // Alle bijlagen van dit bedrijf in Storage, ook van facturen die al verwijderd zijn: [{factuurId, naam}]
+    async lijstBijlagen(bedrijf){
+      const mappen = (await storage.ref(`${bedrijf}/facturen`).listAll()).prefixes;
+      return (await Promise.all(mappen.map(async m=>(await m.listAll()).items.map(i=>({ factuurId:m.name, naam:i.name }))))).flat();
+    },
+    async verwijderKlantLogin(email){ return _roepFunctie('verwijderKlantLogin', { email }); },
+    // Klanten die in de app zelf hun account verwijderden; de server schrijft, de eigenaar leest en ruimt op.
+    luisterVerwijderdeAccounts(callback){
+      return db.collection('accounts_verwijderd').onSnapshot(
+        snap=>callback(snap.docs.map(d=>d.data())),
+        err=>console.error('[luisterVerwijderdeAccounts]', err)
+      );
+    },
+    async wisVerwijderdAccount(email){ await db.collection('accounts_verwijderd').doc(email).delete(); },
+
     // Verwijder alle Firebase-data van een bedrijf, in drie fasen. Geeft {ok, mislukt:[...]}
     // terug met per mislukte stap een leesbare naam.
     // A. Bijlagepaden verzamelen: de hele map {naam}/facturen/ via listAll (vangt ook
@@ -544,7 +583,7 @@
           ))];
         } catch(e){
           console.error('[verwijderBedrijfCloud] factuurdata lezen', e);
-          return JSON.stringify({ok:false, mislukt:['factuurdata lezen (er is niets verwijderd)']});
+          return JSON.stringify({ok:false, nietsWeg:true, mislukt:['factuurdata lezen (er is niets verwijderd)']});
         }
       }
 
@@ -552,7 +591,7 @@
       try { paden.push(...await lijstMap(storage.ref(`${naam}/bonnen`))); }
       catch(e){
         console.error('[verwijderBedrijfCloud] bonnen zoeken', e);
-        return JSON.stringify({ok:false, mislukt:['bonnen zoeken (er is niets verwijderd)']});
+        return JSON.stringify({ok:false, nietsWeg:true, mislukt:['bonnen zoeken (er is niets verwijderd)']});
       }
 
       // Voert taken uit via allSettled en geeft de labels van de mislukte taken terug.

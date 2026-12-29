@@ -1378,6 +1378,9 @@ function verkoopFactuurGegevens(f){
     .map(pct=>({label:`BTW ${pct}%`, bedrag:perTarief[pct]}));
 
   const btwBedrag = parseFloat(f.btwBedrag)||0;
+  // Oude urenfactuur zonder regels: één regel met het geboekte bedrag, anders is de factuur leeg en mist de BTW.
+  const zonderRegels = !regels.length;
+  if(zonderRegels) btwRegels.push({label:`BTW ${_factuurBtwPct(f)}%`, bedrag:btwBedrag});
   return {
     bedrijf,
     klantNaam: f.klant,
@@ -1388,7 +1391,7 @@ function verkoopFactuurGegevens(f){
     vervaldatumFmt: dFmt(f.vervaldatum),
     termijnLabel: berekenTermijnLabel(f.datum, f.vervaldatum),
     kolommen: ['Omschrijving','Aantal','Prijs','BTW','Bedrag'],
-    rijen: regels.map(r=>{
+    rijen: zonderRegels ? [['Werkzaamheden', '', '', _factuurBtwPct(f)+'%', fmt(f.totaalExcl)]] : regels.map(r=>{
       const aantal = parseFloat(r.aantal)||0, prijs = parseFloat(r.prijs)||0;
       return [ r.omschrijving||'',
                String(Math.round(aantal*100)/100).replace('.',','),

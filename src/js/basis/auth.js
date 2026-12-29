@@ -903,7 +903,7 @@ async function verwijderKassierViaDetail(){
   if(!checkOnline()) return;
   const k = (DB.kassiers||[]).find(k=>k.id===_gdKassierId);
   if(!k) return;
-  const ok = await bevestig(`Gebruiker "${k.naam}" verwijderen? Zij kunnen daarna niet meer inloggen.`,'Gebruiker verwijderen','Ja, verwijder deze gebruiker');
+  const ok = await bevestig(`Gebruiker "${k.naam}" verwijderen? De login wordt ook verwijderd. De boekhouding blijft staan.`,'Gebruiker verwijderen','Ja, verwijder deze gebruiker');
   if(!ok) return;
   // Haal het e-mailadres van alle toegangslijsten af (lege selectie = overal weg).
   // Lukt dat niet, dan blijft de gebruiker staan: anders lijkt de toegang weg terwijl die er nog is.
@@ -911,13 +911,17 @@ async function verwijderKassierViaDetail(){
     toast('De toegang is niet volledig ingetrokken, de gebruiker is daarom niet verwijderd. Controleer je internet en probeer het opnieuw.','error');
     return;
   }
-  DB.kassiers = DB.kassiers.filter(k=>k.id!==_gdKassierId);
+  if(k.email && k.email.toLowerCase()!==window._HOOFD_EIGENAAR){
+    try{ await fbAanroep(fb=>fb.verwijderKlantLogin(k.email)); }
+    catch(e){ console.error('[verwijderKlantLogin]', e); toast('De toegang is weg, maar de login nog niet. Probeer het opnieuw.','error'); return; }
+  }
+  DB.kassiers = DB.kassiers.filter(x=>x.id!==k.id); // niet _gdKassierId: intussen kan een ander venster open zijn
   save();
   await slaKassiersOpCloud();
   localStorage.setItem('ledger_kassiers_cache', JSON.stringify(DB.kassiers));
   closeModal('modal-gebruiker-detail');
   renderGebruikersBeheer();
-  toast('Gebruiker verwijderd en toegang ingetrokken.','info');
+  toast('Gebruiker en login verwijderd.','info');
 }
 
 // Voeg het e-mailadres toe aan de toegangslijst van de opgegeven bedrijven,

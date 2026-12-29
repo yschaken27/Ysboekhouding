@@ -101,6 +101,15 @@ for (const map of ['betaalmeldingen', 'kassa_ingediend', 'overzicht']) test(map 
   await assertSucceeds(als(EIGENAAR).doc(pad(BEDRIJF_A)).delete());
 });
 
+test('melding dat een account verwijderd is: alleen voor de eigenaar', async () => {
+  const pad = `accounts_verwijderd/${KLANT_A}`;
+  await assertSucceeds(als(EIGENAAR).doc(pad).set({ email: KLANT_A }));
+  await assertSucceeds(als(EIGENAAR).collection('accounts_verwijderd').get());
+  await assertFails(als(KLANT_A).doc(pad).get());
+  await assertFails(als(KLANT_A).doc(pad).set({ email: KLANT_A }));
+  await assertSucceeds(als(EIGENAAR).doc(pad).delete());
+});
+
 // ---------- Fase 1: gaat dicht ----------
 test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
   await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());

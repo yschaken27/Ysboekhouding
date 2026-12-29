@@ -116,7 +116,10 @@ account verwijderen (login + toegang weg; boekhouding 7 jaar bewaard, art. 52 AW
   `data/main` niet hoeft te lezen; `verwijderMijnAccount` vraagt opnieuw het wachtwoord en laat de boekhouding staan
   (`firebase/functions/mijnaccount.js`). Een bevestigd adres is in de app verplicht. **Deze twee functies staan nog niet live.**
 - Bekend: staat er bij de eigenaar nog een opslag open terwijl een klant zijn account verwijdert, dan kan de naam terugkomen
-  in de gebruikerslijst. Toegang en login komen daar niet mee terug. Voor het indienen nog oplossen.
+  in de gebruikerslijst. Toegang en login komen daar niet mee terug. "Gezien" bij de melding op het dashboard haalt hem weg.
+- **Archief en volledig verwijderen gebouwd 29 dec 2026** (`src/js/boekhouding/archief.js`), nog niet live. De eigenaar downloadt alles van een
+  bedrijf als één zip, kan het daarna helemaal verwijderen (ook de login van de klant) en het later uit de zip terugzetten. Uitrollen in
+  deze volgorde: functions (`verwijderMijnAccount`, `verwijderKlantLogin`), `firestore.rules`, dan de desktop.
 - **Openen met Face ID of code gebouwd 29 dec 2026.** Eén keer inloggen met e-mail en wachtwoord, daarna opent de app met Face ID
   of vingerafdruk, met de toegangscode van de telefoon als reserve. Op slot bij het openen en na een minuut weg. Echte Face ID
   nog testen in de eerste eigen build: Expo Go vraagt alleen de toegangscode.
@@ -140,7 +143,7 @@ Rapporten uitgebreid → v1.1.
 - **Uren en Sales gebouwd 29 dec 2026**, getest met verzonnen bedrijven: invullen, uren wijzigen, intrekken, toeslag, eigen tarief,
   dagtarief. De app rekent niets: hij toont het tarief en na het indienen het bedrag van de server. Opdrachtgevers en tarieven
   komen mee met `mijnBedrijven`. **Nog niet live** (uitrollen vóór de app met de echte database praat): `mijnBedrijven`,
-  `verwijderMijnAccount`, en opnieuw `dienUrenIn`, `wijzigUrenIn` en de vier `telIngaves…`-functies.
+  `verwijderMijnAccount`, `verwijderKlantLogin` en de vier `telIngaves…`-functies. `dienUrenIn` en `wijzigUrenIn` hoeven niet opnieuw.
 - **Facturen gebouwd 29 dec 2026**, getest met verzonnen bedrijven: open, vervallen en betaalde verkoopfacturen per jaar, de factuur
   zelf (dezelfde bedragen als het factuurdocument op de website), betaling melden en intrekken. Alles komt uit `overzicht/actueel` en
   `overzicht/facturen-{jaar}`; er was geen nieuwe server- of desktopcode voor nodig. Inkoopfacturen: voor nu niet (besluit eigenaar).

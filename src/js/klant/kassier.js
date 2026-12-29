@@ -186,9 +186,9 @@ async function mobTrekIngaveIn(id){
 // Schrijf de kassiers-lijst direct naar Firebase, los van save() en de balanscheck.
 // Wordt aangeroepen na elke wijziging aan een gebruiker (toevoegen/bewerken/verwijderen).
 // Schrijft de VOLLEDIGE huidige DB.kassiers, zodat wijzigen en verwijderen ook
-// doorkomen (uren/kassalijsten zijn append-only, kassiers niet).
+// doorkomen (uren/kassalijsten zijn append-only, kassiers niet). Geeft true als alles is weggeschreven.
 function slaKassiersOpCloud(){
-  if(!checkOnline()) return Promise.resolve();
+  if(!checkOnline()) return Promise.resolve(false);
   toonSyncStatus('opslaan');
   // Schrijf naar ALLE bekende bedrijven zodat module-wijzigingen overal zichtbaar zijn,
   // ongeacht in welk bedrijf de eigenaar op dat moment werkt.
@@ -196,10 +196,11 @@ function slaKassiersOpCloud(){
   return Promise.all(bedrijven.map(b=>
     fbAanroep(fb=>fb.slaKassiersOp(b, JSON.stringify(DB.kassiers||[])))
   ))
-    .then(()=>{ toonSyncStatus('opgeslagen'); })
+    .then(()=>{ toonSyncStatus('opgeslagen'); return true; })
     .catch(()=>{
       toonSyncStatus('fout');
       toast('Geen verbinding. Verbind met internet en probeer opnieuw.','error');
+      return false;
     });
 }
 // ============================================================

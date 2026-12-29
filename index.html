@@ -1249,6 +1249,30 @@
 </div>
 
 <!-- BEDRIJF MODAL -->
+<div class="modal-overlay" id="modal-bedrijf-weg" style="z-index:150;">
+  <div class="modal" style="width:520px;">
+    <div class="modal-header"><h3 id="weg-titel">Bedrijf verwijderen</h3><button class="modal-close" onclick="closeModal('modal-bedrijf-weg')">✕</button></div>
+    <p>Alle facturen, bonnen, uren en boekingen van dit bedrijf gaan weg. Dit kun je alleen terugdraaien met het archief.</p>
+    <div class="form-group" id="weg-archief" style="margin-top:16px;">
+      <label for="weg-bestand">Kies het archief van dit bedrijf</label>
+      <input id="weg-bestand" type="file" accept=".zip" onchange="kiesWegArchief(this)">
+      <small>Nog geen archief? Open het bedrijf en klik bij Bedrijven op "Archief downloaden".</small>
+    </div>
+    <p id="weg-leeg" style="margin-top:16px;">Dit bedrijf is leeg, een archief is niet nodig.</p>
+    <p id="weg-status" role="status" style="margin-top:8px;"></p>
+    <label id="weg-ontbreekt" class="weg-vink" style="display:none;"><input type="checkbox" id="weg-ontbreekt-ok" onchange="werkWegKnopBij()"> Ik weet dat deze bestanden niet in het archief zitten</label>
+    <p id="weg-logins" style="margin-top:16px;"></p>
+    <div class="form-group" style="margin-top:16px;">
+      <label for="weg-naam" id="weg-naam-label" style="text-transform:none;"></label>
+      <input id="weg-naam" type="text" autocomplete="off" oninput="werkWegKnopBij()">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-bedrijf-weg')">Annuleren</button>
+      <button class="btn btn-danger" id="weg-knop" onclick="voerBedrijfWegUit()" disabled>Definitief verwijderen</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-bedrijf">
   <div class="modal" style="width:720px;">
     <div class="modal-header"><h3>Bedrijven</h3><button class="modal-close" onclick="closeModal('modal-bedrijf')">✕</button></div>
@@ -1270,6 +1294,7 @@
                onkeydown="if(event.key==='Enter'){event.preventDefault();voegBedrijfToe();}">
         <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();voegBedrijfToe()">Toevoegen</button>
       </div>
+      <label class="archief-terug">Archief terugzetten<input type="file" accept=".zip" onchange="zetArchiefTerug(this)"></label>
     </div>
 
     <!-- TAB: PROFIEL -->
@@ -1390,6 +1415,7 @@
   <script src="src/js/boekhouding/bank.js"></script>
   <script src="src/js/boekhouding/btw-rapport.js"></script>
   <script src="src/js/boekhouding/overzicht.js"></script>
+  <script src="src/js/boekhouding/archief.js"></script>
   <script src="src/js/klant/kassier.js"></script>
   <script src="src/js/klant/activa.js"></script>
 </body>

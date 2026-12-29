@@ -116,6 +116,12 @@ service cloud.firestore {
       allow write: if isEigenaar();
     }
 
+    // ---------- accounts_verwijderd ----------
+    // Klanten die zelf hun account verwijderden (Cloud Function verwijderMijnAccount), als melding voor de eigenaar.
+    match /accounts_verwijderd/{email} {
+      allow read, write: if isEigenaar();
+    }
+
     // ---------- mail ----------
     // Bestemd voor de Firebase Trigger Email-extensie (maandfacturen-mailflow).
     // De collectie bestaat nog niet; deze regel staat er alvast zodat er nooit
