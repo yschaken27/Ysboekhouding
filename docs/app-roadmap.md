@@ -122,6 +122,10 @@ account verwijderen (login + toegang weg; boekhouding 7 jaar bewaard, art. 52 AW
 
 ## Fase 5 — Dashboard (M, 3–5 dagen)
 Leest het overzichtsdocument + eigen ingaves. Cijfers moeten gelijk zijn aan de desktop.
+- **Gebouwd 29 dec 2026**, getest met verzonnen cijfers (`npm run emulator:voorbeeld`): jaaromzet, omzet per maand, kosten en netto, uren,
+  BTW per kwartaal en openstaand. 24 maanden en 8 kwartalen vergeleken met de desktop: gelijk tot op de cent. Verandert de
+  boekhouder iets, dan verandert de app vanzelf mee. Een bedrijf krijgt pas cijfers als de boekhouder het één keer op de desktop opent.
+- Omzet uit sales die nog op goedkeuring wacht, staat er nog niet bij; dat komt met de Sales-tab in fase 6.
 
 ## Fase 6 — Modules (XL, 12–18 dagen)
 Uren, sales, kassa, bonnen (camera/bestand, compressie), facturen bekijken (verkoop + inkoop),

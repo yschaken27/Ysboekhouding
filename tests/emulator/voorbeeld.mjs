@@ -76,8 +76,10 @@ const kassier = { id: 'k_voorbeeld', email: EMAIL, naam: NAAM, bedrijven: [B], m
 const ref = db.doc('bedrijven/' + B);
 const anderen = (await db.collection('bedrijven').listDocuments()).filter(r => r.id !== B);
 const mains = await Promise.all(anderen.map(r => r.collection('data').doc('main').get()));
-const kassiers = [...(mains.find(d => d.exists)?.data().kassiers || []).filter(k => k.id !== kassier.id), kassier]; // in elk bedrijf dezelfde lijst
-await Promise.all(mains.filter(d => d.exists).map(d => d.ref.update({ kassiers })));
+const metVoorbeeld = lijst => [...(lijst || []).filter(k => k.id !== kassier.id), kassier];
+const kassiers = metVoorbeeld(mains.find(d => d.exists)?.data().kassiers);
+// Per bedrijf aanvullen, niet vervangen: Klant Twee uit seed.mjs heeft bij de kapper sales en bij de bakker uren.
+await Promise.all(mains.filter(d => d.exists).map(d => d.ref.update({ kassiers: metVoorbeeld(d.data().kassiers) })));
 await Promise.all([
   ref.set({ naam: 'Voorbeeld Bedrijf' }),
   ref.collection('toegang').doc('lijst').set({ emails: [EMAIL] }),
