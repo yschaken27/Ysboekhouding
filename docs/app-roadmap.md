@@ -115,6 +115,8 @@ account verwijderen (login + toegang weg; boekhouding 7 jaar bewaard, art. 52 AW
   (`firebase/functions/mijnaccount.js`). Een bevestigd adres is in de app verplicht. **Deze twee functies staan nog niet live.**
 - Bekend: staat er bij de eigenaar nog een opslag open terwijl een klant zijn account verwijdert, dan kan de naam terugkomen
   in de gebruikerslijst. Toegang en login komen daar niet mee terug. Voor het indienen nog oplossen.
+- **Nog te bouwen (wens eigenaar, 29 dec 2026): openen met Face ID of code.** Eén keer inloggen met e-mail en wachtwoord, daarna
+  de app openen met Face ID of vingerafdruk, met de toegangscode van de telefoon als reserve.
 - Op de telefoon bekijken: `npm run emulator` en `npm run emulator:seed` hier, dan in de app-map `npm run telefoon` en Expo Go.
 
 ## Fase 5 — Dashboard (M, 3–5 dagen)
