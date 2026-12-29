@@ -141,8 +141,11 @@ Rapporten uitgebreid → v1.1.
   `verwijderMijnAccount`, en opnieuw `dienUrenIn`, `wijzigUrenIn` en de vier `telIngaves…`-functies.
 - **Facturen gebouwd 29 dec 2026**, getest met verzonnen bedrijven: open, vervallen en betaalde verkoopfacturen per jaar, de factuur
   zelf (dezelfde bedragen als het factuurdocument op de website), betaling melden en intrekken. Alles komt uit `overzicht/actueel` en
-  `overzicht/facturen-{jaar}`; er was geen nieuwe server- of desktopcode voor nodig. Nog niet: inkoopfacturen en de factuur als PDF delen.
-- Volgende: bonnen, dan kassa.
+  `overzicht/facturen-{jaar}`; er was geen nieuwe server- of desktopcode voor nodig. Inkoopfacturen: voor nu niet (besluit eigenaar).
+- **Factuur als PDF, Bonnen en Kassa gebouwd 29 dec 2026**, getest in de browser met verzonnen bedrijven, ook goedkeuren en afwijzen
+  aan de desktopkant. De PDF is hetzelfde document als op de website; een test in de app-repo vergelijkt ze. Pas je
+  `bouwFactuurHtml()` aan, dan moet `src/bestanden/factuurdocument.ts` in de app mee. Geen nieuwe servercode nodig.
+  Nog op een echte telefoon bekijken: deelmenu, camera, fotokiezer en een bon openen.
 
 ## Fase 7 — Testen (L, 5–8 dagen)
 Rechten en onbevoegde toegang (emulator), scheiding tussen bedrijven, cijfers app vs desktop,
