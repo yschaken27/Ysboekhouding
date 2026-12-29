@@ -20,7 +20,7 @@ function openKassalijsten(verwerkt, ingediend, btwStandaard) {
   const ids = new Set(verwerkt.map(k => k?.id));
   const oud = verwerkt.filter(k => k?.status === 'ingediend' || k?.status === 'open').map((k) => {
     const excl = rond(k.totaalOmzet), incl = rond(k.totaalOmzetIncl ?? k.totaalOmzet);
-    return { id: k.id, datum: k.datum || '', excl, btw: rond(incl - excl), incl, btwTarief: k.btwTarief ?? null };
+    return { id: k.id || '', datum: k.datum || '', excl, btw: rond(incl - excl), incl, btwTarief: k.btwTarief ?? null };
   });
   return [...oud, ...ingediend.filter(k => !ids.has(k.id)).map(k => ({ id: k.id, datum: k.datum, ...kassaBedragen(k.beginsaldo, k.eindsaldo, btwStandaard) }))]
     .sort((a, b) => b.datum.localeCompare(a.datum));

@@ -49,6 +49,8 @@ test('uren per maand en per jaar, zonder afgewezen uren en sales', async () => {
 
 test('open kassalijsten: bedrag met btw, en weg zodra hij verwerkt is', async () => {
   const lijst = { id: 'k1', datum: '2031-05-04', beginsaldo: 100, eindsaldo: 318 };
+  await doc('data/kassalijsten').set({ items: [{ datum: '2030-01-01', status: 'open', totaalOmzet: 10 }] }); // oud: zonder id
+  assert.equal((await wachtTot(x => x?.kassaOpen['2030']))?.kassaOpen['2030'].excl, 10);
   await doc('data/kassalijsten').set({ items: [] });
   await doc('kassa_ingediend/k1').set(lijst);
   const s = await wachtTot(x => x?.kassaLijsten.length === 1);
