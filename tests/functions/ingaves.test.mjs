@@ -47,6 +47,16 @@ test('uren per maand en per jaar, zonder afgewezen uren en sales', async () => {
   assert.equal(zonder.uren['2031'].incl, 887.5);
 });
 
+test('sales die nog wachten: alleen de open ingaves, per maand en per jaar', async () => {
+  const sales = (id, maand, bedrag, status) => ({ id, soort: 'sales', maand, datum: maand + '-01', bedrag, status });
+  await doc('data/uren').set({ items: [
+    sales('a', '2031-05', 1250.5, 'ingediend'), sales('b', '2031-05', 100.25, 'ingediend'), sales('c', '2031-06', 50, 'ingediend'),
+    sales('d', '2031-06', 900, 'goedgekeurd'), sales('e', '2031-07', 900, 'afgewezen'), uur('u', '2031-05-01', 1, 20, 'ingediend'),
+  ] });
+  const { salesOpen } = await wachtTot(s => s?.salesOpen?.['2031']);
+  assert.deepEqual(salesOpen, { 2031: { aantal: 3, excl: 1400.75 }, '2031-05': { aantal: 2, excl: 1350.75 }, '2031-06': { aantal: 1, excl: 50 } });
+});
+
 test('open kassalijsten: bedrag met btw, en weg zodra hij verwerkt is', async () => {
   const lijst = { id: 'k1', datum: '2031-05-04', beginsaldo: 100, eindsaldo: 318 };
   await doc('data/kassalijsten').set({ items: [{ datum: '2030-01-01', status: 'open', totaalOmzet: 10 }] }); // oud: zonder id

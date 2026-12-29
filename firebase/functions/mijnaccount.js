@@ -2,7 +2,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { HOOFD_EIGENAAR } = require('./hulp');
+const { HOOFD_EIGENAAR, tarievenVan } = require('./hulp');
 
 const STANDAARD_MODULES = ['dashboard', 'kassa', 'uploads']; // zelfde als verrijkActieveKassier() in src/js/basis/auth.js
 const VERS = 5 * 60; // seconden sinds het wachtwoord is ingevuld
@@ -14,7 +14,12 @@ function eisIngelogd(request) {
   return { email, token };
 }
 
-// De bedrijven waar deze klant bij mag, met naam en aangezette onderdelen. Zo hoeft de app data/main
+// Waar iemand uren of sales voor kan invullen. Alleen wat het invulscherm nodig heeft.
+const opdrachtgeversVan = profiel => (profiel?.opdrachtgevers || []).filter(o => o?.naam).map(o => ({
+  naam: o.naam, eenheid: o.eenheid === 'dag' ? 'dag' : 'uur', flexibel: !!o.flexibelTarief, tarieven: tarievenVan(o),
+}));
+
+// De bedrijven waar deze klant bij mag, met naam, aangezette onderdelen en opdrachtgevers. Zo hoeft de app data/main
 // (de hele boekhouding) niet te lezen. Iemand mag alleen iets zien als hij op de gastenlijst staat.
 exports.mijnBedrijven = onCall(async (request) => {
   const { email, token } = eisIngelogd(request);
@@ -32,7 +37,8 @@ exports.mijnBedrijven = onCall(async (request) => {
     if (!main || !(lijst?.emails || []).includes(email)) return [];
     const ik = (main.kassiers || []).find(k => String(k?.email || '').toLowerCase() === email);
     const modules = (ik?.modules || STANDAARD_MODULES).filter(m => m !== 'uren' || main.profiel?.urenAan);
-    return [{ id, naam: main.profiel?.naam || id, mijnNaam: ik?.naam || '', modules }];
+    return [{ id, naam: main.profiel?.naam || id, mijnNaam: ik?.naam || '', modules,
+      opdrachtgevers: modules.some(m => m === 'uren' || m === 'sales') ? opdrachtgeversVan(main.profiel) : [] }];
   });
   return { bedrijven };
 });

@@ -64,4 +64,11 @@ function eisModule(main, email, module) {
   }
 }
 
-module.exports = { HOOFD_EIGENAAR, leesId, leesDatum, eisEigenaar, eisGast, eisToegang, eisModule, kassierNaam };
+// De tarieven van een opdrachtgever uit het register. De plek in de lijst telt: de klant stuurt die mee.
+function tarievenVan(o) {
+  const oud = parseFloat(o.tarief); // opdrachtgever van vóór de lijst met tarieven
+  const lijst = Array.isArray(o.tarieven) ? o.tarieven : oud > 0 ? [{ naam: 'Standaard', bedrag: oud }] : [];
+  return lijst.map(t => ({ naam: t?.naam || '', bedrag: parseFloat(t?.bedrag) || 0 }));
+}
+
+module.exports = { HOOFD_EIGENAAR, tarievenVan, leesId, leesDatum, eisEigenaar, eisGast, eisToegang, eisModule, kassierNaam };

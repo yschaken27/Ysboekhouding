@@ -3,7 +3,7 @@
 // opdrachtgever-register. Schrijft in data/uren, dat buiten save() van de eigenaar valt.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { getFirestore } = require('firebase-admin/firestore');
-const { leesId, leesDatum, eisGast, eisModule, kassierNaam } = require('./hulp');
+const { leesId, leesDatum, eisGast, eisModule, kassierNaam, tarievenVan } = require('./hulp');
 const { rond, toeslagTarief, toeslagLabel, urenBedrag } = require('./rekenregels');
 
 const fout = tekst => new HttpsError('invalid-argument', tekst);
@@ -49,17 +49,15 @@ function zoekOpdrachtgever(main, naam) {
 function berekenUren(main, u) {
   const o = zoekOpdrachtgever(main, u.opdrachtgever);
   const eenheid = o.eenheid === 'dag' ? 'dag' : 'uur';
-  const oud = parseFloat(o.tarief); // opdrachtgever van vóór de lijst met tarieven
-  const tarieven = Array.isArray(o.tarieven) ? o.tarieven : oud > 0 ? [{ naam: 'Standaard', bedrag: oud }] : [];
-  const gekozen = tarieven[u.tarief.index];
-  const vast = parseFloat(gekozen?.bedrag) || 0;
+  const gekozen = tarievenVan(o)[u.tarief.index];
+  const vast = gekozen?.bedrag || 0;
   const naam = gekozen?.naam || (eenheid === 'dag' ? 'Gewerkte dagen' : 'Gewerkte uren');
 
   let basisLabel = naam, basisTarief = vast;
   if (o.flexibelTarief) {
     basisTarief = leesGetal(u.tarief.bedrag, 1e6, 'Vul een tarief in.');
     if (!gekozen || basisTarief !== vast) basisLabel = 'Eigen tarief';
-  } else if (!gekozen || (gekozen.naam || '') !== u.tarief.naam || vast !== u.tarief.bedrag) {
+  } else if (!gekozen || gekozen.naam !== u.tarief.naam || vast !== u.tarief.bedrag) {
     // De telefoon toonde een ander tarief dan er nu staat: niet stil een ander bedrag opslaan.
     throw kanNiet('Het tarief van deze opdrachtgever is gewijzigd. Open de app opnieuw en controleer het bedrag.');
   }

@@ -140,7 +140,7 @@ Modals (okt 2026): `modal-bedrijf`, `modal-opdrachtgevers`, `modal-gebruiker-det
   `save()` en `DB` (geen #22), mislukken raakt het opslaan niet. Alle bedragen komen uit `plVoorMaanden`,
   `plPerMaand`, `berekenBtwPeriode` en `dashboardSaldi`; reken er nooit zelf iets uit. Een klant leest alleen.
   `overzicht/facturen-{jaar}`: de verkoopfacturen precies zoals op het factuurdocument (`verkoopFactuurGegevens`).
-  `overzicht/ingaves` is van de SERVER (`firebase/functions/ingaves.js`): uren per maand/jaar en open kassalijsten, opnieuw
+  `overzicht/ingaves` is van de SERVER (`firebase/functions/ingaves.js`): uren per maand/jaar, open sales en open kassalijsten, opnieuw
   geteld bij elke wijziging in `uren`, `kassalijsten`, `main` of `kassa_ingediend`. `schrijfOverzicht` ruimt alleen jaardocumenten op.
   `_getBetalingen` heeft tijdens het bouwen een cache (`_betalingenCache`), anders bevriest het scherm bij kasstelsel.
 - **Bonnen** (dec 2026) lopen via de Cloud Functions `dienBonIn` / `bonnenLijst` / `haalBon` (`firebase/functions/bonnen.js`,

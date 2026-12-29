@@ -45,8 +45,12 @@ function werkBij(event) {
       const som = veld => rond(groep.reduce((a, k) => a + k[veld], 0));
       return { aantal: groep.length, excl: som('excl'), btw: som('btw'), incl: som('incl') };
     });
+    const ingaves = uren.data()?.items || [];
+    // Sales die de boekhouder nog moet beoordelen, zonder BTW.
+    const salesOpen = perPeriode(ingaves.filter(u => u?.soort === 'sales' && u.status === 'ingediend'),
+      groep => ({ aantal: groep.length, excl: rond(groep.reduce((a, u) => a + (parseFloat(u.bedrag) || 0), 0)) }));
     tx.set(doel, {
-      uren: perPeriode((uren.data()?.items || []).filter(u => u?.soort !== 'sales'), groep => urenTotaal(groep, !!profiel.urenZonderBtw)), kassaOpen, kassaLijsten, bijgewerktOp: new Date().toISOString(),
+      uren: perPeriode(ingaves.filter(u => u?.soort !== 'sales'), groep => urenTotaal(groep, !!profiel.urenZonderBtw)), salesOpen, kassaOpen, kassaLijsten, bijgewerktOp: new Date().toISOString(),
     });
   });
 }
