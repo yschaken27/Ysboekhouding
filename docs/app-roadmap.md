@@ -194,6 +194,9 @@ Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
 - [ ] Alleen ons eigen e-mailadres + wachtwoord. Komt er ooit inloggen met Google bij, dan is ook een
       privacyvriendelijke tweede keuze nodig, zoals Inloggen met Apple (4.8).
 - [ ] Privacybeleid en contactgegevens makkelijk te vinden in de app, niet alleen in de winkel (5.1.1 i, 1.5).
+      Gebouwd 29 dec 2026: knoppen op Profiel, bij het inloggen en bij het bevestigen. De pagina's `info/privacy.html` en
+      `info/hulp.html` staan nog alleen op de computer van de eigenaar en gaan pas online na zijn akkoord. Daarna: het adres in
+      `src/contact.ts` van de app naar de website zetten.
 
 **Schermen en modules (fase 5 en 6)**
 - [ ] Een echte app, geen verpakte website (4.2). Daarom Expo met eigen schermen.
