@@ -114,10 +114,10 @@ Wachtwoord-login, verificatie, wachtwoord vergeten, bedrijfskiezer + wisselen,
 account verwijderen (login + toegang weg; boekhouding 7 jaar bewaard, art. 52 AWR — uitleggen).
 - **Gebouwd 29 dec 2026**, getest met verzonnen bedrijven. De app haalt naam en onderdelen op via `mijnBedrijven`, zodat hij
   `data/main` niet hoeft te lezen; `verwijderMijnAccount` vraagt opnieuw het wachtwoord en laat de boekhouding staan
-  (`firebase/functions/mijnaccount.js`). Een bevestigd adres is in de app verplicht. **Deze twee functies staan nog niet live.**
+  (`firebase/functions/mijnaccount.js`). Een bevestigd adres is in de app verplicht. Beide functies staan live sinds 30 dec 2026.
 - Bekend: staat er bij de eigenaar nog een opslag open terwijl een klant zijn account verwijdert, dan kan de naam terugkomen
   in de gebruikerslijst. Toegang en login komen daar niet mee terug. "Gezien" bij de melding op het dashboard haalt hem weg.
-- **Archief en volledig verwijderen gebouwd 29 dec 2026** (`src/js/boekhouding/archief.js`), nog niet live. De eigenaar downloadt alles van een
+- **Archief en volledig verwijderen: live sinds 30 dec 2026** (`src/js/boekhouding/archief.js`). De eigenaar downloadt alles van een
   bedrijf als één zip, kan het daarna helemaal verwijderen (ook de login van de klant) en het later uit de zip terugzetten. Uitrollen in
   deze volgorde: functions (`verwijderMijnAccount`, `verwijderKlantLogin`), `firestore.rules`, dan de desktop.
 - **Openen met Face ID of code gebouwd 29 dec 2026.** Eén keer inloggen met e-mail en wachtwoord, daarna opent de app met Face ID
@@ -142,7 +142,7 @@ Rapporten uitgebreid → v1.1.
   sales: live sinds 29 dec 2026.
 - **Uren en Sales gebouwd 29 dec 2026**, getest met verzonnen bedrijven: invullen, uren wijzigen, intrekken, toeslag, eigen tarief,
   dagtarief. De app rekent niets: hij toont het tarief en na het indienen het bedrag van de server. Opdrachtgevers en tarieven
-  komen mee met `mijnBedrijven`. **Nog niet live** (uitrollen vóór de app met de echte database praat): `mijnBedrijven`,
+  komen mee met `mijnBedrijven`. **Live sinds 30 dec 2026:** `mijnBedrijven`,
   `verwijderMijnAccount`, `verwijderKlantLogin` en de vier `telIngaves…`-functies. `dienUrenIn` en `wijzigUrenIn` hoeven niet opnieuw.
 - **Facturen gebouwd 29 dec 2026**, getest met verzonnen bedrijven: open, vervallen en betaalde verkoopfacturen per jaar, de factuur
   zelf (dezelfde bedragen als het factuurdocument op de website), betaling melden en intrekken. Alles komt uit `overzicht/actueel` en
@@ -193,7 +193,7 @@ Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
 - [ ] Google Play: welk account past bij een eenmanszaak, en kan de app daar ook alleen via een link?
 
 **Inloggen en account (fase 4)**
-- [x] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v). Gebouwd, nog niet live.
+- [x] Account verwijderen in de app zelf, met uitleg wat wettelijk bewaard blijft (5.1.1 v). Serverkant live, de app zelf nog niet uitgebracht.
 - [ ] Alleen ons eigen e-mailadres + wachtwoord. Komt er ooit inloggen met Google bij, dan is ook een
       privacyvriendelijke tweede keuze nodig, zoals Inloggen met Apple (4.8).
 - [ ] Privacybeleid en contactgegevens makkelijk te vinden in de app, niet alleen in de winkel (5.1.1 i, 1.5).

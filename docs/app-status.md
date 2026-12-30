@@ -20,7 +20,7 @@ Bijgewerkt: 29 december 2026 (alleen fase 2 tot en met 6, met de hand; de rest i
 | 1.8 Datalocatie en verwerkersovereenkomst | ❓ | Database `eur3`, opslag `europe-west1` volgens documentatie. Overeenkomst: eigenaar. |
 | 2 Overzichtsdocument | ✅ | Live, ook facturen, urentotalen en open kassalijsten, met tests. Inkoopfacturen zitten er nog niet in. |
 | 3 Expo-project | 🟡 | Basis staat in `ys-boekhouding-app` en is op een iPhone bekeken. EAS volgt met het Apple-account. |
-| 4 Inloggen en toegang | 🟡 | Gebouwd en door de eigenaar op een iPhone bekeken, met verzonnen bedrijven. Twee functies nog niet live; Face ID testen in de eerste eigen build. |
+| 4 Inloggen en toegang | 🟡 | Gebouwd en door de eigenaar op een iPhone bekeken, met verzonnen bedrijven. De functies staan live (30 dec 2026); Face ID testen in de eerste eigen build. |
 | 5 Dashboard | 🟡 | Gebouwd en vergeleken met de desktop. Nog op een telefoon bekijken. |
 | 6 Modules | 🟡 | Uren, Sales, Facturen (met betaling melden en PDF), Bonnen en Kassa gebouwd, getest en door de eigenaar op de iPhone bekeken. Android nog niet. Inkoopfacturen: voor nu niet. |
 | 7 Testen | 🟡 | Eerste ronde goed: afscherming, tegelijk werken, bedragen, foutsituaties, schermformaten. Nog: echte Android en iPad, veel gegevens. |

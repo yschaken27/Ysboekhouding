@@ -348,8 +348,8 @@ Alleen `src/js/basis/firebase-config.js` staat bij de app. Ze zijn NIET automati
 actief: een wijziging moet gepubliceerd worden (Console → Firestore → Regels, of later
 `npm run firebase -- deploy --only firestore:rules --project prod`). De Firebase-config in
 `firebase-config.js` is openbaar, dus alleen de live regels beschermen de data.
-- **Live sinds 2026-12-29 = exact `firestore.rules` uit branch `overzicht-compleet`** (nagelezen na publicatie: een
-  tweede deploy meldt "already up to date"). Op `main` staat tot de merge nog de vorige versie: publiceer die nooit. Wijzig je `firestore.rules`, publiceer
+- **Live sinds 2026-12-30 = exact `firestore.rules` op `main`** (nagelezen na publicatie: een
+  tweede deploy meldt "already up to date"). Wijzig je `firestore.rules`, publiceer
   dan meteen en lees de live versie na — anders lopen repo en live weer uit elkaar.
 - Het project staat in de Console onder een **ander Google-account dan de app-eigenaar**
   (in de Console-URL `/u/1/`), en sinds 25 dec 2026 op **Blaze**. De Firestore-database staat in `eur3`.
