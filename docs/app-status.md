@@ -23,7 +23,7 @@ Bijgewerkt: 29 december 2026 (alleen fase 2 tot en met 6, met de hand; de rest i
 | 4 Inloggen en toegang | 🟡 | Gebouwd en door de eigenaar op een iPhone bekeken, met verzonnen bedrijven. De functies staan live (30 dec 2026); Face ID testen in de eerste eigen build. |
 | 5 Dashboard | 🟡 | Gebouwd en vergeleken met de desktop. Nog op een telefoon bekijken. |
 | 6 Modules | 🟡 | Uren, Sales, Facturen (met betaling melden en PDF), Bonnen en Kassa gebouwd, getest en door de eigenaar op de iPhone bekeken. Android nog niet. Inkoopfacturen: voor nu niet. |
-| 7 Testen | 🟡 | Eerste ronde goed: afscherming, tegelijk werken, bedragen, foutsituaties, schermformaten. Nog: echte Android en iPad, veel gegevens. |
+| 7 Testen | 🟡 | Werkt op de iPhone van de eigenaar met de echte database (proefbedrijf, 30 dec 2026). Eerste ronde goed: afscherming, tegelijk werken, bedragen, foutsituaties, schermformaten. Nog: echte Android en iPad, veel gegevens. |
 | 8 Bèta | ⬜ | |
 | 9 Publicatie | ⬜ | Geen privacybeleid of supportpagina gevonden. |
 

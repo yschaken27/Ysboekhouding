@@ -163,6 +163,8 @@ offline/foutpaden, sync desktop ↔ app. Alleen fictieve data.
     terwijl drie klanten 57 dingen instuurden. Niets kwijt of dubbel, elke lijst één keer geboekt.
   - Bedragen app en desktop: 24 maanden, 8 kwartalen en alle facturen gelijk tot op de cent.
   - Traag of weggevallen internet, leeg bedrijf, onderdelen uit, schermen van 320 tot 1024 breed.
+- **Met de echte database, 30 dec 2026:** de app heeft twee standen (`npm run echt` in de app-repo; test blijft de standaard). Door de
+  eigenaar op zijn iPhone geprobeerd met een eigen proefbedrijf: werkt.
 - Nog te doen: echte Android-telefoon en iPad, een bedrijf met heel veel gegevens. (Opnieuw getest met alleen leesrecht voor klanten: goed, 29 dec 2026.)
 
 ## Fase 8 — Bèta (M, 3–5 dagen + wachttijd)
