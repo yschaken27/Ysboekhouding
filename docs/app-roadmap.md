@@ -82,7 +82,8 @@ Volgorde om live te gaan (elke stap apart, met akkoord):
 3. Console → Authentication → Templates: actie-URL naar de app, zodat de link ons scherm opent
    (tot die tijd werkt de standaardpagina van Firebase ook).
 4. Alle klanten bevestigen (status zichtbaar in Instellingen).
-5. Dan pas `fase1-verificatie-regels`: regels eisen een bevestigd adres; knop "Later" weghalen.
+5. Dan pas `bevestigd-adres-verplicht` (klaar en getest 30 dec 2026): regels eisen een bevestigd adres; knop "Later" weg.
+   Eerst de website, daarna de regels voor Firestore en Storage.
 6. Console: zelf registreren uitzetten, als die instelling er in dit project is.
 
 Let op: omdat klanten in de app een account kunnen aanmaken, eist Apple ook account verwijderen
@@ -168,6 +169,9 @@ offline/foutpaden, sync desktop ↔ app. Alleen fictieve data.
 - Nog te doen: echte Android-telefoon en iPad, een bedrijf met heel veel gegevens. (Opnieuw getest met alleen leesrecht voor klanten: goed, 29 dec 2026.)
 
 ## Fase 8 — Bèta (M, 3–5 dagen + wachttijd)
+**30 dec 2026:** versie 1.0.0 staat in TestFlight en werkt op de iPhone van de eigenaar, zonder computer. App-code
+`nl.demanoservice.ysboekhouding`, gebouwd bij Expo (account demanoservices); instellingen in `eas.json` van de app-repo.
+
 TestFlight; Google Play gesloten test (persoonlijk account: 12 testers, 14 dagen; organisatie-
 account met D-U-N-S heeft dat niet).
 

@@ -513,10 +513,6 @@ async function controleerBevestiging(){
   }
   toonBedrijfsKiezer(email, _naInloggenOpties);
 }
-function bevestigLater(){
-  const email = document.getElementById('login-bevestig-email').textContent;
-  if(_nogIngelogdAls(email)) toonBedrijfsKiezer(email, _naInloggenOpties);
-}
 
 // Opent iemand een link uit een mail van Firebase (?mode=…&oobCode=…)? Dan tonen we
 // het bijbehorende scherm in plaats van de sessie te herstellen. Geeft true als dat zo is.

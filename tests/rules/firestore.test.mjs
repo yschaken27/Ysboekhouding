@@ -2,7 +2,6 @@
 // Draaien: npm run test:rules   (vraagt Java)
 //
 // Gewone tests  = wat nu al goed beveiligd is en zo moet blijven.
-// "todo"-test   = gaat pas dicht als alle klanten hun e-mailadres bevestigd hebben (fase 1, docs/app-roadmap.md).
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
@@ -111,6 +110,9 @@ test('melding dat een account verwijderd is: alleen voor de eigenaar', async () 
 });
 
 // ---------- Fase 1: gaat dicht ----------
-test('fase 1: zonder geverifieerd e-mailadres geen toegang', { todo: true }, async () => {
-  await assertFails(als(KLANT_A, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+test('zonder bevestigd e-mailadres geen toegang, ook niet voor de eigenaar', async () => {
+  for (const wie of [KLANT_A, EIGENAAR]) {
+    await assertFails(als(wie, false).doc(`bedrijven/${BEDRIJF_A}/data/main`).get());
+    await assertFails(als(wie, false).doc(`bedrijven_toegang/${wie}`).get());
+  }
 });
