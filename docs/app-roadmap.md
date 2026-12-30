@@ -190,7 +190,7 @@ Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
 
 **Nog uitzoeken, vóór fase 3**
 - [ ] Apple wil bij financiële diensten en gevoelige gegevens een rechtspersoon als aanbieder (5.1.1 ix); een eenmanszaak
-      is dat niet. Vooraf bij Apple navragen of een app waarin klanten hun eigen administratie zien daaronder valt.
+      is dat niet. De eigenaar kiest ervoor om dit niet vooraf na te vragen (30 dec 2026); blijft een risico bij de beoordeling.
       De app doet geen betalingen, leningen of beleggingen: zet dat ook in de reviewnotities.
 - [ ] Google Play: welk account past bij een eenmanszaak, en kan de app daar ook alleen via een link?
 
@@ -200,7 +200,7 @@ Google Play heeft eigen regels; die zijn nog niet zo nagelopen.
       privacyvriendelijke tweede keuze nodig, zoals Inloggen met Apple (4.8).
 - [ ] Privacybeleid en contactgegevens makkelijk te vinden in de app, niet alleen in de winkel (5.1.1 i, 1.5).
       Gebouwd 29 dec 2026: knoppen op Profiel, bij het inloggen en bij het bevestigen. De pagina's `info/privacy.html` en
-      `info/hulp.html` staan online sinds 30 dec 2026 en de app verwijst ernaar. De tekst nog door een jurist laten nakijken.
+      `info/hulp.html` staan online sinds 30 dec 2026 en de app verwijst ernaar. De eigenaar vindt de tekst goed zoals hij is (30 dec 2026).
 
 **Schermen en modules (fase 5 en 6)**
 - [ ] Een echte app, geen verpakte website (4.2). Daarom Expo met eigen schermen.
