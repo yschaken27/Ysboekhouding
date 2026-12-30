@@ -177,6 +177,9 @@ TestFlight; Google Play gesloten test (persoonlijk account: 12 testers, 14 dagen
 account met D-U-N-S heeft dat niet).
 
 ## Fase 9 — Publicatie (M, 3–5 dagen + review)
+**30 dec 2026:** alles om in te vullen bij Apple staat klaar in de app-repo, map `winkel/` (`app-store.md`, `klantbericht.md`, `schermen/`),
+met de volgorde om in te dienen. Schermen bekeken op iPhone-, iPad- en iPhone Duo-formaat in de browser: goed. Nog niets ingediend.
+
 Privacybeleid, supportpagina, App Privacy (Apple) en Data safety (Google), verwijder-URL (Google),
 demo-account met fictief bedrijf (Apple 2.1), screenshots, iconen, launch screen.
 
