@@ -25,7 +25,7 @@ Bijgewerkt: 29 december 2026 (alleen stap 1.1 en fase 2 tot en met 8, met de han
 | 6 Modules | 🟡 | Uren, Sales, Facturen (met betaling melden en PDF), Bonnen en Kassa gebouwd, getest en door de eigenaar op de iPhone bekeken. Android nog niet. Inkoopfacturen: voor nu niet. |
 | 7 Testen | 🟡 | Werkt op de iPhone van de eigenaar met de echte database (proefbedrijf, 30 dec 2026). Eerste ronde goed: afscherming, tegelijk werken, bedragen, foutsituaties, schermformaten. Nog: echte Android en iPad, veel gegevens. |
 | 8 Bèta | 🟡 | Versie 1.0.0 (bouw 3) staat in TestFlight en is door de eigenaar op zijn iPhone getest: alles werkt (30 dec 2026). Nog: klanten laten testen, Google Play. |
-| 9 Publicatie | 🟡 | Privacyverklaring en hulppagina staan online. Winkelteksten, privacyantwoorden, foto's, uitleg voor Apple en klantbericht staan klaar (30 dec 2026). De demo-accounts werken. App Store Connect is als concept ingevuld: teksten, foto's, privacy, gratis, alleen Nederland. Privacy is gepubliceerd, de handelaarsgegevens zijn in beoordeling bij Apple. Nog: inlog- en contactgegevens voor Apple, indienen. |
+| 9 Publicatie | 🟡 | Privacyverklaring en hulppagina staan online. Winkelteksten, privacyantwoorden, foto's, uitleg voor Apple en klantbericht staan klaar (30 dec 2026). De demo-accounts werken. App Store Connect is als concept ingevuld: teksten, foto's, privacy, gratis, alleen Nederland. Privacy is gepubliceerd, de handelaarsgegevens zijn in beoordeling bij Apple. **Ingediend op 31 dec 2026**, wacht op de keuring. Nog: "unlisted" aanvragen, na goedkeuring zelf uitbrengen. |
 
 ## Wat ons nu tegenhoudt
 Van de eisen vóór fase 3:
