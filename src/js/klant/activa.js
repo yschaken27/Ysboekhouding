@@ -37,7 +37,7 @@ function klapMenuGroep(kop){
 }
 (function(){
   let dicht = [];
-  try{ dicht = JSON.parse(localStorage.getItem(MENU_DICHT)) || []; }catch(e){}
+  try{ dicht = [].concat(JSON.parse(localStorage.getItem(MENU_DICHT)) || []); }catch(e){}
   document.querySelectorAll('.menu-groep').forEach(k=>{ if(dicht.includes(k.getAttribute('aria-controls'))) _zetMenuGroep(k, false); });
 })();
 
