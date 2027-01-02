@@ -238,6 +238,9 @@ verwijderd. Een nieuw veld moet op drie plekken mee: `_tekenOpdrachtgeversModal`
 - `regelPerDienst` — factuur krijgt een regel per ingave (notitie, datum, aantal,
   tarief, bedrag) i.p.v. de standaard groepering per tarieftype. Lege notitie valt terug op
   het tarieflabel, zodat de factuur altijd geldig blijft.
+- `allesOpEenRegel` (jan 2027): alle uren samen op één regel (`_voegUrenRegelsSamen`, kassier.js). Sluit `regelPerDienst` uit;
+  beide zitten in één keuzelijst "Regels op de factuur". Verschillende tarieven worden 1 × het totaal (nooit een gemiddeld
+  tarief: dat komt door afronding niet op het totaal uit), met de uren en prijs per tarief in de omschrijving (art. 35a Wet OB).
 
 ### Relaties (klanten + leveranciers, `DB.profiel.relaties`, nov 2026)
 Eén lijst `{naam, adres, kvk, btwnr}` per bedrijf, gedeeld door verkoop- en inkoopfacturen (facturen.js,
@@ -489,10 +492,10 @@ De grootboekkaart (drill-down vanuit Balans, P&L en de Grootboek-tab) is een REA
   keer. Nooit alleen op `r.gbId` filteren: dan belandt die omzet als "Niet-toegewezen" restpost op de kaart
   (okt 2026: € 1.244,62 op 4000). Bedragen ONafgerond optellen, alleen het eindtotaal afronden — halve
   centen (8,5 × tarief) gaven anders een vals auditverschil van € 0,01. Debiteuren 1300 / crediteuren 2100 = totaalIncl, BTW naar 1510/1530 (verkoop) of 1500/1520 (inkoop) = btwBedrag.
-- **Banktransacties**: de bankrekening zelf (`t.bankGbId`) = bedrag; directe grootboek-koppeling (tegenrekening via `t.tegenrekeningId`, anders `t.gekoppeldAan` startsWith `nr — `) excl. BTW via `t.btwTarief`, met teken op rekeningtype; factuurbetaling boekt 1300/2100 af. Gesplitste koppelingen belanden in de sluitregel (kaart blijft kloppen via `g.saldo`).
+- **Banktransacties**: de bankrekening zelf (`t.bankGbId`) = bedrag; directe grootboek-koppeling (tegenrekening via `t.tegenrekeningId`, anders `t.gekoppeldAan` startsWith `nr — `) excl. BTW via `t.btwTarief`, met teken op rekeningtype; factuurbetaling boekt 1300/2100 af. Ook splitsingen, de BTW van een bankkoppeling, privé en betalingsverschillen staan er per stuk op (jan 2027), met `_bankGbDelen`/`_bankExclSigned`. Mutaties (`bouwMutatiesLijst`) is de som van alle kaarten, dus een boeking die de kaart mist, staat daar zonder datum.
 - **Memoriaal**: `r.gbId` met `r.effect` (exacte mutatie); fallback via `_memSaldoEffect(g, r.dc, r.bedrag)` — NOOIT naïef `dc?bedrag:-bedrag`, want dat geeft credit-normale rekeningen (omzet/passiva/EV) het verkeerde teken.
 
-`effect` = de ondertekende mutatie op het saldo van díe rekening (credit-normale rekening → +excl, anders −excl). Omdat niet alles exact te herleiden is (gesplitste bankregels, BTW-excl van bankkoppelingen, betalingsverschillen, transfers), wordt een **sluitregel "Niet-toegewezen / correctie"** = `g.saldo − som(effecten)` toegevoegd, zodat de kaart ALTIJD eindigt op het echte rekeningsaldo. `g.saldo` blijft de bron van waarheid; de kaart mag daar nooit overheen schrijven.
+`effect` = de ondertekende mutatie op het saldo van díe rekening (credit-normale rekening → +excl, anders −excl). Is iets niet te herleiden (verwijderde rekening, heel oude koppeling), dan wordt een **sluitregel "Niet-toegewezen / correctie"** = `g.saldo − som(effecten)` toegevoegd, zodat de kaart ALTIJD eindigt op het echte rekeningsaldo. `g.saldo` blijft de bron van waarheid; de kaart mag daar nooit overheen schrijven.
 Ingangen: `openGrootboekkaart(gbId)` (modal `#modal-grootboekkaart` in index.html) vanuit klikbare Balans-regels, per-rekening P&L-rijen (`rij(...,gbId)`) en de "Kaart"-knop in `renderGB`. Regels zijn doorklikbaar via `gbkOpenBron()` naar de factuur/bank/memoriaal. Wil je ooit exacte cent-precisie (ook splitsingen), vervang dit door een echt grootboek-logboek (aanpak B) — dat raakt wél alle boekingscode.
 
 ### 19b. `gbkVerwijderPost()` / `gbkVerwijderPaar()` — de enige toegestane saldocorrecties zonder brondocument
@@ -663,8 +666,6 @@ Concreet gerepareerd, en dus nooit opnieuw introduceren:
   `_bankGbRekening(d,t)` (rekening via `gbId`, anders via de `gekoppeldAan`-tekst) staan in
   btw-rapport.js en worden door P&L, aangifte, aansluitcontrole én jaaropgave gebruikt. Nieuwe code
   die zelf `t.splitsRegels`/`t.tegenrekeningId` uitpluist, loopt gegarandeerd uit de pas.
-  Open punt: `balansAudit` en `bouwGrootboekkaart` doen het nog zelf (de kaart vangt splitsingen
-  op in de sluitregel).
 
 Aansluitcontrole om dit type fout te vangen: rubriek 1a+1b moet aansluiten op wat er in
 dezelfde periode op 1510 geboekt is, en 5b op 1500.
@@ -902,6 +903,12 @@ vóór state.js, de Cloud Functions met `require`. Het staat bij de functions om
 - Wijzig je dit bestand, dan verandert de boekhouding én de server: vergelijk eerst oud en nieuw (zelfde boekingen,
   saldi, aangifte en documenten), en rol daarna ook de functions uit. Oude facturen draaien terug met de formule van nu.
 - Wat al uitgerekend en bewaard is (`totaalIncl`, `btwBedrag`), toon je; je rekent het niet opnieuw uit.
+
+### 37. Belastingbedragen staan per jaar in `FISCALE_JAREN` (btw-rapport.js)
+Jan 2027: de Jaaropgave rekende elk jaar met de zelfstandigenaftrek van 2023 en schijven van 2024, dus 2025 en 2026 kwamen te
+laag uit. Aftrek, MKB-percentage, startersaftrek en schijven staan nu per jaar in één tabel. Elk jaar in januari: nieuwe regel toevoegen vanaf
+belastingdienst.nl (niet uit het hoofd). Een jaar zonder regel gebruikt het dichtstbijzijnde en zegt dat op het scherm.
+Controleer de startersaftrek van 2027 nog: die kwam uit het Belastingplan, niet uit een definitieve publicatie.
 
 ## Losse eindjes (geen risico)
 - BTW-rubrieken bij terugbetalingen via de bank: een terugbetaalde kostenpost met BTW komt in

@@ -72,7 +72,7 @@
     </div>
     <div class="page" id="page-mutaties">
       <div class="page-header">
-        <div><h2>Mutaties</h2><p>Alle boekingen chronologisch</p></div>
+        <div><h2>Mutaties</h2><p>Alle boekingen per grootboekrekening, nieuwste eerst</p></div>
         <button class="btn btn-secondary" onclick="renderMutaties(true)">↻ Vernieuwen</button>
       </div>
       <div class="card">
@@ -82,7 +82,9 @@
             <option value="">Alle typen</option>
             <option value="verkoop">Verkoopfactuur</option>
             <option value="inkoop">Inkoopfactuur</option>
-            <option value="grootboek">Grootboekboeking</option>
+            <option value="bank">Bank</option>
+            <option value="memoriaal">Memoriaal</option>
+            <option value="ongekoppeld">Nog te koppelen</option>
           </select>
           <select onchange="mutFilter.gb=this.value;renderMutaties(true)" style="width:auto;" id="mut-gb-filter">
             <option value="">Alle rekeningen</option>
@@ -95,7 +97,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Datum</th><th>Type</th><th>Omschrijving</th><th>Grootboekrekening</th><th>Debet</th><th>Credit</th><th>Saldo effect</th></tr></thead>
+            <thead><tr><th>Datum</th><th>Type</th><th>Omschrijving</th><th>Grootboekrekening</th><th>Debet</th><th>Credit</th></tr></thead>
             <tbody id="mut-tbody"></tbody>
           </table>
         </div>
@@ -128,7 +130,7 @@
       <div id="op-vk-wrap">
         <div class="card">
           <div class="table-wrap"><table>
-            <thead><tr><th>Nummer</th><th>Klant</th><th>Factuurdatum</th><th>Vervaldatum</th><th>Bedrag incl.</th><th>Status</th><th>Dagen open</th><th></th></tr></thead>
+            <thead><tr><th>Nummer</th><th>Klant</th><th>Factuurdatum</th><th>Vervaldatum</th><th>Bedrag incl.</th><th>Rest</th><th>Status</th><th>Dagen open</th><th></th></tr></thead>
             <tbody id="op-vk-tbody"></tbody>
           </table></div>
         </div>
@@ -241,24 +243,24 @@
             <div class="card-title">Instellingen belastingjaar</div>
             <div class="form-group" style="margin-bottom:10px;">
               <label>Zelfstandigenaftrek</label>
-              <input type="number" id="jaar-zelfstandige-aftrek" value="5030" step="1"
+              <input type="number" id="jaar-zelfstandige-aftrek" value="" step="1"
                 oninput="renderJaaropgave()" style="font-family:var(--mono);">
-              <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Standaard 2025: €5.030 (afgebouwd, check belastingdienst.nl)</div>
+              <div id="jaar-hint-zelfstandige" style="font-size:12px;color:var(--text-mid);margin-top:4px;"></div>
             </div>
             <div class="form-group" style="margin-bottom:10px;">
               <label>MKB-winstvrijstelling</label>
               <div style="display:flex;align-items:center;gap:8px;">
-                <input type="number" id="jaar-mkb-pct" value="13.31" step="0.01" max="100"
+                <input type="number" id="jaar-mkb-pct" value="" step="0.01" max="100"
                   oninput="renderJaaropgave()" style="font-family:var(--mono);">
                 <span style="font-size:12px;color:var(--text-dim);">%</span>
               </div>
-              <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Standaard 2025: 13,31% van de winst na aftrekposten</div>
+              <div id="jaar-hint-mkb" style="font-size:12px;color:var(--text-mid);margin-top:4px;"></div>
             </div>
             <div class="form-group" style="margin-bottom:10px;">
               <label>Startersaftrek (indien van toepassing)</label>
               <input type="number" id="jaar-starters-aftrek" value="0" step="1"
                 oninput="renderJaaropgave()" style="font-family:var(--mono);">
-              <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">Eerste 3 jaar: €2.123 extra bovenop zelfstandigenaftrek</div>
+              <div id="jaar-hint-starters" style="font-size:12px;color:var(--text-mid);margin-top:4px;"></div>
             </div>
             <div class="form-group">
               <label>Voldoet aan urencriterium (≥1.225 uur)</label>

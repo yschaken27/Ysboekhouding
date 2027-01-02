@@ -164,42 +164,46 @@ let mutFilter={zoek:'',type:'',gb:'',van:'',tm:''};
 let mutPagina=1;
 const MUT_PER_PAGINA=50;
 
+// Elke boeking per rekening, uit dezelfde reconstructie als de grootboekkaart: zo laten
+// Mutaties en de kaart altijd hetzelfde zien. Banktransacties die nog gekoppeld moeten
+// worden staan nog nergens geboekt en komen er als 'ongekoppeld' bij.
 function bouwMutatiesLijst(){
-  // Bouw een gecombineerde lijst van alle boekingen uit transacties + facturen
   const lijst=[];
-
-  // 1. Alle gekoppelde transacties
-  DB.transacties.filter(t=>t.status==='gekoppeld').forEach(t=>{
-    const bedrag=parseFloat(t.bedrag);
-    lijst.push({
-      datum:t.datum,
-      type:t.gekoppeldType,
-      omschrijving:t.omschrijving,
-      gekoppeldAan:t.gekoppeldAan||'—',
-      debet:bedrag>0?bedrag:0,
-      credit:bedrag<0?Math.abs(bedrag):0,
-      effect:bedrag,
-      id:t.id
+  (DB.grootboek||[]).forEach(g=>{
+    const creditNorm=['omzet','passiva','eigen_vermogen'].includes(g.type);
+    (bouwGrootboekkaart(g.id)?.posten||[]).forEach(p=>{
+      const debet=creditNorm?-p.effect:p.effect;
+      lijst.push({
+        datum:p.datum||'',
+        type:p.ref?.p||'rest',
+        omschrijving:[p.bron,p.oms].filter(Boolean).join(', '),
+        gbId:g.id,
+        rekening:g.nummer+' — '+g.naam,
+        debet:debet>0?debet:0,
+        credit:debet<0?-debet:0
+      });
     });
   });
-
-  // 2. Alle ongekoppelde transacties (ook tonen, maar als concept)
-  DB.transacties.filter(t=>t.status==='ongekoppeld').forEach(t=>{
-    const bedrag=parseFloat(t.bedrag);
+  (DB.transacties||[]).filter(t=>t.status==='ongekoppeld'&&!t.bankGbId).forEach(t=>{
+    const bedrag=parseFloat(t.bedrag)||0;
     lijst.push({
-      datum:t.datum,
+      datum:t.datum||'',
       type:'ongekoppeld',
-      omschrijving:t.omschrijving,
-      gekoppeldAan:'—',
+      omschrijving:t.omschrijving||'',
+      gbId:'',
+      rekening:'Nog te koppelen',
       debet:bedrag>0?bedrag:0,
-      credit:bedrag<0?Math.abs(bedrag):0,
-      effect:bedrag,
-      id:t.id
+      credit:bedrag<0?-bedrag:0
     });
   });
 
-  // Sorteer nieuwste eerst
-  return lijst.sort((a,b)=>b.datum.localeCompare(a.datum));
+  // Nieuwste eerst; een restpost zonder datum onderaan. Bank-CSV's bewaren soms
+  // DD-MM-YYYY, daarom sorteren en filteren op een vaste JJJJ-MM-DD.
+  lijst.forEach(m=>{
+    const d=_parseDatum(m.datum);
+    m.dag=d?`${d.jaar}-${String(d.maand).padStart(2,'0')}-${String(d.dag).padStart(2,'0')}`:'';
+  });
+  return lijst.sort((a,b)=>b.dag.localeCompare(a.dag));
 }
 
 function renderMutaties(reset){
@@ -207,22 +211,22 @@ function renderMutaties(reset){
 
   // Vul GB filter
   const gbSel=document.getElementById('mut-gb-filter');
-  if(gbSel&&gbSel.options.length<=1){
-    DB.grootboek.forEach(g=>{
-      const opt=document.createElement('option');
-      opt.value=g.naam; opt.textContent=g.nummer+' — '+g.naam;
-      gbSel.appendChild(opt);
-    });
+  if(gbSel){
+    // Elke keer opnieuw: na het wisselen van bedrijf horen hier andere rekeningen.
+    if(!DB.grootboek.some(g=>g.id===mutFilter.gb)) mutFilter.gb='';
+    gbSel.length=1;
+    DB.grootboek.forEach(g=>gbSel.add(new Option(g.nummer+' — '+g.naam, g.id)));
+    gbSel.value=mutFilter.gb;
   }
 
   let lijst=bouwMutatiesLijst();
 
   // Filters
-  if(mutFilter.zoek) lijst=lijst.filter(m=>m.omschrijving.toLowerCase().includes(mutFilter.zoek.toLowerCase())||m.gekoppeldAan.toLowerCase().includes(mutFilter.zoek.toLowerCase()));
+  if(mutFilter.zoek) lijst=lijst.filter(m=>(m.omschrijving+' '+m.rekening).toLowerCase().includes(mutFilter.zoek.toLowerCase()));
   if(mutFilter.type) lijst=lijst.filter(m=>m.type===mutFilter.type);
-  if(mutFilter.gb) lijst=lijst.filter(m=>m.gekoppeldAan.includes(mutFilter.gb));
-  if(mutFilter.van) lijst=lijst.filter(m=>m.datum>=mutFilter.van);
-  if(mutFilter.tm) lijst=lijst.filter(m=>m.datum<=mutFilter.tm);
+  if(mutFilter.gb) lijst=lijst.filter(m=>m.gbId===mutFilter.gb);
+  if(mutFilter.van) lijst=lijst.filter(m=>m.dag>=mutFilter.van);
+  if(mutFilter.tm) lijst=lijst.filter(m=>m.dag&&m.dag<=mutFilter.tm);
 
   const totaal=lijst.length;
   const totaalPag=Math.max(1,Math.ceil(totaal/MUT_PER_PAGINA));
@@ -233,25 +237,26 @@ function renderMutaties(reset){
   const typeBadge={
     verkoop:`<span class="badge badge-green">Verkoop</span>`,
     inkoop:`<span class="badge badge-orange">Inkoop</span>`,
-    grootboek:`<span class="badge badge-blue">Grootboek</span>`,
-    ongekoppeld:`<span class="badge badge-gray">Ongekoppeld</span>`
+    bank:`<span class="badge badge-blue">Bank</span>`,
+    memoriaal:`<span class="badge badge-gray">Memoriaal</span>`,
+    ongekoppeld:`<span class="badge badge-gray">Nog te koppelen</span>`,
+    rest:`<span class="badge badge-gray">Overig</span>`
   };
 
   const tbody=document.getElementById('mut-tbody');
   if(!totaal){
-    tbody.innerHTML='<tr><td colspan="7"><div class="empty"><p>Geen mutaties gevonden</p></div></td></tr>';
+    tbody.innerHTML='<tr><td colspan="6"><div class="empty"><p>Geen mutaties gevonden</p></div></td></tr>';
     document.getElementById('mut-paginering').innerHTML='';
     return;
   }
 
   tbody.innerHTML=pagina.map(m=>`<tr>
-    <td>${m.datum}</td>
-    <td>${typeBadge[m.type]||'<span class="badge badge-gray">'+m.type+'</span>'}</td>
-    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(String(m.omschrijving||''))}">${esc(String(m.omschrijving||''))}</td>
-    <td style="font-size:12px;color:var(--text-dim);">${m.gekoppeldAan}</td>
-    <td class="mono amount-pos">${m.debet>0?fmt(m.debet):'—'}</td>
-    <td class="mono amount-neg">${m.credit>0?fmt(m.credit):'—'}</td>
-    <td class="mono ${m.effect>=0?'amount-pos':'amount-neg'}">${fmt(m.effect)}</td>
+    <td>${esc(m.datum)||'—'}</td>
+    <td>${typeBadge[m.type]}</td>
+    <td style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(String(m.omschrijving||''))}">${esc(String(m.omschrijving||''))}</td>
+    <td>${esc(m.rekening)}</td>
+    <td class="mono">${m.debet>0?fmt(m.debet):''}</td>
+    <td class="mono">${m.credit>0?fmt(m.credit):''}</td>
   </tr>`).join('');
 
   // Paginering
@@ -325,7 +330,7 @@ function renderOpenPosten(){
   const vkBody=document.getElementById('op-vk-tbody');
   const sortedVK=sorteer(openVK);
   if(!sortedVK.length){
-    vkBody.innerHTML='<tr><td colspan="8"><div class="empty"><p>Geen openstaande verkoopfacturen</p></div></td></tr>';
+    vkBody.innerHTML='<tr><td colspan="9"><div class="empty"><p>Geen openstaande verkoopfacturen</p></div></td></tr>';
   } else {
     vkBody.innerHTML=sortedVK.map(f=>{
       const dagen=dagenOpen(f.vervaldatum);
@@ -336,7 +341,7 @@ function renderOpenPosten(){
         <td>${f.datum}</td>
         <td>${f.vervaldatum||'—'}</td>
         <td class="mono amount-pos"><strong>${fmt(f.totaalIncl)}</strong></td>
-        <td class="mono" style="font-size:11px;color:var(--text-mid);">${Math.abs(f.restBedrag)>0.01?'Rest: '+fmt(f.restBedrag):''}</td>
+        <td class="mono">${Math.abs(f.restBedrag)>0.01?fmt(f.restBedrag):''}</td>
         <td>${badge(f.status)}</td>
         <td>${dagenBadge(dagen)}</td>
         <td><button class="btn btn-secondary btn-sm" onclick="showPage('verkoop')">Bekijk</button></td>
@@ -908,16 +913,23 @@ function renderPL(){
 // ===== GROOTBOEKKAART (drill-down vanuit Balans / P&L / Grootboek) =====
 // Read-only: reconstrueert alle boekingen op één grootboekrekening uit de bestaande
 // data (facturen, banktransacties, memoriaal). Een sluitregel "Niet-toegewezen" vangt
-// wat niet exact te herleiden is (gesplitste/BTW-bankregels, betalingsverschillen,
-// transfers), zodat de kaart ALTIJD eindigt op het echte rekeningsaldo (g.saldo blijft
+// wat niet te herleiden is (verwijderde rekeningen, heel oude koppelingen), zodat de kaart ALTIJD eindigt op het echte rekeningsaldo (g.saldo blijft
 // de bron van waarheid). `effect` = de ondertekende mutatie op het saldo van deze rekening.
+// BTW-rekening die de boekingen kiezen: 'betalen' over omzet, 'vorderen' over kosten.
+function _btwRekening(soort){
+  const [nr, oud, naam] = soort==='betalen' ? ['1510','1530','btw te betalen'] : ['1500','1520','btw te vorderen'];
+  return DB.grootboek.find(g=>g.nummer===nr) || DB.grootboek.find(g=>g.nummer===oud)
+      || DB.grootboek.find(g=>(g.naam||'').toLowerCase().includes(naam));
+}
+
 function bouwGrootboekkaart(gbId){
   const g = DB.grootboek.find(x=>x.id===gbId);
   if(!g) return null;
   const nr = String(g.nummer||'');
   const creditNorm = ['omzet','passiva','eigen_vermogen'].includes(g.type);
-  const btwTeBetalen = (nr==='1510'||nr==='1530');
-  const btwTeVorderen = (nr==='1500'||nr==='1520');
+  const btwTeBetalen = _btwRekening('betalen')?.id===g.id;
+  const btwTeVorderen = _btwRekening('vorderen')?.id===g.id;
+  const isVerschil = DB.grootboek.find(x=>x.nummer==='8900'||x.naam==='Betalingsverschillen')?.id===g.id;
   const posten = [];
 
   (DB.verkoop||[]).forEach(f=>{
@@ -929,7 +941,7 @@ function bouwGrootboekkaart(gbId){
         posten.push({datum:d,bron:'Verkoopfactuur '+(f.nummer||''),oms:f.klant||x.r?.omschrijving||'',effect:x.excl,ref:{p:'verkoop',id:f.id}});
     });
     if(nr==='1300'){ const v=rond(parseFloat(f.totaalIncl||0)); if(Math.abs(v)>0.005) posten.push({datum:d,bron:'Verkoopfactuur '+(f.nummer||''),oms:'Debiteur — '+(f.klant||''),effect:v,ref:{p:'verkoop',id:f.id}}); }
-    if(btwTeBetalen){ const v=rond(parseFloat(f.btwBedrag||0)); if(v>0.005) posten.push({datum:d,bron:'Verkoopfactuur '+(f.nummer||''),oms:'BTW te betalen',effect:v,ref:{p:'verkoop',id:f.id}}); }
+    if(btwTeBetalen){ const v=rond(parseFloat(f.btwBedrag||0)); if(Math.abs(v)>0.005) posten.push({datum:d,bron:'Verkoopfactuur '+(f.nummer||''),oms:'BTW te betalen',effect:v,ref:{p:'verkoop',id:f.id}}); }
     // Handmatig betaald gemarkeerd: boekt bank/kas ↔ debiteuren zonder dat er een
     // banktransactie bestaat. Zonder deze twee posten kent de kaart die boeking
     // niet en verschijnt het bedrag als niet-herleidbare restpost op ALLEBEI de
@@ -961,7 +973,7 @@ function bouwGrootboekkaart(gbId){
         if(bankId && gbId===String(bankId)) posten.push({datum:dB,bron:'Betaling (handmatig)',oms:'Factuur '+(f.nummer||'')+' — '+(f.klant||''),effect:-inc,ref:{p:'inkoop',id:f.id}});
       }
     }
-    if(btwTeVorderen){ const v=rond(parseFloat(f.btwBedrag||0)); if(v>0.005) posten.push({datum:d,bron:'Inkoopfactuur '+(f.nummer||''),oms:'BTW te vorderen',effect:v,ref:{p:'inkoop',id:f.id}}); }
+    if(btwTeVorderen){ const v=rond(parseFloat(f.btwBedrag||0)); if(Math.abs(v)>0.005) posten.push({datum:d,bron:'Inkoopfactuur '+(f.nummer||''),oms:'BTW te vorderen',effect:v,ref:{p:'inkoop',id:f.id}}); }
   });
   (DB.transacties||[]).forEach(t=>{
     const d=t.datum||''; const bedrag=rond(parseFloat(t.bedrag)||0);
@@ -970,11 +982,32 @@ function bouwGrootboekkaart(gbId){
     }
     if(t.status!=='gekoppeld') return;
     const koppelStr = typeof t.gekoppeldAan==='string' ? t.gekoppeldAan : '';
-    if(t.gekoppeldType==='grootboek' && (t.tegenrekeningId===g.id || koppelStr.startsWith(nr+' — '))){
-      const tarief = parseFloat(t.btwTarief)||0;
-      const excl = tarief>0 ? rond(Rekenregels.exclUitIncl(bedrag, tarief)) : bedrag; // excl. BTW als tarief bekend
-      const eff = creditNorm ? excl : -excl;
-      if(Math.abs(eff)>0.005) posten.push({datum:d,bron:'Bankkoppeling',oms:t.omschrijving||'',effect:eff,ref:{p:'bank'}});
+    if(t.gekoppeldType==='grootboek'){
+      // Per deel excl. op de rekening en de BTW apart, zoals _boekTegenrekening (bank.js) boekt.
+      _bankGbDelen(t).forEach(deel=>{
+        // Oude koppeling zonder id: op nummer, want de rekening kan sindsdien hernoemd zijn.
+        const rek = _bankGbRekening(deel, t) || DB.grootboek.find(x=>koppelStr.startsWith(x.nummer+' — '));
+        if(!rek) return; // rekening niet te vinden: blijft in de sluitregel
+        const excl = _bankExclSigned(deel);
+        const btw = rond((parseFloat(deel.bedrag)||0) - excl);
+        if(rek.id===g.id && Math.abs(excl)>0.005)
+          posten.push({datum:d,bron:'Bankkoppeling',oms:t.omschrijving||'',effect:creditNorm?excl:-excl,ref:{p:'bank'}});
+        if(Math.abs(btw)>0.005 && (deel.bedrag>=0 ? btwTeBetalen : btwTeVorderen))
+          posten.push({datum:d,bron:'BTW bankkoppeling',oms:t.omschrijving||'',effect:creditNorm?btw:-btw,ref:{p:'bank'}});
+      });
+    }
+    if(t.gekoppeldType==='prive'){
+      const priveRek = DB.grootboek.find(x=>x.nummer===(t.priveRichting==='opname'?'3000':'3100'))
+        || DB.grootboek.find(x=>(x.naam||'').toLowerCase().includes('privé'));
+      if(priveRek?.id===g.id && Math.abs(bedrag)>0.005)
+        posten.push({datum:d,bron:t.priveRichting==='opname'?'Privé-opname':'Privé-storting',oms:t.omschrijving||'',effect:t.priveRichting==='opname'?-Math.abs(bedrag):Math.abs(bedrag),ref:{p:'bank'}});
+    }
+    // Afgeboekt verschil tussen betaling en factuur (boekBetalingsverschil, bank.js).
+    const verschilBetaling = rond(parseFloat(t.betalingsverschil)||0);
+    if(verschilBetaling && (t.gekoppeldType==='verkoop' || t.gekoppeldType==='inkoop')){
+      const verkoop = t.gekoppeldType==='verkoop';
+      if(nr===(verkoop?'1300':'2100')) posten.push({datum:d,bron:'Betalingsverschil',oms:koppelStr,effect:verschilBetaling,ref:{p:'bank'}});
+      if(isVerschil) posten.push({datum:d,bron:'Betalingsverschil',oms:koppelStr,effect:verkoop?-verschilBetaling:verschilBetaling,ref:{p:'bank'}});
     }
     if(t.gekoppeldType==='verkoop' && nr==='1300' && Math.abs(bedrag)>0.005){
       posten.push({datum:d,bron:'Bankbetaling',oms:(bedrag>0?'Ontvangst — ':'Terugbetaling — ')+(koppelStr||t.omschrijving||''),effect:-bedrag,ref:{p:'bank'}});
@@ -1004,7 +1037,7 @@ function bouwGrootboekkaart(gbId){
   const werkelijk=rond(parseFloat(g.saldo)||0);
   const verschil=rond(werkelijk-som);
   if(Math.abs(verschil)>0.005){
-    posten.push({datum:'',bron:'Niet-toegewezen / correctie',oms:'o.a. gesplitste of BTW-bankregels, betalingsverschillen, transfers',effect:verschil,saldo:werkelijk,ref:null});
+    posten.push({datum:'',bron:'Niet-toegewezen / correctie',oms:'Geen factuur, bankregel of memoriaalboeking gevonden voor dit bedrag',effect:verschil,saldo:werkelijk,ref:null});
   }
   return { g, nr, naam:g.naam, saldo:werkelijk, posten };
 }
@@ -1763,6 +1796,51 @@ if(_lastBedrijf){
 }
 // ===== JAAROPGAVE =====
 
+// Fiscale bedragen per belastingjaar. Bron: belastingdienst.nl en kvk.nl, nagekeken op
+// 2 januari 2027. Komt er een jaar bij, voeg dan alleen hier een regel toe.
+// schijven = [grens t/m, percentage] voor wie nog geen AOW krijgt.
+const FISCALE_JAREN = {
+  2024:{ zelfstandige:3750, starters:2123, mkb:13.31, schijven:[[75518,36.97],[Infinity,49.5]] },
+  2025:{ zelfstandige:2470, starters:2123, mkb:12.7,  schijven:[[38441,35.82],[76817,37.48],[Infinity,49.5]] },
+  2026:{ zelfstandige:1200, starters:2123, mkb:12.7,  schijven:[[38883,35.75],[78426,37.56],[Infinity,49.5]] },
+  2027:{ zelfstandige:900,  starters:10,   mkb:12.7,  schijven:[[39337,35.84],[80819,38.02],[Infinity,49.5]] },
+};
+
+// Bedragen van dit jaar; zonder eigen regel die van het dichtstbijzijnde jaar, en
+// `jaar` zegt dan welk jaar dat is zodat het scherm kan waarschuwen.
+function _fiscaalJaar(jaar){
+  const bekend = Object.keys(FISCALE_JAREN).map(Number);
+  const gebruikt = Math.min(Math.max(jaar, Math.min(...bekend)), Math.max(...bekend));
+  return { jaar:gebruikt, ...FISCALE_JAREN[gebruikt] };
+}
+
+function _belastingBox1(inkomen, schijven){
+  let vanaf = 0, totaal = 0;
+  schijven.forEach(([tot,pct])=>{
+    totaal += Math.max(0, Math.min(inkomen, tot) - vanaf) * pct/100;
+    vanaf = tot;
+  });
+  return totaal;
+}
+
+// Zet de standaardbedragen in de velden zodra er een ander jaar of bedrijf openstaat.
+// Daarna blijft staan wat de gebruiker zelf invult.
+function _vulFiscaleVelden(jaar, fiscaal){
+  const veld = document.getElementById('jaar-zelfstandige-aftrek');
+  const sleutel = huidigBedrijf+'|'+jaar;
+  if(!veld || veld.dataset.voor===sleutel) return;
+  veld.dataset.voor = sleutel;
+  veld.value = fiscaal.zelfstandige;
+  document.getElementById('jaar-mkb-pct').value = fiscaal.mkb;
+  document.getElementById('jaar-starters-aftrek').value = 0;
+  const euro = n => '€ '+n.toLocaleString('nl-NL');
+  const let_op = fiscaal.jaar===jaar ? '' : ` Voor ${jaar} zijn nog geen bedragen ingesteld: controleer ze op belastingdienst.nl.`;
+  const hint = (id,tekst)=>{ const e=document.getElementById(id); if(e) e.textContent = tekst+let_op; };
+  hint('jaar-hint-zelfstandige', `Bedrag voor ${fiscaal.jaar}: ${euro(fiscaal.zelfstandige)}.`);
+  hint('jaar-hint-mkb', `Percentage voor ${fiscaal.jaar}: ${String(fiscaal.mkb).replace('.',',')}% van de winst na de aftrekposten.`);
+  hint('jaar-hint-starters', `Alleen voor starters, in ${fiscaal.jaar} ${euro(fiscaal.starters)} extra. Staat standaard op 0.`);
+}
+
 function renderJaaropgave(){
   const huidigJaar = new Date().getFullYear();
 
@@ -1809,26 +1887,26 @@ function renderJaaropgave(){
   const overigeKosten = totaalKosten - inkoopKosten - afschrijvingen - directeKosten;
 
   // Aftrekposten ophalen uit velden
+  const fiscaal = _fiscaalJaar(jaar);
+  _vulFiscaleVelden(jaar, fiscaal);
   const urencriterium = document.getElementById('jaar-urencriterium')?.value==='ja';
-  const zelfstandigeAftrek = urencriterium ? (parseFloat(document.getElementById('jaar-zelfstandige-aftrek')?.value)||5030) : 0;
+  const zelfstandigeAftrek = urencriterium ? (parseFloat(document.getElementById('jaar-zelfstandige-aftrek')?.value)||0) : 0;
   const startersAftrek = urencriterium ? (parseFloat(document.getElementById('jaar-starters-aftrek')?.value)||0) : 0;
   const totaalOndernAftrek = zelfstandigeAftrek + startersAftrek;
 
   // MKB-winstvrijstelling — over winst NA ondernemersaftrek
   const winstNaOndernAftrek = Math.max(0, winstVoorAftrek - totaalOndernAftrek);
-  const mkbPct = parseFloat(document.getElementById('jaar-mkb-pct')?.value)||13.31;
+  const mkbPct = parseFloat(document.getElementById('jaar-mkb-pct')?.value)||0;
   const mkbVrijstelling = winstNaOndernAftrek * (mkbPct/100);
 
   // Belastbaar inkomen
   const belastbaarInkomen = Math.max(0, winstNaOndernAftrek - mkbVrijstelling);
 
-  // Indicatieve belasting (box 1 schijven 2025)
-  let belasting = 0;
-  if(belastbaarInkomen > 0){
-    const schijf1 = Math.min(belastbaarInkomen, 75624); // 36.97%
-    const schijf2 = Math.max(0, belastbaarInkomen - 75624); // 49.50%
-    belasting = schijf1 * 0.3697 + schijf2 * 0.495;
-  }
+  // Indicatieve belasting (schijven box 1 van dit jaar)
+  const belasting = _belastingBox1(belastbaarInkomen, fiscaal.schijven);
+  // In de hoogste schijf leveren aftrekposten minder op dan het schijftarief; dat zit
+  // niet in deze indicatie, dus dan hoort er een waarschuwing bij.
+  const topschijf = winstVoorAftrek > fiscaal.schijven[fiscaal.schijven.length-2][0];
 
   // Privé mutaties
   const priveMutaties = DB.transacties.filter(t=>t.gekoppeldType==='prive'&&inJaar(t.datum));
@@ -1862,7 +1940,7 @@ function renderJaaropgave(){
     ${startersAftrek>0?`<div class="report-row"><span class="indent">Startersaftrek</span><span class="mono" style="color:#7c3aed;">- ${fmt(startersAftrek)}</span></div>`:''}
     <div class="report-row"><span class="indent">Winst na ondernemersaftrek</span><span class="mono">${fmt(winstNaOndernAftrek)}</span></div>
     <div class="report-row">
-      <span class="indent">MKB-winstvrijstelling (${mkbPct}%)</span>
+      <span class="indent">MKB-winstvrijstelling (${String(mkbPct).replace('.',',')}%)</span>
       <span class="mono" style="color:#7c3aed;">- ${fmt(mkbVrijstelling)}</span>
     </div>
     <div class="report-row subtotal"><span>Totaal aftrek</span><span class="mono" style="color:#7c3aed;font-weight:700;">- ${fmt(totaalOndernAftrek+mkbVrijstelling)}</span></div>`;
@@ -1872,17 +1950,17 @@ function renderJaaropgave(){
   if(belastEl) belastEl.innerHTML = `
     <div class="report-row total" style="font-size:18px;"><span>Belastbaar inkomen</span><span class="mono" style="color:var(--accent);">${fmt(belastbaarInkomen)}</span></div>
     <div class="report-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-      <span style="font-size:12px;color:var(--text-mid);">Indicatieve inkomstenbelasting (box 1)</span>
+      <span style="font-size:12px;color:var(--text-mid);">Indicatieve inkomstenbelasting (box 1, tarieven ${fiscaal.jaar})</span>
       <span class="mono" style="color:#dc2626;">${fmt(belasting)}</span>
     </div>
-    <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">⚠ Indicatief — geen rekening gehouden met heffingskorting, toeslagen of andere aftrekposten. Raadpleeg een boekhouder voor de definitieve aangifte.</div>`;
+    <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">⚠ Indicatief — geen rekening gehouden met heffingskorting, toeslagen of andere aftrekposten.${topschijf?' Een deel valt in de hoogste schijf, waar aftrekposten minder opleveren: de echte belasting is hoger.':''}</div>`;
 
   // Toelichting
   const toelEl = document.getElementById('jaar-toelichting');
   if(toelEl) toelEl.innerHTML = `
-    <div style="margin-bottom:8px;"><strong>Zelfstandigenaftrek</strong> — €${zelfstandigeAftrek.toLocaleString('nl-NL')} vast bedrag als je minimaal 1.225 uur per jaar aan je onderneming besteedt. Wordt jaarlijks afgebouwd richting €900 in 2027.</div>
-    <div style="margin-bottom:8px;"><strong>MKB-winstvrijstelling</strong> — ${mkbPct}% van de winst na ondernemersaftrek. Geen urencriterium nodig, geldt automatisch voor alle ondernemers in IB.</div>
-    ${startersAftrek>0?'<div style="margin-bottom:8px;"><strong>Startersaftrek</strong> — extra aftrek van €2.123 bovenop de zelfstandigenaftrek. Maximaal 3x in de eerste 5 jaar.</div>':''}
+    <div style="margin-bottom:8px;"><strong>Zelfstandigenaftrek</strong> — €${zelfstandigeAftrek.toLocaleString('nl-NL')} vast bedrag als je minimaal 1.225 uur per jaar aan je onderneming besteedt.</div>
+    <div style="margin-bottom:8px;"><strong>MKB-winstvrijstelling</strong> — ${String(mkbPct).replace('.',',')}% van de winst na ondernemersaftrek. Geen urencriterium nodig, geldt automatisch voor alle ondernemers in IB.</div>
+    ${startersAftrek>0?'<div style="margin-bottom:8px;"><strong>Startersaftrek</strong> — extra aftrek bovenop de zelfstandigenaftrek. Maximaal 3x in de eerste 5 jaar.</div>':''}
     <div style="color:#dc2626;font-size:11px;">Let op: de belastingberekening is indicatief. Gebruik dit als richtlijn voor je aangifte.</div>`;
 
   // Privé mutaties tabel

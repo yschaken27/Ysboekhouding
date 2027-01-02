@@ -523,13 +523,15 @@ function _urenPeriodeLabel(){
 function renderUrenoverzicht(){
   const lijst = _urenVanMaand();
 
-  const totUren = lijst.reduce((a,u)=>a+(parseFloat(u.uren)||0),0);
-  const totBedrag = lijst.reduce((a,u)=>a+(parseFloat(u.bedrag)||0),0);
+  // Afgewezen uren komen niet op de factuur en tellen dus ook niet mee in de totalen.
+  const telt = u=>u.status!=='afgewezen';
+  const totUren = lijst.filter(telt).reduce((a,u)=>a+(parseFloat(u.uren)||0),0);
+  const totBedrag = lijst.filter(telt).reduce((a,u)=>a+(parseFloat(u.bedrag)||0),0);
   const wacht = lijst.filter(u=>u.status==='ingediend').length;
   const opdrSet = new Set(lijst.map(u=>u.opdrachtgever));
   const z=(id,v)=>{ const e=document.getElementById(id); if(e) e.textContent=v; };
-  z('uov-uren', (Math.round(totUren*100)/100).toString());
-  z('uov-bedrag', '€ ' + totBedrag.toFixed(2).replace('.',','));
+  z('uov-uren', String(Math.round(totUren*100)/100).replace('.',','));
+  z('uov-bedrag', fmt(totBedrag));
   z('uov-wacht', wacht.toString());
   z('uov-opdr', opdrSet.size.toString());
 
@@ -545,9 +547,9 @@ function renderUrenoverzicht(){
 
   el.innerHTML = Object.keys(perOpdr).sort().map(opdr=>{
     const items = perOpdr[opdr].sort((a,b)=>(a.datum||'').localeCompare(b.datum||''));
-    const uSom = items.reduce((a,u)=>a+(parseFloat(u.uren)||0),0);
-    const bSom = items.reduce((a,u)=>a+(parseFloat(u.bedrag)||0),0);
-    const allGoed = items.every(u=>u.status==='goedgekeurd');
+    const uSom = items.filter(telt).reduce((a,u)=>a+(parseFloat(u.uren)||0),0);
+    const bSom = items.filter(telt).reduce((a,u)=>a+(parseFloat(u.bedrag)||0),0);
+    const allGoed = items.some(telt) && items.filter(telt).every(u=>u.status==='goedgekeurd');
     // Eenheid van deze opdrachtgever (uur/dag) — bepaalt het label in het totaal
     const grpInfo = eenheidInfo(items[0]?.eenheid || eenheidVanOpdrachtgever(opdr));
 
@@ -565,8 +567,8 @@ function renderUrenoverzicht(){
         <td style="padding:6px 8px;font-size:12px;">${dd}</td>
         <td style="padding:6px 8px;font-size:12px;">${esc(u.wie||'')}</td>
         <td style="padding:6px 8px;font-size:12px;">${esc(u.tariefLabel||'')}</td>
-        <td style="padding:6px 8px;font-size:12px;text-align:right;font-family:var(--mono);">${u.uren}</td>
-        <td style="padding:6px 8px;font-size:12px;text-align:right;font-family:var(--mono);">€ ${(u.bedrag||0).toFixed(2)}</td>
+        <td style="padding:6px 8px;font-size:12px;text-align:right;font-family:var(--mono);">${String(u.uren??'').replace('.',',')}</td>
+        <td style="padding:6px 8px;font-size:12px;text-align:right;font-family:var(--mono);">${fmt(u.bedrag)}</td>
         <td style="padding:6px 8px;font-size:12px;color:var(--text-dim);">${esc(u.notitie||'')}</td>
         <td style="padding:6px 8px;text-align:right;">${st}</td>
       </tr>`;
@@ -576,7 +578,7 @@ function renderUrenoverzicht(){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
           <strong style="font-size:15px;">${esc(opdr)}</strong>
-          <span style="font-size:12px;color:var(--text-mid);margin-left:10px;">${eenheidAantalTekst(uSom, grpInfo.eenheid)} · € ${bSom.toFixed(2)}</span>
+          <span style="font-size:12px;color:var(--text-mid);margin-left:10px;">${eenheidAantalTekst(uSom, grpInfo.eenheid)} · ${fmt(bSom)}</span>
         </div>
         <button onclick="maakUrenFactuur('${encodeURIComponent(opdr)}')"
           style="font-size:12px;padding:6px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;"
@@ -933,6 +935,23 @@ document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && _ufnResolve) _ufnAnnuleer();
 });
 
+// Alle urenregels samen tot één regel. Is het tarief overal gelijk, dan blijft het
+// uren × tarief. Verschilt het (toeslag), dan wordt het 1 × het totaalbedrag en staat
+// het aantal uren in `gewerkt`: een gemiddeld tarief zou door afronding niet meer
+// precies op het totaal uitkomen. `opbouw` noemt de uren per tarief: de prijs per uur
+// moet op de factuur staan (art. 35a Wet OB), ook als alles op één regel staat.
+function _voegUrenRegelsSamen(regels, eenheid){
+  const uren   = Math.round(regels.reduce((a,r)=>a+r.uren,0)*100)/100;
+  const tarief = regels[0].tarief;
+  if(regels.every(r=>r.tarief===tarief)) return { uren, tarief, bedrag: uren*tarief };
+  // Uren en tarief hebben elk 2 decimalen, dus 4 decimalen is het exacte bedrag.
+  const totaal = Math.round(regels.reduce((a,r)=>a+r.bedrag,0)*10000)/10000;
+  const perTarief = new Map();
+  regels.forEach(r=>perTarief.set(r.tarief, (perTarief.get(r.tarief)||0)+r.uren));
+  const opbouw = [...perTarief].map(([prijs,n])=>`${eenheidAantalTekst(n, eenheid)} × ${fmt(prijs)}`).join(' + ');
+  return { uren:1, tarief:totaal, bedrag:totaal, gewerkt:uren, opbouw };
+}
+
 async function maakUrenFactuur(opdrEnc){
   const opdr = decodeURIComponent(opdrEnc);
   const items = _urenVanMaand()
@@ -960,11 +979,13 @@ async function maakUrenFactuur(opdrEnc){
   const opdrEenheid = items.find(u=>u.eenheid)?.eenheid || eenheidVanOpdrachtgever(opdr);
   const eInfo = eenheidInfo(opdrEenheid);
 
-  // Twee factuurindelingen (per opdrachtgever in te stellen):
+  // Drie factuurindelingen (per opdrachtgever in te stellen):
   // - regelPerDienst: elke ingave een eigen regel met datum en notitie — voor klanten
   //   die per dienst gespecificeerd willen zien;
+  // - allesOpEenRegel: alle uren samen, ook met toeslag of een ander tarief;
   // - standaard: samengevoegd per tarieftype, één regel per tarief.
   const perDienst = !!opdrObj.regelPerDienst;
+  const samen = !perDienst && !!opdrObj.allesOpEenRegel;
   let regelLijst;
   if(perDienst){
     regelLijst = items.map(u=>({
@@ -999,6 +1020,7 @@ async function maakUrenFactuur(opdrEnc){
     r.uren = Math.round((parseFloat(r.uren)||0)*100)/100;
     r.bedrag = r.uren * (parseFloat(r.tarief)||0);
   });
+  if(samen) regelLijst = [_voegUrenRegelsSamen(regelLijst, eInfo.eenheid)];
 
   const zonderBtw = !!p.urenZonderBtw;
   const btwPct = 21;
@@ -1071,10 +1093,10 @@ async function maakUrenFactuur(opdrEnc){
     rijen: regelLijst.map(r=>[
       perDienst
         ? r.label
-        : `${eInfo.gewerkt} — ${r.label}`,
+        : samen ? eInfo.gewerkt+(r.opbouw?` (${r.opbouw})`:'') : `${eInfo.gewerkt} — ${r.label}`,
       perDienst ? _factuurDatumKort(r.datum) : maandLabel,
-      eenheidAantalTekst(r.uren, eInfo.eenheid),
-      fmt(r.tarief)+eInfo.per,
+      eenheidAantalTekst(r.gewerkt ?? r.uren, eInfo.eenheid),
+      r.opbouw ? 'Zie omschrijving' : fmt(r.tarief)+eInfo.per,
       fmt(r.bedrag)
     ]),
     subtotaalExcl,
@@ -1091,7 +1113,9 @@ async function maakUrenFactuur(opdrEnc){
   const verkoopRegels = regelLijst.map(r=>({
     omschrijving: perDienst
       ? `${r.label}${r.datum?' — '+_factuurDatumKort(r.datum):''}`
-      : `${eInfo.gewerkt} — ${r.label} (${maandLabel})`,
+      : samen
+        ? `${eInfo.gewerkt} ${maandLabel}${r.opbouw?`, totaal ${eenheidAantalTekst(r.gewerkt, eInfo.eenheid)} (${r.opbouw})`:''}`
+        : `${eInfo.gewerkt} — ${r.label} (${maandLabel})`,
     aantal: r.uren,          // al afgerond op 2 decimalen, en r.bedrag = aantal × tarief
     prijs: parseFloat(r.tarief)||0,
     // Expliciet de omzetrekening waarop hieronder ook geboekt wordt. Leeg laten zou

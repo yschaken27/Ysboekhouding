@@ -1360,10 +1360,14 @@ function _tekenOpdrachtgeversModal(){
             onchange="_cpOpdrachtgevers[${i}].flexibelTarief=this.checked">
           Flexibel tarief — kassier mag zelf het tarief invullen
         </label>
-        <label style="display:flex;gap:6px;align-items:center;font-size:11px;color:var(--text-dim);cursor:pointer;">
-          <input type="checkbox" ${o.regelPerDienst?'checked':''}
-            onchange="_cpOpdrachtgevers[${i}].regelPerDienst=this.checked">
-          Aparte factuurregel per dienst — notitie van de kassier komt op de factuur
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-mid);">
+          Regels op de factuur
+          <select onchange="_cpOpdrachtgevers[${i}].regelPerDienst=this.value==='dienst';_cpOpdrachtgevers[${i}].allesOpEenRegel=this.value==='samen'"
+            style="flex:1;font-size:12px;padding:5px 7px;">
+            <option value="tarief">Eén regel per tarief (toeslag apart)</option>
+            <option value="samen" ${o.allesOpEenRegel?'selected':''}>Alles samen op één regel</option>
+            <option value="dienst" ${o.regelPerDienst?'selected':''}>Elke dienst een eigen regel, met notitie</option>
+          </select>
         </label>
         <div style="margin-top:6px;">
           <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">Tarieven</div>
@@ -1396,7 +1400,7 @@ function _opmVerwijderTarief(i,ti){
 }
 
 function voegOpdrachtgeverModalToe(){
-  _cpOpdrachtgevers.push({ naam:'', straat:'', postcode:'', stad:'', btwNummer:'', email:'', eenheid:'uur', flexibelTarief:false, regelPerDienst:false, tarieven:[{naam:'', bedrag:null}] });
+  _cpOpdrachtgevers.push({ naam:'', straat:'', postcode:'', stad:'', btwNummer:'', email:'', eenheid:'uur', flexibelTarief:false, regelPerDienst:false, allesOpEenRegel:false, tarieven:[{naam:'', bedrag:null}] });
   _tekenOpdrachtgeversModal();
 }
 
@@ -1417,6 +1421,7 @@ function slaOpdrachtgeversModalOp(){
       eenheid: o.eenheid === 'dag' ? 'dag' : 'uur',
       flexibelTarief: !!o.flexibelTarief,
       regelPerDienst: !!o.regelPerDienst,
+      allesOpEenRegel: !!o.allesOpEenRegel && !o.regelPerDienst,
       tarieven: (o.tarieven||[]).map(t=>({naam:(t.naam||'').trim(), bedrag:parseFloat(t.bedrag)||0})).filter(t=>t.bedrag>0||t.naam),
     }))
     .filter(o=>o.naam);
