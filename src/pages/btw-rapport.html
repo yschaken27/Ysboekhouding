@@ -1,10 +1,10 @@
 ﻿    <div class="page" id="page-grootboek">
       <div class="page-header">
-        <div><h2>Grootboek</h2><p>Rekeningschema</p></div>
-        <button class="btn btn-primary" onclick="openGBModal()">+ Nieuwe rekening</button>
+        <div><h2>Grootboek</h2><p>Alle rekeningen met hun saldo. Klik op een naam voor de boekingen.</p></div>
+        <button class="btn btn-primary" onclick="openGBModal()">Nieuwe rekening</button>
       </div>
       <div class="card"><div class="table-wrap"><table>
-        <thead><tr><th>Nummer</th><th>Naam</th><th>Type</th><th>Saldo</th><th></th></tr></thead>
+        <thead><tr><th>Nummer</th><th>Naam</th><th>Soort</th><th class="bedrag">Saldo</th><th></th></tr></thead>
         <tbody id="tbody-gb"></tbody>
       </table></div></div>
     </div>
@@ -13,7 +13,7 @@
     <div class="page" id="page-regels">
       <div class="page-header">
         <div><h2>Boekingsregels</h2><p>Automatische suggesties op basis van omschrijving</p></div>
-        <button class="btn btn-primary" onclick="openRegelModal()">+ Nieuwe regel</button>
+        <button class="btn btn-primary" onclick="openRegelModal()">Nieuwe regel</button>
       </div>
       <div class="card">
         <p style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">Als een banktransactie een omschrijving bevat die overeenkomt met een regel, suggereert de app automatisch de bijbehorende grootboekrekening (geel).</p>
@@ -31,7 +31,7 @@
 
         <!-- NIEUW MEMORIAAL FORMULIER -->
         <div class="card">
-          <div style="font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.07em;margin-bottom:16px;">Nieuwe memoriaalboeking</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:16px;">Nieuwe memoriaalboeking</div>
           <div class="form-grid">
             <div class="form-group"><label>Datum</label><input id="mem-datum" type="date"></div>
             <div class="form-group"><label>Bedrag (excl. BTW)</label><input id="mem-bedrag" type="number" step="0.01" placeholder="0.00" oninput="memHerbereken()"></div>
@@ -43,7 +43,7 @@
           </div>
 
           <div style="margin-top:16px;">
-            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;">Boekingsregels</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:10px;">Boekingsregels</div>
             <div style="display:grid;grid-template-columns:auto 1fr 1fr 80px 24px;gap:8px;align-items:center;padding:0 0 6px;border-bottom:1px solid var(--border);margin-bottom:8px;">
               <div style="font-size:10px;color:var(--text-dim);">D/C</div>
               <div style="font-size:10px;color:var(--text-dim);">Grootboekrekening</div>
@@ -65,7 +65,7 @@
 
         <!-- MEMORIAAL GESCHIEDENIS -->
         <div class="card">
-          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px;">Geschiedenis</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:14px;">Geschiedenis</div>
           <div id="mem-lijst"><div class="empty"><p>Geen memoriaalboeking</p></div></div>
         </div>
       </div>
@@ -73,7 +73,7 @@
     <div class="page" id="page-mutaties">
       <div class="page-header">
         <div><h2>Mutaties</h2><p>Alle boekingen per grootboekrekening, nieuwste eerst</p></div>
-        <button class="btn btn-secondary" onclick="renderMutaties(true)">↻ Vernieuwen</button>
+        
       </div>
       <div class="card">
         <div class="toolbar" style="flex-wrap:wrap;gap:10px;">
@@ -97,7 +97,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Datum</th><th>Type</th><th>Omschrijving</th><th>Grootboekrekening</th><th>Debet</th><th>Credit</th></tr></thead>
+            <thead><tr><th>Datum</th><th>Type</th><th>Omschrijving</th><th>Grootboekrekening</th><th class="bedrag">Debet</th><th class="bedrag">Credit</th></tr></thead>
             <tbody id="mut-tbody"></tbody>
           </table>
         </div>
@@ -108,75 +108,39 @@
     <!-- OPEN POSTEN -->
     <div class="page" id="page-openposten">
       <div class="page-header">
-        <div><h2>Open posten</h2><p>Onbetaalde facturen</p></div>
-        <button class="btn btn-secondary" onclick="renderOpenPosten()">↻ Vernieuwen</button>
+        <div><h2>Open posten</h2><p>Facturen die nog niet betaald zijn, de oudste bovenaan</p></div>
       </div>
-
-      <!-- STATS -->
-      <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:24px;">
-        <div class="stat-card"><div class="label">Te ontvangen</div><div class="value green" id="op-te-ontvangen">€ 0,00</div></div>
-        <div class="stat-card"><div class="label">Te betalen</div><div class="value red" id="op-te-betalen">€ 0,00</div></div>
-        <div class="stat-card"><div class="label">Vervallen (te ontvangen)</div><div class="value mono" id="op-vervallen-vk" style="color:var(--danger);">0</div></div>
-        <div class="stat-card"><div class="label">Vervallen (te betalen)</div><div class="value mono" id="op-vervallen-ik" style="color:var(--danger);">0</div></div>
+      <div class="stand kiezen">
+        <button class="active" id="op-tab-vk" onclick="switchOPTab('vk')"><span>Nog te ontvangen</span><b id="op-som-vk"></b><small id="op-aantal-vk"></small></button>
+        <button id="op-tab-ik" onclick="switchOPTab('ik')"><span>Nog te betalen</span><b id="op-som-ik"></b><small id="op-aantal-ik"></small></button>
       </div>
-
-      <!-- TABS -->
-      <div class="tabs">
-        <div class="tab active" id="op-tab-vk" onclick="switchOPTab('vk')">Te ontvangen (debiteuren)</div>
-        <div class="tab" id="op-tab-ik" onclick="switchOPTab('ik')">Te betalen (crediteuren)</div>
-      </div>
-
-      <!-- VERKOOP OPEN POSTEN -->
-      <div id="op-vk-wrap">
-        <div class="card">
-          <div class="table-wrap"><table>
-            <thead><tr><th>Nummer</th><th>Klant</th><th>Factuurdatum</th><th>Vervaldatum</th><th>Bedrag incl.</th><th>Rest</th><th>Status</th><th>Dagen open</th><th></th></tr></thead>
-            <tbody id="op-vk-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
-
-      <!-- INKOOP OPEN POSTEN -->
-      <div id="op-ik-wrap" style="display:none;">
-        <div class="card">
-          <div class="table-wrap"><table>
-            <thead><tr><th>Nummer</th><th>Leverancier</th><th>Factuurdatum</th><th>Vervaldatum</th><th>Bedrag incl.</th><th>Status</th><th>Dagen open</th><th></th></tr></thead>
-            <tbody id="op-ik-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
+      <div id="op-vk-wrap" class="table-wrap"><table class="lijst">
+        <thead><tr><th>Klant</th><th>Datum</th><th>Vervalt</th><th class="bedrag">Totaal</th><th class="bedrag">Nog open</th><th>Status</th><th></th></tr></thead>
+        <tbody id="op-vk-tbody"></tbody>
+      </table></div>
+      <div id="op-ik-wrap" class="table-wrap" style="display:none;"><table class="lijst">
+        <thead><tr><th>Leverancier</th><th>Datum</th><th>Vervalt</th><th class="bedrag">Totaal</th><th class="bedrag">Nog open</th><th>Status</th><th></th></tr></thead>
+        <tbody id="op-ik-tbody"></tbody>
+      </table></div>
     </div>
 
     <!-- BALANS -->
     <div class="page" id="page-balans">
       <div class="page-header">
-        <div><h2>Balans</h2><p>Activa en passiva</p></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select id="balans-maand" onchange="renderBalans()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);">
-            <option value="">Alle maanden</option>
-            <option value="1">Januari</option><option value="2">Februari</option>
-            <option value="3">Maart</option><option value="4">April</option>
-            <option value="5">Mei</option><option value="6">Juni</option>
-            <option value="7">Juli</option><option value="8">Augustus</option>
-            <option value="9">September</option><option value="10">Oktober</option>
-            <option value="11">November</option><option value="12">December</option>
-          </select>
-          <select id="balans-jaar" onchange="renderBalans()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);"></select>
-          <button class="btn btn-secondary" onclick="renderBalans()">↻ Vernieuwen</button>
-        </div>
+        <div><h2>Balans</h2><p>De stand van vandaag. Klik op een rekening voor de boekingen.</p></div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
-        <div class="card"><div class="report-section"><h3>Activa</h3><div id="balans-activa"></div></div></div>
-        <div class="card"><div class="report-section"><h3>Passiva</h3><div id="balans-passiva"></div></div></div>
+      <div class="twee-gelijk">
+        <div class="report-section"><h3>Activa <span class="rustig">wat het bedrijf heeft</span></h3><div id="balans-activa"></div></div>
+        <div class="report-section"><h3>Passiva <span class="rustig">waar dat van betaald is</span></h3><div id="balans-passiva"></div></div>
       </div>
     </div>
 
     <!-- P&L -->
     <div class="page" id="page-pl">
       <div class="page-header">
-        <div><h2>Winst en verlies</h2><p>Resultatenrekening</p></div>
+        <div><h2>Winst en verlies</h2><p>Omzet min kosten, zonder btw. Klik op een rekening voor de boekingen.</p></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select id="pl-maand" onchange="renderPL()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);">
+          <select id="pl-maand" onchange="renderPL()">
             <option value="">Alle maanden</option>
             <option value="1">Januari</option><option value="2">Februari</option>
             <option value="3">Maart</option><option value="4">April</option>
@@ -185,9 +149,10 @@
             <option value="9">September</option><option value="10">Oktober</option>
             <option value="11">November</option><option value="12">December</option>
           </select>
-          <select id="pl-jaar" onchange="renderPL()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);"></select>
-          <select id="pl-vergelijk-maand" onchange="renderPL()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);">
-            <option value="">Geen vergelijking</option>
+          <select id="pl-jaar" onchange="renderPL()"></select>
+          <span class="rustig">vergelijk met</span>
+          <select id="pl-vergelijk-maand" onchange="renderPL()">
+            <option value="">Alle maanden</option>
             <option value="1">Januari</option><option value="2">Februari</option>
             <option value="3">Maart</option><option value="4">April</option>
             <option value="5">Mei</option><option value="6">Juni</option>
@@ -195,11 +160,11 @@
             <option value="9">September</option><option value="10">Oktober</option>
             <option value="11">November</option><option value="12">December</option>
           </select>
-          <select id="pl-vergelijk-jaar" onchange="renderPL()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);"></select>
-          <button class="btn btn-secondary" onclick="renderPL()">↻ Vernieuwen</button>
+          <select id="pl-vergelijk-jaar" onchange="renderPL()"></select>
+          
         </div>
       </div>
-      <div class="card" style="max-width:780px;">
+      <div style="max-width:820px;">
         <div class="report-section"><h3>Omzet</h3><div id="pl-omzet"></div></div>
         <div class="report-section"><h3>Kosten</h3><div id="pl-kosten"></div></div>
         <div id="pl-resultaat"></div>
@@ -209,12 +174,12 @@
     <!-- KASSALIJST INVULLEN (gebruiker view) -->
     <div class="page" id="page-jaaropgave">
       <div class="page-header">
-        <div><h2>Jaaropgave</h2><p>Fiscale berekening voor eenmanszaak — IB aangifte</p></div>
+        <div><h2>Jaaropgave</h2><p>Berekening voor de inkomstenbelasting van een eenmanszaak</p></div>
         <div style="display:flex;gap:8px;align-items:center;">
-          <select id="jaar-select" onchange="renderJaaropgave()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface);">
+          <select id="jaar-select" onchange="renderJaaropgave()">
           </select>
-          <button class="btn btn-secondary btn-sm" onclick="downloadJaaropgave()">↓ Download</button>
-          <button class="btn btn-primary btn-sm" onclick="voerJaarafsluitingUit()" style="background:#7c3aed;border-color:#7c3aed;">⚑ Jaarafsluiting</button>
+          <button class="btn btn-secondary btn-sm" onclick="downloadJaaropgave()">Downloaden</button>
+          <button class="btn btn-secondary btn-sm" onclick="voerJaarafsluitingUit()">Jaar afsluiten</button>
         </div>
       </div>
 
@@ -228,10 +193,10 @@
             <div id="jaar-winst-detail"></div>
           </div>
           <div class="card" style="margin-bottom:12px;">
-            <div class="card-title" style="color:#7c3aed;">Fiscale aftrekposten</div>
+            <div class="card-title">Fiscale aftrekposten</div>
             <div id="jaar-aftrekposten"></div>
           </div>
-          <div class="card" style="border:2px solid var(--accent);">
+          <div class="card">
             <div class="card-title">Belastbaar inkomen</div>
             <div id="jaar-belastbaar"></div>
           </div>
@@ -270,8 +235,8 @@
               </select>
             </div>
           </div>
-          <div class="card" style="background:#f0fdf4;border-color:#86efac;">
-            <div class="card-title" style="color:#16a34a;">Toelichting</div>
+          <div class="card">
+            <div class="card-title">Toelichting</div>
             <div id="jaar-toelichting" style="font-size:12px;line-height:1.7;color:var(--text-mid);"></div>
           </div>
         </div>
@@ -279,7 +244,7 @@
 
       <!-- PRIVÉ MUTATIES -->
       <div class="card" style="margin-top:12px;">
-        <div class="card-title" style="color:#7c3aed;">Privé-mutaties dit jaar</div>
+        <div class="card-title">Privé-mutaties dit jaar</div>
         <div id="jaar-prive-mutaties"></div>
       </div>
     </div>
@@ -289,8 +254,8 @@
     <!-- VASTE ACTIVA -->
     <div class="page" id="page-btwaangifte">
       <div class="page-header">
-        <div><h2>Btw-aangifte</h2><p>Automatisch berekend op basis van geboekte facturen en transacties</p></div>
-        <button class="btn btn-secondary" onclick="renderBTWAangifte()">↻ Herbereken</button>
+        <div><h2>Btw-aangifte</h2><p>Berekend uit je geboekte facturen, kassalijsten en bankregels</p></div>
+        
       </div>
 
       <!-- PERIODE KEUZE -->
@@ -306,7 +271,7 @@
             </select>
             <select id="btw-jaar" onchange="renderBTWAangifte()" style="width:auto;"></select>
           </div>
-          <div style="font-size:11px;color:var(--text-dim);">Bedragen zijn excl. BTW tenzij anders vermeld</div>
+          <div id="btw-stelsel" class="rustig"></div>
         </div>
       </div>
 
@@ -314,7 +279,7 @@
 
         <!-- RUBRIEKEN -->
         <div class="card">
-          <div style="font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.07em;margin-bottom:16px;">Rubrieken</div>
+          <div class="btw-rubriek-row btw-kop"><span>Rubrieken</span><span>Bedrag</span><span>Btw</span></div>
 
           <div style="margin-bottom:20px;">
             <div style="font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);">Rubriek 1 — Prestaties binnenland</div>
@@ -325,14 +290,14 @@
 
           <div style="margin-bottom:20px;">
             <div style="font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);">Rubriek 5 — Voorbelasting</div>
-            <div class="btw-rubriek-row"><span class="btw-r-label">5b Voorbelasting (inkoop BTW)</span><span class="btw-r-grondslag" id="btw-5b-gs">€ 0,00</span><span class="btw-r-btw" id="btw-5b-btw" style="color:var(--danger);">€ 0,00</span></div>
+            <div class="btw-rubriek-row"><span class="btw-r-label">5b Voorbelasting (inkoop BTW)</span><span class="btw-r-grondslag" id="btw-5b-gs">€ 0,00</span><span class="btw-r-btw" id="btw-5b-btw">€ 0,00</span></div>
           </div>
 
-          <div style="border-top:2px solid var(--border);padding-top:14px;margin-top:4px;">
-            <div class="btw-rubriek-row" style="font-weight:600;">
-              <span class="btw-r-label" style="font-size:13px;">Te betalen / Te ontvangen</span>
+          <div>
+            <div class="btw-rubriek-row btw-totaal">
+              <span class="btw-r-label">Te betalen / Te ontvangen</span>
               <span></span>
-              <span class="btw-r-btw" id="btw-saldo" style="font-size:15px;font-weight:700;">€ 0,00</span>
+              <span class="btw-r-btw" id="btw-saldo">€ 0,00</span>
             </div>
             <div id="btw-saldo-label" style="font-size:11px;color:var(--text-dim);margin-top:4px;text-align:right;"></div>
           </div>
@@ -343,12 +308,8 @@
 
         <!-- SAMENVATTING + NOTITIES -->
         <div>
-          <div class="card" style="margin-bottom:16px;">
-            <div style="font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px;">Samenvatting</div>
-            <div id="btw-samenvatting" style="font-size:12px;color:var(--text-dim);line-height:1.8;"></div>
-          </div>
           <div class="card">
-            <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;">Notities aangifte</div>
+            <div style="font-size:16px;font-weight:700;margin-bottom:10px;">Notities aangifte</div>
             <textarea id="btw-notities" rows="5" placeholder="Bijv. correcties, bijzonderheden, KOR..." style="width:100%;font-size:12px;"></textarea>
             <button class="btn btn-secondary btn-sm" style="margin-top:8px;" onclick="slaBANotitiesOp()">Notities opslaan</button>
           </div>

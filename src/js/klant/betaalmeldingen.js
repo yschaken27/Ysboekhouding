@@ -14,7 +14,7 @@ function luisterBetaalmeldingen(bedrijf){
     if(_loginRol === 'kassier'){
       if(document.getElementById('mob-page-facturen')?.classList.contains('active')) _renderMobFacturenIntern();
     } else {
-      renderBetaalmeldingen();
+      renderWachtOpJou();
       renderFacturen('verkoop');
     }
   });
@@ -25,27 +25,12 @@ function _betaalmeldingVan(factuurId){
   return _betaalmeldingen.find(m=>m.factuurId===factuurId) || null;
 }
 
-// ---- Eigenaar: lijst op het dashboard ----
-function renderBetaalmeldingen(){
-  const kaart = document.getElementById('dash-betaalmeldingen');
-  if(!kaart) return;
-  const open = _betaalmeldingen
+// ---- Eigenaar: open meldingen, oudste eerst (getoond door renderWachtOpJou, facturen.js) ----
+function openBetaalmeldingen(){
+  return _betaalmeldingen
     .map(m=>({ m, f:DB.verkoop.find(f=>f.id===m.factuurId) }))
     .filter(({m,f})=>m.status==='open' && f && f.status!=='betaald')
     .sort((a,b)=>a.m.op.localeCompare(b.m.op));
-  kaart.style.display = open.length ? '' : 'none';
-  document.getElementById('dash-betaalmeldingen-lijst').innerHTML = open.map(({m,f})=>`
-    <div class="betaalmelding">
-      <div>
-        <strong>${esc(f.nummer||'')}</strong> ${esc(f.klant||'')}
-        <div class="betaalmelding-sub">Gemeld door ${esc(m.doorNaam)} op ${esc(_mobKorteDatum(m.datum))}</div>
-      </div>
-      <strong class="mono nowrap">${fmt(f.totaalIncl||0)}</strong>
-      <div class="betaalmelding-knoppen">
-        <button class="btn btn-secondary btn-sm" onclick="wijsBetaalmeldingAf('${f.id}')">Afwijzen</button>
-        <button class="btn btn-primary btn-sm" onclick="bevestigBetaalmelding('${f.id}')">Bevestigen</button>
-      </div>
-    </div>`).join('');
 }
 
 // Vraag om bevestiging en kijk daarna in de cloud of de melding er nog staat: de klant kan

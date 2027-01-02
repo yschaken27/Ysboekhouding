@@ -10,9 +10,9 @@
           </select>
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-secondary btn-sm" onclick="openBankBeherenModal()">⚙ Banken beheren</button>
-          <button class="btn btn-secondary btn-sm" onclick="openTransferModal()">⇄ Transfer</button>
-          <button class="btn btn-secondary btn-sm" onclick="openHandmatigModal()">+ Handmatig</button>
+          <button class="btn btn-secondary btn-sm" onclick="openBankBeherenModal()">Banken beheren</button>
+          <button class="btn btn-secondary btn-sm" onclick="openTransferModal()">Overboeking</button>
+          <button class="btn btn-secondary btn-sm" onclick="openHandmatigModal()">Handmatig toevoegen</button>
         </div>
       </div>
 
@@ -174,7 +174,7 @@
     <!-- KASSAOVERZICHT (eigenaar view) -->
     <div class="page" id="page-kassaoverzicht">
       <div class="page-header">
-        <div><h2>Kassalijsten</h2><p>Ingediende kassalijsten — goedkeuren om te boeken</p></div>
+        <div><h2>Kassalijsten</h2><p>Ingediende kassalijsten: goedkeuren om te boeken</p></div>
         <div style="display:flex;gap:8px;">
           <select id="kassa-filter-status" onchange="renderKassaoverzicht()" style="font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid var(--border);">
             <option value="">Alle</option>
@@ -187,9 +187,9 @@
 
       <!-- STATS -->
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;">
-        <div class="stat-card"><div class="label">Totaal omzet (geboekt)</div><div class="value" id="kov-omzet" style="color:#16a34a;">€ 0,00</div></div>
+        <div class="stat-card"><div class="label">Totaal omzet (geboekt)</div><div class="value" id="kov-omzet">€ 0,00</div></div>
         <div class="stat-card"><div class="label">In kas geboekt</div><div class="value" id="kov-contant">€ 0,00</div></div>
-        <div class="stat-card"><div class="label">Wacht goedkeuring</div><div class="value" id="kov-wacht" style="color:var(--warning);">0</div></div>
+        <div class="stat-card"><div class="label">Wacht op jou</div><div class="value" id="kov-wacht" style="color:var(--warning);">0</div></div>
         <div class="stat-card"><div class="label">BTW (geboekt)</div><div class="value" id="kov-btw">€ 0,00</div></div>
       </div>
 

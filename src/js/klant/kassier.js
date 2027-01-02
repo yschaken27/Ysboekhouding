@@ -520,6 +520,16 @@ function _urenPeriodeLabel(){
     : `${naam(van)} t/m ${naam(tot)}`;
 }
 
+// De stand van een ingave met de knoppen erachter (Uren en Sales).
+function _ingaveKnoppen(u, {keur, bewerk, weg}){
+  const stand = u.status==='goedgekeurd' ? '<span class="rustig">Goedgekeurd</span>'
+    : u.status==='afgewezen' ? '<span class="rustig">Afgewezen</span>'
+    : `<button class="btn btn-primary btn-sm" onclick="${keur}('${u.id}','goedgekeurd')">Goedkeuren</button>
+       <button class="btn btn-secondary btn-sm" onclick="${keur}('${u.id}','afgewezen')">Afwijzen</button>`;
+  const alsnog = u.status==='afgewezen' && keur==='urenKeur' ? `<button class="tekstknop" onclick="urenKeur('${u.id}','goedgekeurd')">Toch goedkeuren</button>` : '';
+  return `<span class="ingave-knoppen">${stand}${alsnog}<button class="tekstknop" onclick="${bewerk}('${u.id}')">Bewerken</button><button class="tekstknop weg" onclick="${weg}('${u.id}')">Verwijderen</button></span>`;
+}
+
 function renderUrenoverzicht(){
   werkMenuBij();
   const lijst = _urenVanMaand();
@@ -556,13 +566,7 @@ function renderUrenoverzicht(){
 
     const rijen = items.map(u=>{
       const dd = new Date(u.datum).toLocaleDateString('nl-NL',{day:'2-digit',month:'short'});
-      const keurBtns = u.status==='goedgekeurd'
-        ? '<span style="color:#16a34a;">✓</span>'
-        : `<span style="display:inline-flex;gap:6px;">
-             <button onclick="urenKeur('${u.id}','goedgekeurd')" style="font-size:11px;padding:2px 8px;border-radius:5px;border:none;background:#16a34a;color:#fff;cursor:pointer;">Goedkeuren</button>
-             <button onclick="urenKeur('${u.id}','afgewezen')" style="font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--text-mid);cursor:pointer;">×</button>
-           </span>`;
-      const st = `<span style="display:inline-flex;gap:4px;align-items:center;">${keurBtns}<button onclick="openEigenaarUrenModal('${u.id}')" title="Bewerken" style="font-size:12px;padding:2px 6px;border-radius:5px;border:1px solid var(--border);background:var(--surface);cursor:pointer;">✏️</button><button onclick="verwijderUrenEigenaar('${u.id}')" title="Verwijderen" style="font-size:12px;padding:2px 6px;border-radius:5px;border:none;background:#ef4444;color:#fff;cursor:pointer;">🗑</button></span>`;
+      const st = _ingaveKnoppen(u, {keur:'urenKeur', bewerk:'openEigenaarUrenModal', weg:'verwijderUrenEigenaar'});
       const afgewezen = u.status==='afgewezen' ? 'opacity:0.45;text-decoration:line-through;' : '';
       return `<tr style="${afgewezen}">
         <td style="padding:6px 8px;font-size:12px;">${dd}</td>
@@ -581,10 +585,9 @@ function renderUrenoverzicht(){
           <strong style="font-size:15px;">${esc(opdr)}</strong>
           <span style="font-size:12px;color:var(--text-mid);margin-left:10px;">${eenheidAantalTekst(uSom, grpInfo.eenheid)} · ${fmt(bSom)}</span>
         </div>
-        <button onclick="maakUrenFactuur('${encodeURIComponent(opdr)}')"
-          style="font-size:12px;padding:6px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;"
+        <button class="btn btn-primary" onclick="maakUrenFactuur('${encodeURIComponent(opdr)}')"
           title="${allGoed?'':'Let op: nog niet alle uren zijn goedgekeurd'}">
-          🧾 Factuur maken${allGoed?'':' *'}
+          Factuur maken${allGoed?'':' *'}
         </button>
       </div>
       <table style="width:100%;border-collapse:collapse;">
@@ -880,7 +883,17 @@ function vraagUrenFactuurGegevens(voorstel){
     document.getElementById('ufn-naam').value          = voorstel.naam || '';
     openModal('modal-uren-factuurnr');
     _ufnControleer();
+    _ufnVoorstel = DB.verkoop.some(f=>(f.nummer||'').trim()===voorstel.nummer) ? '' : voorstel.nummer;
   });
+}
+
+// Andere factuurdatum: valt die in een ander jaar, dan hoort daar een ander nummer bij. Een nummer
+// dat de gebruiker zelf intypte of van een bestaande factuur blijft staan.
+let _ufnVoorstel = '';
+function _ufnDatumGewijzigd(){
+  const veld = document.getElementById('ufn-nummer'), datum = document.getElementById('ufn-datum').value;
+  if(datum && _ufnVoorstel && veld.value===_ufnVoorstel) veld.value = _ufnVoorstel = nextFactuurNummer(_ufnType, datum);
+  _ufnControleer();
 }
 
 // Live terugkoppeling op het ingetypte nummer: bestaat het al, dan moet zichtbaar
@@ -1474,15 +1487,7 @@ function renderSalesoverzicht(){
         ? `<input type="checkbox" ${_salesAangevinkt(u)?'checked':''} onchange="salesVink('${u.id}',this.checked)" title="Op de factuur" style="width:auto;cursor:pointer;">`
         : '';
       const opFactuur = fct ? `<span style="font-size:10px;color:var(--text-dim);margin-left:6px;white-space:nowrap;">op ${esc(fct.nummer||'')}</span>` : '';
-      const keur = u.status==='goedgekeurd'
-        ? '<span style="color:#16a34a;">✓</span>'
-        : u.status==='afgewezen'
-        ? '<span style="color:var(--text-dim);font-size:11px;">afgewezen</span>'
-        : `<span style="display:inline-flex;gap:6px;">
-             <button onclick="salesKeur('${u.id}','goedgekeurd')" style="font-size:11px;padding:2px 8px;border-radius:5px;border:none;background:#16a34a;color:#fff;cursor:pointer;">Goedkeuren</button>
-             <button onclick="salesKeur('${u.id}','afgewezen')" style="font-size:11px;padding:2px 8px;border-radius:5px;border:1px solid var(--border);background:var(--surface);color:var(--text-mid);cursor:pointer;">×</button>
-           </span>`;
-      const knoppen = `<span style="display:inline-flex;gap:4px;align-items:center;">${keur}<button onclick="openSalesModal('${u.id}')" title="Bewerken" style="font-size:12px;padding:2px 6px;border-radius:5px;border:1px solid var(--border);background:var(--surface);cursor:pointer;">✏️</button><button onclick="verwijderSales('${u.id}')" title="Verwijderen" style="font-size:12px;padding:2px 6px;border-radius:5px;border:none;background:#ef4444;color:#fff;cursor:pointer;">🗑</button></span>`;
+      const knoppen = _ingaveKnoppen(u, {keur:'salesKeur', bewerk:'openSalesModal', weg:'verwijderSales'});
       const afgewezen = u.status==='afgewezen' ? 'opacity:0.45;text-decoration:line-through;' : '';
       return `<tr style="${afgewezen}">
         <td style="padding:6px 4px 6px 8px;width:24px;">${vink}</td>
@@ -1500,14 +1505,13 @@ function renderSalesoverzicht(){
           <span style="font-size:12px;color:var(--text-mid);margin-left:10px;">${fmt(som)} excl. BTW</span>
           ${oude?`<span style="font-size:11px;color:var(--warning);margin-left:10px;" title="Deze factuur is van vóór de vinkjes: niet bekend welke bedragen erop staan">⚠ Oude factuur ${esc(oude.nummer||'')}</span>`:''}
         </div>
-        <button onclick="maakSalesFactuur('${encodeURIComponent(opdr)}')" ${kanFactureren?'':'disabled'}
-          style="font-size:12px;padding:6px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:${kanFactureren?'pointer':'default'};opacity:${kanFactureren?1:.5};"
+        <button class="btn btn-primary" onclick="maakSalesFactuur('${encodeURIComponent(opdr)}')" ${kanFactureren?'':'disabled'}
           title="${kanFactureren?(wacht?'Alleen de aangevinkte, goedgekeurde bedragen gaan op de factuur':'Alleen de aangevinkte bedragen gaan op de factuur'):'Vink een goedgekeurd bedrag aan'}">
-          🧾 ${opnieuw?`${esc([...gekozenFacturen][0])} opnieuw maken`:'Factuur maken'} (${gekozen.length})${wacht?' *':''}
+          ${opnieuw?`${esc([...gekozenFacturen][0])} opnieuw maken`:'Factuur maken'} (${gekozen.length})${wacht?' *':''}
         </button>
       </div>
       <table style="width:100%;border-collapse:collapse;">
-        <thead><tr style="border-bottom:1px solid var(--border);"><th></th>${th('Medewerker')}${th('Bedrag excl. BTW',1)}${th('Omschrijving')}${th('Status',1)}</tr></thead>
+        <thead><tr style="border-bottom:1px solid var(--border);"><th></th>${th('Door')}${th('Bedrag excl. BTW',1)}${th('Omschrijving')}${th('Status',1)}</tr></thead>
         <tbody>${rijen}</tbody>
       </table>
     </div>`;
@@ -1856,8 +1860,7 @@ function renderKassaoverzicht(){
   }
 
   el.innerHTML = lijst.map(k=>{
-    const statusKleur = {ingediend:'#d97706',goedgekeurd:'#16a34a',afgewezen:'#dc2626'}[k.status]||'#64748b';
-    const statusLabel = {ingediend:'⏳ Wacht goedkeuring',goedgekeurd:'✓ Goedgekeurd',afgewezen:'✕ Afgewezen'}[k.status]||k.status;
+    const statusLabel = {ingediend:'<span class="status wacht">Wacht op jou</span>',goedgekeurd:'<span class="status klaar">Goedgekeurd</span>',afgewezen:'<span class="status klaar">Afgewezen</span>'}[k.status]||esc(k.status||'');
 
     // Wat de kassier daadwerkelijk heeft ingevoerd — de basis van de hele lijst.
     const begin     = parseFloat(k.beginsaldo||0);
@@ -1883,27 +1886,27 @@ function renderKassaoverzicht(){
     return `<div class="card" style="margin-bottom:10px;">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
         <div>
-          <div style="font-size:15px;font-weight:600;">${k.datum}</div>
+          <div style="font-size:15px;font-weight:600;">${esc(datumTekst(k.datum))}</div>
           <div style="font-size:12px;color:var(--text-mid);margin-top:2px;">
             Ingediend door: ${esc(k.ingevoerdDoor||'')} &nbsp;·&nbsp;
             ${new Date(k.ingevoerdOp).toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})}
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:12px;font-weight:600;color:${statusKleur};">${statusLabel}</span>
+          ${statusLabel}
           ${k.status==='ingediend'?`
-            <button class="btn btn-primary btn-sm" onclick="keurKassaGoed('${k.id}')">✓ Goedkeuren</button>
-            <button class="btn btn-danger btn-sm" onclick="wijsKassaAf('${k.id}')">✕ Afwijzen</button>`
-          : k.status==='goedgekeurd'?`<button class="btn btn-secondary btn-sm" onclick="trekKassaGBTerug('${k.id}')">↩ Terugdraaien</button>`
+            <button class="btn btn-primary btn-sm" onclick="keurKassaGoed('${k.id}')">Goedkeuren</button>
+            <button class="btn btn-secondary btn-sm" onclick="wijsKassaAf('${k.id}')">Afwijzen</button>`
+          : k.status==='goedgekeurd'?`<button class="btn btn-secondary btn-sm" onclick="trekKassaGBTerug('${k.id}')">Terugdraaien</button>`
           : ''}
-          <button class="btn btn-secondary btn-sm" style="color:#dc2626;" onclick="verwijderKassalijst('${k.id}')">🗑</button>
+          <button class="tekstknop weg" onclick="verwijderKassalijst('${k.id}')">Verwijderen</button>
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px;">
         <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Beginsaldo kas</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;margin-top:3px;">${heeftTelling?fmt(begin):'—'}</div></div>
         <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Eindsaldo kas</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;margin-top:3px;">${heeftTelling?fmt(eind):'—'}</div></div>
-        <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Omzet incl BTW</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;color:#16a34a;margin-top:3px;">${fmt(omzetIncl)}</div></div>
+        <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Omzet incl BTW</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;margin-top:3px;">${fmt(omzetIncl)}</div></div>
         <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">Omzet excl BTW</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;margin-top:3px;">${fmt(omzetExcl)}</div></div>
         <div><div style="font-size:10px;color:var(--text-dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;">BTW ${btwTarief}%</div><div style="font-size:14px;font-family:var(--mono);font-weight:600;margin-top:3px;">${fmt(btwBedrag)}</div></div>
       </div>

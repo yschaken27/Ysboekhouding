@@ -145,16 +145,14 @@ async function verwijderGB(id){
 
 function renderGB(){
   const tl=GB_TYPE_LABELS; // gedeeld met slaGBOp (state.js) — één lijst met typenamen
-  const tb={vaste_activa:'badge-blue',vlottende_activa:'badge-gray',activa:'badge-blue',passiva:'badge-orange',eigen_vermogen:'badge-gray',omzet:'badge-green',kosten:'badge-red'};
   document.getElementById('tbody-gb').innerHTML=[...DB.grootboek].sort((a,b)=>a.nummer.localeCompare(b.nummer,undefined,{numeric:true})).map(g=>`<tr>
-    <td class="mono">${g.nummer}</td>
-    <td>${g.naam}</td>
-    <td><span class="badge ${tb[g.type]||'badge-gray'}">${tl[g.type]||g.type}</span></td>
-    <td class="mono ${parseFloat(g.saldo)<0?'amount-neg':''}">${fmt(g.saldo)}</td>
-    <td style="white-space:nowrap;">
-      <button class="btn btn-secondary btn-sm" onclick="openGrootboekkaart('${g.id}')">Kaart</button>
-      <button class="btn btn-secondary btn-sm" onclick="openGBModal('${g.id}')">Bewerk</button>
-      <button class="btn btn-danger btn-sm" onclick="verwijderGB('${g.id}')">✕</button>
+    <td>${esc(g.nummer)}</td>
+    <td><button class="naamknop" onclick="openGrootboekkaart('${g.id}')" title="Bekijk alle boekingen">${esc(g.naam)}</button></td>
+    <td>${tl[g.type]||esc(g.type)}</td>
+    <td class="bedrag">${fmt(g.saldo)}</td>
+    <td class="rij-acties">
+      <button class="tekstknop" onclick="openGBModal('${g.id}')">Bewerken</button>
+      <button class="tekstknop weg" onclick="verwijderGB('${g.id}')">Verwijderen</button>
     </td>
   </tr>`).join('');
 }
@@ -234,14 +232,7 @@ function renderMutaties(reset){
   const start=(mutPagina-1)*MUT_PER_PAGINA;
   const pagina=lijst.slice(start,start+MUT_PER_PAGINA);
 
-  const typeBadge={
-    verkoop:`<span class="badge badge-green">Verkoop</span>`,
-    inkoop:`<span class="badge badge-orange">Inkoop</span>`,
-    bank:`<span class="badge badge-blue">Bank</span>`,
-    memoriaal:`<span class="badge badge-gray">Memoriaal</span>`,
-    ongekoppeld:`<span class="badge badge-gray">Nog te koppelen</span>`,
-    rest:`<span class="badge badge-gray">Overig</span>`
-  };
+  const soort={verkoop:'Verkoop',inkoop:'Inkoop',bank:'Bank',memoriaal:'Memoriaal',ongekoppeld:'Nog te koppelen',rest:'Overig'};
 
   const tbody=document.getElementById('mut-tbody');
   if(!totaal){
@@ -251,12 +242,12 @@ function renderMutaties(reset){
   }
 
   tbody.innerHTML=pagina.map(m=>`<tr>
-    <td>${esc(m.datum)||'—'}</td>
-    <td>${typeBadge[m.type]}</td>
+    <td class="nowrap">${esc(datumTekst(m.datum))||'—'}</td>
+    <td class="nowrap">${soort[m.type]}</td>
     <td style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(String(m.omschrijving||''))}">${esc(String(m.omschrijving||''))}</td>
     <td>${esc(m.rekening)}</td>
-    <td class="mono">${m.debet>0?fmt(m.debet):''}</td>
-    <td class="mono">${m.credit>0?fmt(m.credit):''}</td>
+    <td class="bedrag">${m.debet>0?fmt(m.debet):''}</td>
+    <td class="bedrag">${m.credit>0?fmt(m.credit):''}</td>
   </tr>`).join('');
 
   // Paginering
@@ -287,89 +278,26 @@ function switchOPTab(tab){
   document.getElementById('op-ik-wrap').style.display=tab==='ik'?'':'none';
 }
 
-function dagenOpen(vervaldatum){
-  if(!vervaldatum) return null;
-  const nu=new Date();
-  const vd=new Date(vervaldatum.split('/').reverse().join('-')||vervaldatum);
-  if(isNaN(vd)) return null;
-  return Math.floor((nu-vd)/(1000*60*60*24));
-}
-
-function dagenBadge(dagen){
-  if(dagen===null) return '<span class="badge badge-gray">—</span>';
-  if(dagen<0) return `<span class="badge badge-green">${Math.abs(dagen)}d resterend</span>`;
-  if(dagen===0) return '<span class="badge badge-orange">Vandaag</span>';
-  return `<span class="badge badge-red">${dagen}d verlopen</span>`;
-}
-
+// Alle facturen die nog niet (helemaal) betaald zijn, oudste vervaldatum eerst. "Nog open" is wat er
+// na de bankbetalingen overblijft (openBedrag), zodat het totaal bij de saldi op het dashboard past.
 function renderOpenPosten(){
-  const nu=new Date();
-
-  // Verkoop — niet betaald
-  const openVK=DB.verkoop.filter(f=>f.status!=='betaald');
-  const openIK=DB.inkoop.filter(f=>f.status!=='betaald');
-
-  // Stats
-  const teOntvangen=openVK.reduce((a,f)=>a+parseFloat(f.totaalIncl||0),0);
-  const teBetalen=openIK.reduce((a,f)=>a+parseFloat(f.totaalIncl||0),0);
-  const vervallenVK=openVK.filter(f=>{ const d=dagenOpen(f.vervaldatum); return d!==null&&d>0; }).length;
-  const vervallenIK=openIK.filter(f=>{ const d=dagenOpen(f.vervaldatum); return d!==null&&d>0; }).length;
-
-  document.getElementById('op-te-ontvangen').textContent=fmt(teOntvangen);
-  document.getElementById('op-te-betalen').textContent=fmt(teBetalen);
-  document.getElementById('op-vervallen-vk').textContent=vervallenVK;
-  document.getElementById('op-vervallen-ik').textContent=vervallenIK;
-
-  // Sorteer op vervaldatum oplopend (oudste eerst)
-  const sorteer=(arr)=>[...arr].sort((a,b)=>{
-    const da=new Date(a.vervaldatum); const db=new Date(b.vervaldatum);
-    return da-db;
+  [['verkoop','vk'],['inkoop','ik']].forEach(([type,kort])=>{
+    const open=(type==='verkoop'?DB.verkoop:DB.inkoop).filter(f=>f&&f.id&&f.status!=='betaald')
+      .map(f=>({f, rest:openBedrag(f,type)}))
+      .sort((a,b)=>(a.f.vervaldatum||'9999').localeCompare(b.f.vervaldatum||'9999'));
+    const laat=open.filter(x=>dagenTeLaat(x.f)).length;
+    document.getElementById('op-som-'+kort).textContent=fmt(open.reduce((a,x)=>a+x.rest,0));
+    document.getElementById('op-aantal-'+kort).innerHTML=(open.length===1?'1 factuur':open.length+' facturen')+(laat?`, <span class="laat">${laat} te laat</span>`:'');
+    document.getElementById('op-'+kort+'-tbody').innerHTML=open.map(({f,rest})=>`<tr>
+      ${factuurNaamCel(f,type)}
+      <td class="nowrap">${esc(datumTekst(f.datum))}</td>
+      <td class="nowrap">${esc(datumTekst(f.vervaldatum))}</td>
+      <td class="bedrag">${fmt(f.totaalIncl||0)}</td>
+      <td class="bedrag"><strong>${fmt(rest)}</strong></td>
+      <td>${factuurStatus(f,type)}</td>
+      ${factuurMenuCel(f,type)}
+    </tr>`).join('')||`<tr><td colspan="7" class="leeg">${type==='verkoop'?'Alle klanten hebben betaald.':'Je hebt alles betaald.'}</td></tr>`;
   });
-
-  // Verkoop tabel
-  const vkBody=document.getElementById('op-vk-tbody');
-  const sortedVK=sorteer(openVK);
-  if(!sortedVK.length){
-    vkBody.innerHTML='<tr><td colspan="9"><div class="empty"><p>Geen openstaande verkoopfacturen</p></div></td></tr>';
-  } else {
-    vkBody.innerHTML=sortedVK.map(f=>{
-      const dagen=dagenOpen(f.vervaldatum);
-      const rowStyle=dagen!==null&&dagen>0?'background:rgba(255,68,68,.04);':'';
-      return `<tr style="${rowStyle}">
-        <td class="mono">${f.nummer}</td>
-        <td>${f.klant}</td>
-        <td>${f.datum}</td>
-        <td>${f.vervaldatum||'—'}</td>
-        <td class="mono amount-pos"><strong>${fmt(f.totaalIncl)}</strong></td>
-        <td class="mono">${Math.abs(f.restBedrag)>0.01?fmt(f.restBedrag):''}</td>
-        <td>${badge(f.status)}</td>
-        <td>${dagenBadge(dagen)}</td>
-        <td><button class="btn btn-secondary btn-sm" onclick="showPage('verkoop')">Bekijk</button></td>
-      </tr>`;
-    }).join('');
-  }
-
-  // Inkoop tabel
-  const ikBody=document.getElementById('op-ik-tbody');
-  const sortedIK=sorteer(openIK);
-  if(!sortedIK.length){
-    ikBody.innerHTML='<tr><td colspan="8"><div class="empty"><p>Geen openstaande inkoopfacturen</p></div></td></tr>';
-  } else {
-    ikBody.innerHTML=sortedIK.map(f=>{
-      const dagen=dagenOpen(f.vervaldatum);
-      const rowStyle=dagen!==null&&dagen>0?'background:rgba(255,68,68,.04);':'';
-      return `<tr style="${rowStyle}">
-        <td class="mono">${f.nummer}</td>
-        <td>${f.klant}</td>
-        <td>${f.datum}</td>
-        <td>${f.vervaldatum||'—'}</td>
-        <td class="mono amount-neg"><strong>${fmt(f.totaalIncl)}</strong></td>
-        <td>${badge(f.status)}</td>
-        <td>${dagenBadge(dagen)}</td>
-        <td><button class="btn btn-secondary btn-sm" onclick="showPage('inkoop')">Bekijk</button></td>
-      </tr>`;
-    }).join('');
-  }
 }
 
 // Hoe een factuur op de omzet-/kostenrekeningen landt: [{gbId, excl, r}].
@@ -516,7 +444,7 @@ function renderBalans(){
   const totActiva = totVasteActiva + vlottendTotaal + overigeActivaTotaal;
   const totPassiva = passiva.reduce((a,g)=>a+parseFloat(g.saldo||0),0);
   const totEV = eigenVermogen.reduce((a,g)=>a+parseFloat(g.saldo||0),0);
-  // Resultaat boekjaar (winst/verlies) hoort bij het eigen vermogen op de
+  // Winst of verlies tot nu toe hoort bij het eigen vermogen op de
   // passiva-kant. Omzet- en kostenrekeningen staan niet los op de balans, maar
   // hun saldo (omzet − kosten) moet wél meetellen — anders lijkt de balans
   // scheef ter grootte van de nog niet naar EV verwerkte winst.
@@ -537,7 +465,7 @@ function renderBalans(){
 
       // Toon het actief
       activaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart">
-        <span class="indent" style="font-weight:500;">${g.nummer} — ${g.naam}</span>
+        <span class="indent" style="font-weight:500;">${esc(g.nummer)} ${esc(g.naam)}</span>
         <span class="mono">${fmt(aanschaf)}</span>
       </div>`;
 
@@ -548,18 +476,18 @@ function renderBalans(){
         const bedrag = Math.abs(parseFloat(ar.saldo||0));
         accumTot += bedrag;
         activaHTML += `<div class="report-row" style="padding-left:8px;">
-          <span class="indent" style="color:var(--danger);font-size:12px;">
-            ${ar.nummer} — ${ar.naam}
-            <span style="font-size:10px;color:var(--text-dim);margin-left:4px;">(contra-activa)</span>
+          <span class="indent" style="">
+            ${esc(ar.nummer)} ${esc(ar.naam)}
+            <span class="rustig">(gaat eraf)</span>
           </span>
-          <span class="mono" style="color:var(--danger);">- ${fmt(bedrag)}</span>
+          <span class="mono">- ${fmt(bedrag)}</span>
         </div>`;
       });
 
       // Boekwaarde regel als er afschrijvingen zijn
       if(accumTot > 0){
         activaHTML += `<div class="report-row" style="border-top:1px dashed var(--border);margin-left:16px;padding-top:5px;margin-bottom:8px;">
-          <span class="indent" style="font-weight:600;font-size:12px;">Boekwaarde ${g.naam}</span>
+          <span class="indent" style="font-weight:600;">Boekwaarde ${esc(g.naam)}</span>
           <span class="mono" style="font-weight:600;">${fmt(aanschaf - accumTot)}</span>
         </div>`;
       }
@@ -569,11 +497,11 @@ function renderBalans(){
     if(ongekoppeldeAccum.length){
       ongekoppeldeAccum.forEach(g=>{
         activaHTML += `<div class="report-row">
-          <span class="indent" style="color:var(--danger);font-size:12px;">
-            ${g.nummer} — ${g.naam}
-            <span style="font-size:10px;color:var(--text-dim);margin-left:4px;">(contra-activa)</span>
+          <span class="indent" style="">
+            ${esc(g.nummer)} ${esc(g.naam)}
+            <span class="rustig">(gaat eraf)</span>
           </span>
-          <span class="mono" style="color:var(--danger);">- ${fmt(Math.abs(parseFloat(g.saldo||0)))}</span>
+          <span class="mono">- ${fmt(Math.abs(parseFloat(g.saldo||0)))}</span>
         </div>`;
       });
     }
@@ -587,14 +515,14 @@ function renderBalans(){
   if(vlottendeActiva.length){
     activaHTML += `<div class="report-row subtotal" style="margin-top:12px;"><span>Vlottende activa</span><span></span></div>`;
     vlottendeActiva.forEach(g=>{
-      activaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${g.nummer} — ${g.naam}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
+      activaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${esc(g.nummer)} ${esc(g.naam)}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
     });
   }
 
   if(overigeActiva.length){
     activaHTML += `<div class="report-row subtotal" style="margin-top:12px;"><span>Overige activa</span><span></span></div>`;
     overigeActiva.forEach(g=>{
-      activaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${g.nummer} — ${g.naam}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
+      activaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${esc(g.nummer)} ${esc(g.naam)}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
     });
   }
 
@@ -605,15 +533,15 @@ function renderBalans(){
   if(passiva.length){
     passivaHTML += `<div class="report-row subtotal" style="margin-top:4px;"><span>Vreemd vermogen</span><span></span></div>`;
     passiva.forEach(g=>{
-      passivaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${g.nummer} — ${g.naam}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
+      passivaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${esc(g.nummer)} ${esc(g.naam)}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
     });
   }
   if(eigenVermogen.length || Math.abs(resultaat) > 0.005){
     passivaHTML += `<div class="report-row subtotal" style="margin-top:12px;"><span>Eigen vermogen</span><span></span></div>`;
     eigenVermogen.forEach(g=>{
-      passivaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${g.nummer} — ${g.naam}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
+      passivaHTML += `<div class="report-row" style="cursor:pointer;" onclick="openGrootboekkaart('${g.id}')" title="Bekijk grootboekkaart"><span class="indent">${esc(g.nummer)} ${esc(g.naam)}</span><span class="mono">${fmt(parseFloat(g.saldo||0))}</span></div>`;
     });
-    passivaHTML += `<div class="report-row"><span class="indent">Resultaat boekjaar (winst/verlies)</span><span class="mono">${fmt(resultaat)}</span></div>`;
+    passivaHTML += `<div class="report-row"><span class="indent">Winst of verlies tot nu toe</span><span class="mono">${fmt(resultaat)}</span></div>`;
   }
   passivaHTML += `<div class="report-row total"><span>Totaal passiva</span><span class="mono">${fmt(totPassiva+totEV+resultaat)}</span></div>`;
 
@@ -640,7 +568,7 @@ function _parseDatum(s){
 }
 
 function vulJaarDropdowns(){
-  // Vul jaar dropdowns voor balans, P&L en vergelijking
+  // Vul jaar dropdowns voor P&L en vergelijking
   const jaren = [...new Set([
     ...DB.verkoop.map(f=>_parseDatum(f.datum)?.jaar),
     ...DB.inkoop.map(f=>_parseDatum(f.datum)?.jaar),
@@ -650,7 +578,7 @@ function vulJaarDropdowns(){
   ].filter(Boolean).map(String))].sort().reverse();
   if(!jaren.length) jaren.push(new Date().getFullYear().toString());
 
-  ['balans-jaar','pl-jaar','pl-vergelijk-jaar'].forEach(id=>{
+  ['pl-jaar','pl-vergelijk-jaar'].forEach(id=>{
     const sel = document.getElementById(id);
     if(!sel || sel.options.length > 1) return;
     const isVergelijk = id === 'pl-vergelijk-jaar';
@@ -835,21 +763,15 @@ function renderPL(){
   const huidigLabel = periodeLabel(maand, jaar);
   const vergelijkLabel = vergelijk ? periodeLabel(vMaand, vJaar) : '';
 
-  // Vergelijkingskolom stijl
-  const col2 = heeftVergelijk
-    ? `<span class="mono" style="color:var(--text-mid);min-width:100px;text-align:right;">` 
-    : '';
-
   function rij(naam, hBedrag, vBedrag, cls='', gbId=null){
     const diff = vergelijk ? hBedrag - vBedrag : null;
-    const diffKleur = diff === null ? '' : diff > 0 ? 'color:#16a34a' : diff < 0 ? 'color:#dc2626' : '';
     const klikAttr = gbId ? `onclick="openGrootboekkaart('${gbId}')" title="Bekijk grootboekkaart"` : '';
     const cursor = gbId ? 'cursor:pointer;' : '';
     return `<div class="report-row ${cls}" style="gap:8px;${cursor}" ${klikAttr}>
       <span class="indent" style="flex:1">${naam}</span>
       <span class="mono" style="min-width:110px;text-align:right;">${fmt(hBedrag)}</span>
       ${heeftVergelijk ? `<span class="mono" style="min-width:110px;text-align:right;color:var(--text-mid);">${fmt(vBedrag)}</span>` : ''}
-      ${heeftVergelijk ? `<span class="mono" style="min-width:80px;text-align:right;${diffKleur}">${diff>=0?'+':''}${fmt(diff)}</span>` : ''}
+      ${heeftVergelijk ? `<span class="mono" style="min-width:110px;text-align:right;">${diff>=0?'+':''}${fmt(diff)}</span>` : ''}
     </div>`;
   }
 
@@ -859,7 +781,7 @@ function renderPL(){
       <span style="flex:1"></span>
       <span style="min-width:110px;text-align:right;">${huidigLabel}</span>
       <span style="min-width:110px;text-align:right;">${vergelijkLabel}</span>
-      <span style="min-width:80px;text-align:right;">Verschil</span>
+      <span style="min-width:110px;text-align:right;">Verschil</span>
     </div>` : '';
 
   // Omzet rijen — per grootboekrekening (klikbaar naar de grootboekkaart)
@@ -868,7 +790,7 @@ function renderPL(){
   if(omzetIds.length){
     omzetIds.forEach(rekId=>{
       const g = DB.grootboek.find(x=>x.id===rekId);
-      const naam = g ? (g.nummer+' — '+g.naam) : 'Overige omzet';
+      const naam = g ? esc(g.nummer+' '+g.naam) : 'Overige omzet';
       oHTML += rij(naam, huidig.omzetPerRek[rekId]||0, vergelijk?.omzetPerRek?.[rekId]||0, '', g?rekId:null);
     });
   } else {
@@ -880,7 +802,7 @@ function renderPL(){
   let kHTML = '';
   Object.keys(huidig.kostenPerRek||{}).forEach(rekId=>{
     const g = rekId==='overig' ? null : DB.grootboek.find(x=>x.id===rekId);
-    const naam = g ? (g.nummer+' — '+g.naam) : 'Overige kosten';
+    const naam = g ? esc(g.nummer+' '+g.naam) : 'Overige kosten';
     kHTML += rij(naam, huidig.kostenPerRek[rekId]||0, vergelijk?.kostenPerRek?.[rekId]||0, '', g?rekId:null);
   });
   if(!kHTML) kHTML = rij('Inkoopfacturen', huidig.inkoopKosten, vergelijk?.inkoopKosten||0);
@@ -899,13 +821,12 @@ function renderPL(){
     (kHTML||'<div class="report-row"><span class="indent" style="color:var(--text-dim)">Geen kosten</span></div>') +
     rij('Totaal kosten', huidig.totKosten, totK_v, 'subtotal');
 
-  const resKleur = res>=0 ? 'var(--accent)' : 'var(--danger)';
   document.getElementById('pl-resultaat').innerHTML = `
-    <div class="report-row total" style="color:${resKleur};gap:8px;">
-      <span style="flex:1">${res>=0?'Nettowinst':'Nettoverlies'}</span>
+    <div class="report-row total" style="gap:8px;">
+      <span style="flex:1">${res>=0?'Winst':'Verlies'}</span>
       <span class="mono" style="min-width:110px;text-align:right;">${fmt(Math.abs(res))}</span>
       ${heeftVergelijk ? `<span class="mono" style="min-width:110px;text-align:right;color:var(--text-mid);">${fmt(Math.abs(resV))}</span>` : ''}
-      ${heeftVergelijk && resDiff!==null ? `<span class="mono" style="min-width:80px;text-align:right;${resDiff>=0?'color:#16a34a':'color:#dc2626'}">${resDiff>=0?'+':''}${fmt(resDiff)}</span>` : ''}
+      ${heeftVergelijk && resDiff!==null ? `<span class="mono" style="min-width:110px;text-align:right;">${resDiff>=0?'+':''}${fmt(resDiff)}</span>` : ''}
     </div>`;
   _boekhoudAuditBanner('page-pl');
 }
@@ -1647,22 +1568,11 @@ function renderBTWAangifte(){
   const saldoEl=document.getElementById('btw-saldo');
   if(saldoEl){
     saldoEl.textContent=fmt(Math.abs(saldo));
-    saldoEl.style.color=saldo>=0?'var(--danger)':'var(--accent)';
   }
   const labelEl=document.getElementById('btw-saldo-label');
   if(labelEl) labelEl.textContent=saldo>=0?'Te betalen aan Belastingdienst':'Te ontvangen van Belastingdienst';
 
-  // Samenvatting
-  const samen=document.getElementById('btw-samenvatting');
-  if(samen) samen.innerHTML=`
-    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Periode</span><strong>${periode} ${jaar}</strong></div>
-    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Stelsel</span><strong style="color:var(--accent);font-size:11px;">${kasstelsel?'Kasstelsel':'Factuurstelsel'}</strong></div>
-    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Omzet 21%</span><strong>${fmt(gs1a)}</strong></div>
-    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Omzet 9%</span><strong>${fmt(gs1b)}</strong></div>
-    ${gs1d>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Omzet 0%</span><strong>${fmt(gs1d)}</strong></div>`:''}
-    <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--border);margin-top:4px;padding-top:8px;"><span>BTW omzet totaal</span><strong style="color:var(--text);">${fmt(totaalVerkoop)}</strong></div>
-    <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Voorbelasting inkoop</span><strong style="color:var(--accent);">${fmt(btw5b)}</strong></div>
-    <div style="display:flex;justify-content:space-between;padding:8px 0 0;border-top:2px solid var(--border);margin-top:4px;"><span style="font-weight:600;">${saldo>=0?'Te betalen':'Te ontvangen'}</span><strong style="color:${saldo>=0?'var(--danger)':'var(--accent)'};">${fmt(Math.abs(saldo))}</strong></div>`;
+  document.getElementById('btw-stelsel').textContent=kasstelsel?'Kasstelsel: de btw telt mee op de dag van betaling.':'Factuurstelsel: de btw telt mee op de factuurdatum.';
 
   // Aansluitcontrole: aangifte ↔ grootboek (zie _renderBtwAansluiting)
   _renderBtwAansluiting({ btw1a, btw1b, btw5b, inPeriode, kasstelsel });
@@ -1751,8 +1661,8 @@ function _renderBtwAansluiting(o){
   if(klopt){
     el.innerHTML = `
       <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--text-dim);">
-        ✓ <strong style="color:var(--accent);">Aangifte sluit aan op het grootboek</strong> —
-        rubriek 1a+1b komt overeen met BTW te betalen, 5b met BTW te vorderen.
+        <strong>De aangifte klopt met het grootboek.</strong>
+        1a en 1b samen zijn gelijk aan de geboekte btw te betalen, 5b aan de btw te vorderen.
       </div>`;
     return;
   }
@@ -1916,16 +1826,16 @@ function renderJaaropgave(){
   // Render winst detail
   const winstEl = document.getElementById('jaar-winst-detail');
   if(winstEl) winstEl.innerHTML = `
-    ${factuurOmzetJaar>0?`<div class="report-row"><span class="indent">Omzet facturen (excl. BTW)</span><span class="mono amount-pos">${fmt(factuurOmzetJaar)}</span></div>`:''}
-    ${kassaOmzetJaar>0?`<div class="report-row"><span class="indent">Omzet kassalijsten (excl. BTW)</span><span class="mono amount-pos">${fmt(kassaOmzetJaar)}</span></div>`:''}
-    ${Math.abs(directeOmzet)>0.005?`<div class="report-row"><span class="indent">Directe omzetboekingen bank (excl. BTW)</span><span class="mono amount-pos">${fmt(directeOmzet)}</span></div>`:''}
-    ${Math.abs(overigeOmzet)>0.005?`<div class="report-row"><span class="indent">Overige omzetboekingen (memoriaal)</span><span class="mono amount-pos">${fmt(overigeOmzet)}</span></div>`:''}
-    ${Math.abs(omzet)<0.005?`<div class="report-row"><span class="indent">Omzet (excl. BTW)</span><span class="mono amount-pos">${fmt(omzet)}</span></div>`:''}
-    <div class="report-row"><span class="indent">Inkoopkosten (facturen)</span><span class="mono amount-neg">- ${fmt(inkoopKosten)}</span></div>
-    ${Math.abs(directeKosten)>0.005?`<div class="report-row"><span class="indent">Directe kostenboekingen (bank)</span><span class="mono amount-neg">- ${fmt(directeKosten)}</span></div>`:''}
-    ${Math.abs(overigeKosten)>0.005?`<div class="report-row"><span class="indent">Overige kostenboekingen (memoriaal)</span><span class="mono amount-neg">- ${fmt(overigeKosten)}</span></div>`:''}
-    ${afschrijvingen>0?`<div class="report-row"><span class="indent">Afschrijvingen</span><span class="mono amount-neg">- ${fmt(afschrijvingen)}</span></div>`:''}
-    <div class="report-row subtotal"><span>Winst uit onderneming</span><span class="mono" style="color:${winstVoorAftrek>=0?'#16a34a':'#dc2626'};font-weight:700;font-size:15px;">${fmt(winstVoorAftrek)}</span></div>`;
+    ${factuurOmzetJaar>0?`<div class="report-row"><span class="indent">Omzet facturen (excl. BTW)</span><span class="mono">${fmt(factuurOmzetJaar)}</span></div>`:''}
+    ${kassaOmzetJaar>0?`<div class="report-row"><span class="indent">Omzet kassalijsten (excl. BTW)</span><span class="mono">${fmt(kassaOmzetJaar)}</span></div>`:''}
+    ${Math.abs(directeOmzet)>0.005?`<div class="report-row"><span class="indent">Directe omzetboekingen bank (excl. BTW)</span><span class="mono">${fmt(directeOmzet)}</span></div>`:''}
+    ${Math.abs(overigeOmzet)>0.005?`<div class="report-row"><span class="indent">Overige omzetboekingen (memoriaal)</span><span class="mono">${fmt(overigeOmzet)}</span></div>`:''}
+    ${Math.abs(omzet)<0.005?`<div class="report-row"><span class="indent">Omzet (excl. BTW)</span><span class="mono">${fmt(omzet)}</span></div>`:''}
+    <div class="report-row"><span class="indent">Inkoopkosten (facturen)</span><span class="mono">- ${fmt(inkoopKosten)}</span></div>
+    ${Math.abs(directeKosten)>0.005?`<div class="report-row"><span class="indent">Directe kostenboekingen (bank)</span><span class="mono">- ${fmt(directeKosten)}</span></div>`:''}
+    ${Math.abs(overigeKosten)>0.005?`<div class="report-row"><span class="indent">Overige kostenboekingen (memoriaal)</span><span class="mono">- ${fmt(overigeKosten)}</span></div>`:''}
+    ${afschrijvingen>0?`<div class="report-row"><span class="indent">Afschrijvingen</span><span class="mono">- ${fmt(afschrijvingen)}</span></div>`:''}
+    <div class="report-row subtotal"><span>Winst uit onderneming</span><span class="mono">${fmt(winstVoorAftrek)}</span></div>`;
 
   // Render aftrekposten
   const aftrekEl = document.getElementById('jaar-aftrekposten');
@@ -1935,25 +1845,25 @@ function renderJaaropgave(){
         Zelfstandigenaftrek
         ${!urencriterium?'<span class="badge badge-orange" style="font-size:9px;">Urencriterium niet gehaald</span>':''}
       </span>
-      <span class="mono" style="color:#7c3aed;">- ${fmt(zelfstandigeAftrek)}</span>
+      <span class="mono">- ${fmt(zelfstandigeAftrek)}</span>
     </div>
-    ${startersAftrek>0?`<div class="report-row"><span class="indent">Startersaftrek</span><span class="mono" style="color:#7c3aed;">- ${fmt(startersAftrek)}</span></div>`:''}
+    ${startersAftrek>0?`<div class="report-row"><span class="indent">Startersaftrek</span><span class="mono">- ${fmt(startersAftrek)}</span></div>`:''}
     <div class="report-row"><span class="indent">Winst na ondernemersaftrek</span><span class="mono">${fmt(winstNaOndernAftrek)}</span></div>
     <div class="report-row">
       <span class="indent">MKB-winstvrijstelling (${String(mkbPct).replace('.',',')}%)</span>
-      <span class="mono" style="color:#7c3aed;">- ${fmt(mkbVrijstelling)}</span>
+      <span class="mono">- ${fmt(mkbVrijstelling)}</span>
     </div>
-    <div class="report-row subtotal"><span>Totaal aftrek</span><span class="mono" style="color:#7c3aed;font-weight:700;">- ${fmt(totaalOndernAftrek+mkbVrijstelling)}</span></div>`;
+    <div class="report-row subtotal"><span>Totaal aftrek</span><span class="mono" style="font-weight:700;">- ${fmt(totaalOndernAftrek+mkbVrijstelling)}</span></div>`;
 
   // Render belastbaar
   const belastEl = document.getElementById('jaar-belastbaar');
   if(belastEl) belastEl.innerHTML = `
-    <div class="report-row total" style="font-size:18px;"><span>Belastbaar inkomen</span><span class="mono" style="color:var(--accent);">${fmt(belastbaarInkomen)}</span></div>
+    <div class="report-row total" style="font-size:18px;"><span>Belastbaar inkomen</span><span class="mono">${fmt(belastbaarInkomen)}</span></div>
     <div class="report-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
       <span style="font-size:12px;color:var(--text-mid);">Indicatieve inkomstenbelasting (box 1, tarieven ${fiscaal.jaar})</span>
-      <span class="mono" style="color:#dc2626;">${fmt(belasting)}</span>
+      <span class="mono">${fmt(belasting)}</span>
     </div>
-    <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">⚠ Indicatief — geen rekening gehouden met heffingskorting, toeslagen of andere aftrekposten.${topschijf?' Een deel valt in de hoogste schijf, waar aftrekposten minder opleveren: de echte belasting is hoger.':''}</div>`;
+    <div style="font-size:10px;color:var(--text-dim);margin-top:6px;">Dit is een schatting: geen rekening gehouden met heffingskorting, toeslagen of andere aftrekposten.${topschijf?' Een deel valt in de hoogste schijf, waar aftrekposten minder opleveren: de echte belasting is hoger.':''}</div>`;
 
   // Toelichting
   const toelEl = document.getElementById('jaar-toelichting');
@@ -1961,7 +1871,7 @@ function renderJaaropgave(){
     <div style="margin-bottom:8px;"><strong>Zelfstandigenaftrek</strong> — €${zelfstandigeAftrek.toLocaleString('nl-NL')} vast bedrag als je minimaal 1.225 uur per jaar aan je onderneming besteedt.</div>
     <div style="margin-bottom:8px;"><strong>MKB-winstvrijstelling</strong> — ${String(mkbPct).replace('.',',')}% van de winst na ondernemersaftrek. Geen urencriterium nodig, geldt automatisch voor alle ondernemers in IB.</div>
     ${startersAftrek>0?'<div style="margin-bottom:8px;"><strong>Startersaftrek</strong> — extra aftrek bovenop de zelfstandigenaftrek. Maximaal 3x in de eerste 5 jaar.</div>':''}
-    <div style="color:#dc2626;font-size:11px;">Let op: de belastingberekening is indicatief. Gebruik dit als richtlijn voor je aangifte.</div>`;
+    <div style="">Let op: de belastingberekening is indicatief. Gebruik dit als richtlijn voor je aangifte.</div>`;
 
   // Privé mutaties tabel
   const priveEl = document.getElementById('jaar-prive-mutaties');
@@ -1970,24 +1880,18 @@ function renderJaaropgave(){
       priveEl.innerHTML='<div class="empty"><p>Geen privé-mutaties dit jaar</p></div>';
     } else {
       priveEl.innerHTML=`
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px;">
-          <div style="padding:12px;background:#f5f3ff;border-radius:var(--radius);">
-            <div style="font-size:11px;color:#7c3aed;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;">Totaal opnames</div>
-            <div style="font-size:18px;font-family:var(--mono);font-weight:700;color:#7c3aed;margin-top:4px;">${fmt(priveOpnames)}</div>
-          </div>
-          <div style="padding:12px;background:#f0fdf4;border-radius:var(--radius);">
-            <div style="font-size:11px;color:#16a34a;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;">Totaal stortingen</div>
-            <div style="font-size:18px;font-family:var(--mono);font-weight:700;color:#16a34a;margin-top:4px;">${fmt(priveStortingen)}</div>
-          </div>
+        <div class="som smal">
+          <div><span>Opgenomen</span><span>${fmt(priveOpnames)}</span></div>
+          <div><span>Gestort</span><span>${fmt(priveStortingen)}</span></div>
         </div>
-        <table style="font-size:12px;">
-          <thead><tr><th>Datum</th><th>Omschrijving</th><th>Type</th><th style="text-align:right;">Bedrag</th></tr></thead>
+        <table class="lijst">
+          <thead><tr><th>Datum</th><th>Omschrijving</th><th>Soort</th><th class="bedrag">Bedrag</th></tr></thead>
           <tbody>${priveMutaties.sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).map(t=>`
             <tr>
-              <td class="mono">${t.datum||''}</td>
+              <td class="nowrap">${esc(datumTekst(t.datum))}</td>
               <td>${esc(String(t.omschrijving||''))}</td>
-              <td><span class="badge" style="${t.priveRichting==='opname'?'background:#ede9fe;color:#7c3aed':'background:#dcfce7;color:#16a34a'}">${t.priveRichting==='opname'?'Opname':'Storting'}</span></td>
-              <td class="mono" style="text-align:right;${t.priveRichting==='opname'?'color:#7c3aed':'color:#16a34a'}">${fmt(Math.abs(parseFloat(t.bedrag)))}</td>
+              <td>${t.priveRichting==='opname'?'Opname':'Storting'}</td>
+              <td class="bedrag">${fmt(Math.abs(parseFloat(t.bedrag)))}</td>
             </tr>`).join('')}
           </tbody>
         </table>`;
@@ -2193,6 +2097,12 @@ function inlineBevestigPrive(tId, bedrag){
   const type = document.getElementById('iw-prive-type-'+tId)?.value||'opname';
   const oms = document.getElementById('iw-prive-oms-'+tId)?.value||t.omschrijving;
   const abs = Math.abs(parseFloat(bedrag));
+
+  // De richting volgt uit de bankregel zelf. Andersom geboekt klopt het banksaldo niet meer.
+  if(type !== (parseFloat(t.bedrag)<0 ? 'opname' : 'storting')){
+    toast(parseFloat(t.bedrag)<0 ? 'Dit geld ging van de bank af. Kies privé-opname.' : 'Dit geld kwam op de bank. Kies privé-storting.','error');
+    return;
+  }
 
   // Zoek de juiste privé rekening
   const priveRek = DB.grootboek.find(g=>g.nummer==='3000'&&type==='opname') ||

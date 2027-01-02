@@ -24,6 +24,23 @@ function toggleMenu(open){
   document.getElementById('menu-knop').setAttribute('aria-expanded', isOpen);
 }
 
+// De koppen van het menu klappen in en uit. Wat dicht is, onthoudt deze computer.
+const MENU_DICHT = 'ysMenuDicht';
+function _zetMenuGroep(kop, open){
+  kop.setAttribute('aria-expanded', open);
+  document.getElementById(kop.getAttribute('aria-controls')).hidden = !open;
+}
+function klapMenuGroep(kop){
+  _zetMenuGroep(kop, kop.getAttribute('aria-expanded')!=='true');
+  const dicht = [...document.querySelectorAll('.menu-groep[aria-expanded="false"]')].map(k=>k.getAttribute('aria-controls'));
+  try{ localStorage.setItem(MENU_DICHT, JSON.stringify(dicht)); }catch(e){} // vol of geblokkeerd: dan alleen nu dicht
+}
+(function(){
+  let dicht = [];
+  try{ dicht = JSON.parse(localStorage.getItem(MENU_DICHT)) || []; }catch(e){}
+  document.querySelectorAll('.menu-groep').forEach(k=>{ if(dicht.includes(k.getAttribute('aria-controls'))) _zetMenuGroep(k, false); });
+})();
+
 let _nieuweBonnen = { bedrijf:null, aantal:0 };
 
 // Bonnen staan niet in DB, dus de teller vraagt ze apart op: bij het openen van een
@@ -53,6 +70,10 @@ function werkMenuBij(){
   tel('urenoverzicht', ingediend.filter(u=>!isSalesIngave(u)).length);
   tel('salesoverzicht', ingediend.filter(isSalesIngave).length);
   tel('bonnen', _nieuweBonnen.bedrijf===huidigBedrijf ? _nieuweBonnen.aantal : 0);
+  // Op de kop zelf, alleen te zien als hij dicht is.
+  tel('klanten', [...document.querySelectorAll('#menu-groep-klanten .menu-item')]
+    .filter(k=>k.style.display!=='none').reduce((s,k)=>s+Number(k.querySelector('.menu-tel').textContent),0));
+  renderWachtOpJou();
 }
 
 // PWA install prompt opslaan voor later

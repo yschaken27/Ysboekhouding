@@ -1,49 +1,38 @@
 ﻿    <div class="page" id="page-verkoop">
       <div class="page-header">
         <div><h2>Verkoopfacturen</h2><p>Facturen die je verstuurt aan klanten</p></div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-secondary" onclick="openRelatiesModal()">👥 Relaties</button>
-          <button class="btn btn-primary" onclick="openFactuurModal('verkoop')">+ Nieuwe verkoopfactuur</button>
+        <div class="kop-acties">
+          <button class="btn btn-secondary" onclick="openRelatiesModal()">Relaties</button>
+          <button class="btn btn-primary" onclick="openFactuurModal('verkoop')">Nieuwe verkoopfactuur</button>
         </div>
       </div>
       <div class="toolbar">
-        <input class="search-input" type="text" placeholder="Zoeken op klant of nummer..." oninput="filterF('verkoop',this.value)">
-        <select onchange="filterFS('verkoop',this.value)" style="width:auto;">
-          <option value="">Alle statussen</option>
-          <option value="concept">Concept</option>
-          <option value="verstuurd">Verstuurd</option>
-          <option value="betaald">Betaald</option>
-          <option value="verlopen">Verlopen</option>
-        </select>
+        <div class="filters" id="filters-verkoop"></div>
+        <input class="search-input" type="text" aria-label="Zoeken" placeholder="Zoek op klant of nummer" oninput="filterF('verkoop',this.value)">
       </div>
-      <div class="card"><div class="table-wrap"><table>
-        <thead><tr><th>Nummer</th><th>Klant</th><th>Datum</th><th>Vervaldatum</th><th>Excl. BTW</th><th>BTW</th><th>Incl. BTW</th><th>Status</th><th></th></tr></thead>
-        <tbody id="tbody-verkoop"><tr><td colspan="9"><div class="empty"><div class="icon">↑</div><p>Geen verkoopfacturen</p></div></td></tr></tbody>
-      </table></div></div>
+      <div class="table-wrap"><table class="lijst">
+        <thead><tr><th>Klant</th><th>Datum</th><th>Vervalt</th><th class="bedrag">Excl. btw</th><th class="bedrag">Btw</th><th class="bedrag">Totaal</th><th>Status</th><th></th></tr></thead>
+        <tbody id="tbody-verkoop"></tbody>
+      </table></div>
     </div>
 
     <!-- INKOOPFACTUREN -->
     <div class="page" id="page-inkoop">
       <div class="page-header">
-        <div><h2>Inkoopfacturen</h2><p>Facturen die je ontvangt van leveranciers</p></div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-secondary" onclick="openRelatiesModal()">👥 Relaties</button>
-          <button class="btn btn-primary" onclick="openFactuurModal('inkoop')">+ Nieuwe inkoopfactuur</button>
+        <div><h2>Inkoopfacturen</h2><p>Facturen die je krijgt van leveranciers</p></div>
+        <div class="kop-acties">
+          <button class="btn btn-secondary" onclick="openRelatiesModal()">Relaties</button>
+          <button class="btn btn-primary" onclick="openFactuurModal('inkoop')">Nieuwe inkoopfactuur</button>
         </div>
       </div>
       <div class="toolbar">
-        <input class="search-input" type="text" placeholder="Zoeken op leverancier of nummer..." oninput="filterF('inkoop',this.value)">
-        <select onchange="filterFS('inkoop',this.value)" style="width:auto;">
-          <option value="">Alle statussen</option>
-          <option value="ontvangen">Ontvangen</option>
-          <option value="te betalen">Te betalen</option>
-          <option value="betaald">Betaald</option>
-        </select>
+        <div class="filters" id="filters-inkoop"></div>
+        <input class="search-input" type="text" aria-label="Zoeken" placeholder="Zoek op leverancier of nummer" oninput="filterF('inkoop',this.value)">
       </div>
-      <div class="card"><div class="table-wrap"><table>
-        <thead><tr><th>Nummer</th><th>Leverancier</th><th>Datum</th><th>Vervaldatum</th><th>Excl. BTW</th><th>BTW</th><th>Incl. BTW</th><th>Status</th><th></th></tr></thead>
-        <tbody id="tbody-inkoop"><tr><td colspan="9"><div class="empty"><div class="icon">↓</div><p>Geen inkoopfacturen</p></div></td></tr></tbody>
-      </table></div></div>
+      <div class="table-wrap"><table class="lijst">
+        <thead><tr><th>Leverancier</th><th>Datum</th><th>Vervalt</th><th class="bedrag">Excl. btw</th><th class="bedrag">Btw</th><th class="bedrag">Totaal</th><th>Status</th><th></th></tr></thead>
+        <tbody id="tbody-inkoop"></tbody>
+      </table></div>
     </div>
 
     <!-- BANK -->
@@ -51,7 +40,7 @@
     <div class="page" id="page-bonnen">
       <div class="page-header">
         <div><h2>Bonnen</h2><p>Bonnen en facturen die klanten hebben gestuurd</p></div>
-        <button class="btn btn-secondary btn-sm" onclick="laadBonnenPagina()">↺ Vernieuwen</button>
+        <button class="btn btn-secondary btn-sm" onclick="laadBonnenPagina()">Vernieuwen</button>
       </div>
 
       <!-- Bedrijf selector (zichtbaar als er meerdere bedrijven zijn) -->
@@ -60,7 +49,7 @@
         <select id="bonnen-bedrijf-keuze" onchange="bonnenWisselBedrijf(this.value)"
           style="background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:4px 8px;color:var(--text);font-size:13px;cursor:pointer;">
         </select>
-        <span style="font-size:11px;color:var(--text-dim);margin-left:auto;">Uploads zijn per bedrijf opgeslagen</span>
+        <span style="font-size:11px;color:var(--text-dim);margin-left:auto;">Bonnen staan per bedrijf</span>
       </div>
 
       <!-- Status filter -->

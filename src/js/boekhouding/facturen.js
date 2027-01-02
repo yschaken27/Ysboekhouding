@@ -1,218 +1,205 @@
 ﻿// ===== DASHBOARD =====
+const MAAND_KORT = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+
+// "3 jan 2027". Leest ook de datums uit bankbestanden (_parseDatum).
+function datumTekst(s){
+  const d = _parseDatum(s);
+  return d ? `${d.dag} ${MAAND_KORT[d.maand-1]} ${d.jaar}` : (s||'');
+}
+
+// Wat er van een factuur nog open staat: uit de bankbetalingen, zonder betaling het hele bedrag.
+function openBedrag(f, type){
+  if(f.status==='betaald') return 0;
+  return _betaalstandUitBank(_getBetalingen(f), f.totaalIncl, type)?.restBedrag ?? (parseFloat(f.totaalIncl)||0);
+}
+
+// Hele dagen na de vervaldatum; 0 als hij nog niet voorbij is, als de factuur niet open staat of een creditnota is.
+function dagenTeLaat(f){
+  if(f.status==='betaald' || f.status==='concept' || f.totaalIncl<0 || !vervaldatumVerstreken(f)) return 0;
+  const v = _parseDatum(f.vervaldatum), nu = new Date();
+  return v ? Math.round((Date.UTC(nu.getFullYear(),nu.getMonth(),nu.getDate()) - Date.UTC(v.jaar,v.maand-1,v.dag))/864e5) : 0;
+}
+function dagenTeLaatTekst(n){ return n===1 ? '1 dag te laat' : n+' dagen te laat'; }
+
+// Keuzelijst: hele jaren, daarna kwartalen en maanden van dit en vorig jaar, nieuwste eerst.
+function _vulDashPerioden(sel){
+  const nu = new Date(), dit = nu.getFullYear(), maand = nu.getMonth()+1;
+  const jaren = [...new Set([dit, dit-1,
+    ...[...DB.verkoop,...DB.inkoop,...DB.transacties,...(DB.memoriaal||[]),...(DB.kassalijsten||[])].map(x=>_parseDatum(x.datum)?.jaar)
+  ])].filter(j=>j>2000 && j<=dit).sort((a,b)=>b-a);
+  const groep = (titel, opties)=>`<optgroup label="${titel}">${opties.map(([w,t])=>`<option value="${w}">${t}</option>`).join('')}</optgroup>`;
+  const kwartalen = [], maanden = [];
+  [dit, dit-1].forEach(j=>{
+    for(let k=j===dit?Math.ceil(maand/3):4; k>0; k--) kwartalen.push([`${j}-k${k}`, `${k}e kwartaal ${j}`]);
+    for(let m=j===dit?maand:12; m>0; m--) maanden.push([`${j}-${m}`, `${_salesMaandLabel(j+'-'+m)}`]);
+  });
+  const gekozen = sel.value;
+  sel.innerHTML = groep('Jaar', [...jaren.map(j=>[String(j),'Heel '+j]), ['alle','Alle jaren']])
+    + groep('Kwartaal', kwartalen) + groep('Maand', maanden);
+  sel.value = gekozen || String(dit);
+  if(!sel.value) sel.value = String(dit); // keuze van een ander bedrijf die hier niet bestaat
+}
+
+// {jaar, maanden, label}: jaar '' = alle jaren, maanden null = het hele jaar.
+function _dashPeriode(){
+  const sel = document.getElementById('dash-periode');
+  _vulDashPerioden(sel);
+  const label = sel.selectedOptions[0].textContent;
+  if(sel.value==='alle') return { jaar:'', maanden:null, label };
+  const [jaar, deel] = sel.value.split('-');
+  const k = deel?.startsWith('k') ? (parseInt(deel.slice(1))-1)*3 : null;
+  return { jaar:parseInt(jaar), label, maanden: k!==null ? [k+1,k+2,k+3] : deel ? [parseInt(deel)] : null };
+}
+
+// Facturen met een factuurdatum in de periode, opgeteld per klant (excl. btw), hoogste eerst.
+function _besteKlanten({jaar, maanden}){
+  const som = {};
+  DB.verkoop.forEach(f=>{
+    const d = _parseDatum(f.datum);
+    if(jaar!=='' && (d?.jaar!==jaar || (maanden && !maanden.includes(d.maand)))) return;
+    som[f.klant||'Onbekend'] = (som[f.klant||'Onbekend']||0) + (parseFloat(f.totaalExcl)||0);
+  });
+  return Object.entries(som).sort((a,b)=>b[1]-a[1]).slice(0,5);
+}
+
 function renderDashboard(){
-  const jaar = new Date().getFullYear();
-  const periode = window._dashPeriode || 'ytd';
-  const vandaag = new Date();
-  // Zelfde controle als op Balans en W&V: sluit de P&L niet aan op het grootboek,
-  // dan staat dat ook hier bovenaan — de tegels hieronder komen uit die P&L.
-  if(typeof _boekhoudAuditBanner==='function') _boekhoudAuditBanner('page-dashboard');
-  renderBetaalmeldingen();
+  if(_loginRol==='kassier') return; // een klant heeft zijn eigen dashboard (activa.js)
+  // Zelfde controle als op Balans en W&V: sluit de P&L niet aan op het grootboek, dan staat dat
+  // ook hier bovenaan, want de cijfers hieronder komen uit die P&L.
+  _boekhoudAuditBanner('page-dashboard');
+  renderWachtOpJou();
 
-  function inPeriode(datum){
-    if(!datum) return false;
-    const d = new Date(datum);
-    const y = d.getFullYear();
-    if(periode==='all') return true;
-    if(periode==='ytd') return y===jaar;
-    if(periode==='q1') return y===jaar&&d.getMonth()<3;
-    if(periode==='q2') return y===jaar&&d.getMonth()>=3&&d.getMonth()<6;
-    if(periode==='q3') return y===jaar&&d.getMonth()>=6&&d.getMonth()<9;
-    if(periode==='q4') return y===jaar&&d.getMonth()>=9;
-    if(periode.startsWith('m')){
-      const maand = parseInt(periode.slice(1),10)-1;
-      return y===jaar && d.getMonth()===maand;
-    }
-    return true;
-  }
-
-  const _ks = isKasstelsel(); // alleen nog voor het label; cijfers volgen de P&L
-  const vkPeriode = DB.verkoop.filter(f=>inPeriode(f.datum));
-  const ikPeriode = DB.inkoop.filter(f=>inPeriode(f.datum));
+  const periode = _dashPeriode();
+  const zet = (id,tekst)=>{ document.getElementById(id).textContent = tekst; };
+  zet('dash-bedrijf-sub', (DB.profiel?.bedrijfsnaam||getBedrijfWeergavenaam(huidigBedrijf)) + (isKasstelsel() ? ', btw volgens het kasstelsel' : ''));
 
   // Omzet, kosten en resultaat = de P&L van dezelfde periode, saldi = het grootboek
-  // (plVoorMaanden / dashboardSaldi in btw-rapport.js). Nooit zelf optellen.
-  const _plMaanden = periode==='q1'?[1,2,3] : periode==='q2'?[4,5,6] : periode==='q3'?[7,8,9]
-    : periode==='q4'?[10,11,12] : periode.startsWith('m')?[parseInt(periode.slice(1),10)] : null;
-  const _pl = plVoorMaanden(periode==='all' ? '' : jaar, _plMaanden);
-  const omzet = _pl.omzet;
-  const inkoopTot = _pl.kosten;
-  const marge = _pl.resultaat;
-  const margePct = omzet>0?((marge/omzet)*100).toFixed(1):0;
-  const _saldi = dashboardSaldi();
-  const openstaand = _saldi.debiteuren;
-  const crediteuren = _saldi.crediteuren;
-  const banksaldo = _saldi.bank;
-  const openVK = DB.verkoop.filter(f=>f.status==='verstuurd'||f.status==='concept').length;
-  const openIK = DB.inkoop.filter(f=>f.status==='ontvangen'||f.status==='te betalen').length;
+  // (plVoorMaanden / dashboardSaldi in btw-rapport.js). Nooit zelf optellen (#32).
+  const pl = plVoorMaanden(periode.jaar, periode.maanden);
+  zet('dash-som-kop', 'Resultaat '+periode.label.toLowerCase());
+  zet('s-omzet', fmt(pl.omzet));
+  zet('s-inkoop', fmt(pl.kosten));
+  zet('s-marge-label', pl.resultaat<0 ? 'Verlies' : 'Winst');
+  zet('s-marge', fmt(Math.abs(pl.resultaat)));
 
-  // Bedrijfsnaam in subtitle
-  const sub = document.getElementById('dash-bedrijf-sub');
-  const _mndNamen = {m01:'Januari',m02:'Februari',m03:'Maart',m04:'April',m05:'Mei',m06:'Juni',m07:'Juli',m08:'Augustus',m09:'September',m10:'Oktober',m11:'November',m12:'December'};
-  const _periodeLabel = {ytd:'Huidig jaar',q1:'Q1',q2:'Q2',q3:'Q3',q4:'Q4',all:'Alle periodes',..._mndNamen};
-  if(sub) sub.textContent = (DB.profiel?.bedrijfsnaam||huidigBedrijf) + ' — ' + (_periodeLabel[periode]||periode) + (_ks?' · Kasstelsel':'');
-
-  // Stats vullen
-  document.getElementById('s-omzet').textContent = fmt(omzet);
-  document.getElementById('s-omzet-sub').textContent = vkPeriode.length + ' facturen';
-  const kel = document.getElementById('s-inkoop');
-  kel.textContent = fmt(inkoopTot);
-  // Rood alleen als er echt kosten zijn; € 0,00 is geen alarm
-  kel.className = 'value' + (Math.abs(inkoopTot) >= 0.005 ? ' red' : '');
-  document.getElementById('s-inkoop-sub').textContent = ikPeriode.length + ' inkoopfacturen + bank/memoriaal';
-  const mel = document.getElementById('s-marge');
-  mel.textContent = fmt(marge);
-  mel.className = 'value ' + (marge>=0?'green':'red');
-  document.getElementById('s-marge-pct').textContent = margePct + '% marge';
-  document.getElementById('s-openstaand').textContent = fmt(openstaand);
-  document.getElementById('s-openstaand-sub').textContent = openVK + ' open';
-  document.getElementById('s-crediteuren').textContent = fmt(crediteuren);
-  document.getElementById('s-banksaldo').textContent = fmt(banksaldo);
-
-  // Privé-opnames stats
+  const saldi = dashboardSaldi();
+  const aantalOpen = lijst=>{ const n=lijst.filter(f=>f.status!=='betaald').length; return n===1 ? '1 open factuur' : n+' open facturen'; };
+  zet('s-openstaand', fmt(saldi.debiteuren));
+  zet('s-openstaand-sub', aantalOpen(DB.verkoop));
+  zet('s-crediteuren', fmt(saldi.crediteuren));
+  zet('s-crediteuren-sub', aantalOpen(DB.inkoop));
+  zet('s-banksaldo', fmt(saldi.bank));
   const prive = getPriveTotalen();
-  const snpo = document.getElementById('s-prive-opnames');
-  const snps = document.getElementById('s-prive-stortingen');
-  const snpn = document.getElementById('s-prive-netto');
-  if(snpo) snpo.textContent = fmt(prive.opnames);
-  if(snps) snps.textContent = fmt(prive.stortingen);
-  if(snpn){ snpn.textContent = fmt(Math.abs(prive.netto)); snpn.style.color=prive.netto>=0?'#059669':'#7c3aed'; }
+  zet('s-prive', [prive.opnames && 'privé opgenomen '+fmt(prive.opnames), prive.stortingen && 'privé gestort '+fmt(prive.stortingen)]
+    .filter(Boolean).join(', ') + (prive.opnames||prive.stortingen ? ' dit jaar' : ''));
 
-  // Maandgrafiek — P&L per maand (zelfde bron als de tegels)
-  const maanden = ['Jan','Feb','Mrt','Apr','Mei','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
-  const _plM = plPerMaand(jaar);
-  const omzetPerMaand = _plM.map(x=>x.omzet);
-  const kostenPerMaand = _plM.map(x=>x.kosten);
-  const ctx = document.getElementById('dash-chart-maand');
-  if(ctx){
-    if(window._dashChart) window._dashChart.destroy();
-    window._dashChart = new Chart(ctx, {
-      type:'bar',
-      data:{
-        labels: maanden,
-        datasets:[
-          {label:'Omzet', data:omzetPerMaand, backgroundColor:'rgba(0,230,118,.7)', borderRadius:4},
-          {label:'Kosten', data:kostenPerMaand, backgroundColor:'rgba(255,82,82,.5)', borderRadius:4},
-        ]
-      },
-      options:{
-        responsive:true, maintainAspectRatio:false,
-        plugins:{legend:{labels:{color:'#8a8a96',font:{size:11}}}},
-        scales:{
-          x:{ticks:{color:'#5a5a62',font:{size:10}},grid:{color:'rgba(255,255,255,.04)'}},
-          y:{ticks:{color:'#5a5a62',font:{size:10},callback:_dashAsLabel},grid:{color:'rgba(255,255,255,.04)'}}
-        }
-      }
-    });
-  }
+  _renderDashStaven(periode);
 
-  // Top klanten — facturen van de periode (factuurdatum)
-  const klantMap = {};
-  vkPeriode.forEach(f=>{
-    const val = parseFloat(f.totaalExcl||0);
-    klantMap[f.klant||'Onbekend'] = (klantMap[f.klant||'Onbekend']||0) + val;
-  });
-  const topKlanten = Object.entries(klantMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const maxVal = topKlanten[0]?.[1]||1;
-  const tkEl = document.getElementById('dash-top-klanten');
-  if(tkEl){
-    if(!topKlanten.length){ tkEl.innerHTML='<div class="empty" style="padding:20px;"><p>Geen data</p></div>'; }
-    else tkEl.innerHTML = topKlanten.map(([naam,val])=>`
-      <div style="margin-bottom:10px;">
-        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">${naam}</span>
-          <span class="nowrap" style="font-family:var(--mono);color:var(--accent);">${fmt(val)}</span>
-        </div>
-        <div style="height:4px;background:var(--surface2);border-radius:2px;">
-          <div style="height:100%;width:${(val/maxVal*100).toFixed(0)}%;background:var(--accent);border-radius:2px;"></div>
-        </div>
-      </div>`).join('');
-  }
+  const klanten = _besteKlanten(periode);
+  document.getElementById('dash-top-klanten').innerHTML = klanten.length
+    ? `<table class="lijst"><tbody>${klanten.map(([naam,bedrag])=>`<tr><td>${esc(naam)}</td><td class="bedrag">${fmt(bedrag)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="leeg">Geen verkoopfacturen in deze periode.</p>';
 
-  // Recente facturen
-  const recent = [...DB.verkoop,...DB.inkoop].filter(f=>f.id).sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')).slice(0,5);
-  const rEl = document.getElementById('dash-recent');
-  if(rEl){
-    if(!recent.length){ rEl.innerHTML='<div class="empty"><p>Geen facturen</p></div>'; }
-    else rEl.innerHTML=`<table style="font-size:12px;">
-      <thead><tr><th>Nr</th><th>Partij</th><th>Bedrag</th><th>Status</th></tr></thead>
-      <tbody>${recent.map(f=>`<tr>
-        <td class="mono nowrap" style="font-size:11px;">${f.nummer||''}</td>
-        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.klant||''}</td>
-        <td class="mono nowrap">${fmt(f.totaalIncl||0)}</td>
-        <td>${badgeFactuur(f)}</td>
-      </tr>`).join('')}</tbody></table>`;
-  }
-
-  // Vervallen facturen
-  const binnenkort = new Date(); binnenkort.setDate(binnenkort.getDate()+7);
-  const vervallen = DB.verkoop.filter(f=>f.status!=='betaald'&&f.vervaldatum&&new Date(f.vervaldatum)<binnenkort)
-    .sort((a,b)=>a.vervaldatum.localeCompare(b.vervaldatum)).slice(0,5);
-  const vEl = document.getElementById('dash-vervallen');
-  if(vEl){
-    if(!vervallen.length){ vEl.innerHTML='<div class="empty"><p style="color:var(--accent);">✓ Geen vervallen facturen</p></div>'; }
-    else vEl.innerHTML=`<table style="font-size:12px;">
-      <thead><tr><th>Nr</th><th>Klant</th><th>Bedrag</th><th>Vervalt</th></tr></thead>
-      <tbody>${vervallen.map(f=>{
-        const verlopen = vervaldatumVerstreken(f);
-        return `<tr style="${verlopen?'background:rgba(255,82,82,.06);':''}">
-          <td class="mono nowrap" style="font-size:11px;">${f.nummer||''}</td>
-          <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.klant||''}</td>
-          <td class="mono nowrap">${fmt(f.totaalIncl||0)}</td>
-          <td class="nowrap" style="color:${verlopen?'var(--danger)':'var(--warning)'};font-family:var(--mono);font-size:11px;">${verlopen?'Verlopen':f.vervaldatum}</td>
-        </tr>`;
-      }).join('')}</tbody></table>`;
-  }
+  const recent = [...DB.verkoop.map(f=>({f,type:'verkoop'})), ...DB.inkoop.map(f=>({f,type:'inkoop'}))]
+    .filter(x=>x.f.id).sort((a,b)=>(b.f.datum||'').localeCompare(a.f.datum||'')).slice(0,5);
+  document.getElementById('dash-recent').innerHTML = recent.length
+    ? `<table class="lijst"><tbody>${recent.map(({f,type})=>`<tr>
+        <td>${esc(f.klant||'')}<small>${type==='verkoop'?'Verkoop':'Inkoop'} ${esc(f.nummer||'')}</small></td>
+        <td class="nowrap">${esc(datumTekst(f.datum))}</td>
+        <td>${factuurStatus(f,type)}</td>
+        <td class="bedrag">${fmt(f.totaalIncl||0)}</td>
+      </tr>`).join('')}</tbody></table>`
+    : '<p class="leeg">Nog geen facturen.</p>';
 }
 
-// Label op de y-as van de maandgrafiek. Onder de € 1.000 in hele euro's (anders
-// werd elk label "€0k"), daarboven in duizendtallen met hooguit één decimaal.
-function _dashAsLabel(v){
-  if(Math.abs(v) >= 1000) return '€' + (v/1000).toLocaleString('nl-NL',{maximumFractionDigits:1}) + 'k';
-  return '€' + v.toLocaleString('nl-NL',{maximumFractionDigits:0});
+// Twaalf maanden omzet tot en met het eind van de gekozen periode (P&L per maand); die periode is donker.
+function _renderDashStaven({jaar, maanden}){
+  const nu = new Date();
+  let eindJaar = jaar || nu.getFullYear(), eindMaand = maanden ? maanden[maanden.length-1] : 12;
+  if(eindJaar===nu.getFullYear()) eindMaand = Math.min(eindMaand, nu.getMonth()+1);
+  const reeks = [eindJaar-1, eindJaar].flatMap(j=>plPerMaand(j).map((p,i)=>({...p, jaar:j, maand:i+1}))).slice(eindMaand, eindMaand+12);
+  const hoogste = Math.max(...reeks.map(x=>x.omzet), 1);
+  document.getElementById('dash-staven').innerHTML = reeks.map(x=>{
+    const donker = jaar==='' || (x.jaar===jaar && (!maanden || maanden.includes(x.maand)));
+    const naam = _salesMaandLabel(x.jaar+'-'+x.maand);
+    return `<div class="staaf${donker?' nu':''}" title="${naam}: omzet ${fmt(x.omzet)}, kosten ${fmt(x.kosten)}">
+      <span>${x.omzet ? Math.round(x.omzet).toLocaleString('nl-NL') : ''}</span>
+      <i style="height:${Math.max(0, x.omzet/hoogste*120).toFixed(0)}px"></i>
+      <small>${MAAND_KORT[x.maand-1]}${x.maand===1?`<br>${x.jaar}`:''}</small>
+    </div>`;
+  }).join('');
 }
 
-let _dashPeriode = 'ytd';
-function setDashPeriode(p){
-  window._dashPeriode = p;
-  _dashPeriode = p;
-  const knoppen = ['ytd','q1','q2','q3','q4','all'];
-  knoppen.forEach(x=>{
-    const el = document.getElementById('dash-filter-'+x);
-    if(!el) return;
-    el.className = x===p ? 'btn btn-sm' : 'btn btn-secondary btn-sm';
-    el.style.background = x===p ? 'var(--accent)' : '';
-    el.style.color = x===p ? '#fff' : '';
-    el.style.fontWeight = x===p ? '600' : '';
+// Alles wat op de boekhouder wacht. Toont alleen bedragen die al ergens vastliggen; nakijken en
+// boeken gebeurt op de eigen pagina, alleen een betaalmelding kan hier meteen.
+function renderWachtOpJou(){
+  const el = document.getElementById('dash-wacht');
+  if(!el || _loginRol!=='eigenaar') return;
+  const tel = (lijst,veld)=>lijst.reduce((a,x)=>a+(parseFloat(veld(x))||0),0);
+  const rijen = [];
+  const rij = (titel, onder, bedrag, knoppen, laat)=>rijen.push(`<div class="doen-rij">
+    <div><strong>${titel}</strong><small${laat?' class="laat"':''}>${onder}</small></div>
+    <span class="bedrag">${bedrag===null?'':fmt(bedrag)}</span><div class="doen-knoppen">${knoppen}</div></div>`);
+  const naar = (pagina,maand='')=>`<button class="btn btn-secondary btn-sm" onclick="gaNakijken('${pagina}','${maand}')">Nakijken</button>`;
+
+  openBetaalmeldingen().forEach(({m,f})=>rij(
+    `${esc(f.klant||'')} zegt dat ${esc(f.nummer||'')} betaald is`, `Gemeld door ${esc(m.doorNaam)} op ${esc(datumTekst(m.datum))}`, openBedrag(f,'verkoop'),
+    `<button class="btn btn-secondary btn-sm" onclick="wijsBetaalmeldingAf('${esc(f.id)}')">Afwijzen</button>
+     <button class="btn btn-primary btn-sm" onclick="bevestigBetaalmelding('${esc(f.id)}')">Bevestigen</button>`));
+
+  const kassa = alleKassalijsten().filter(k=>k.status==='ingediend').sort((a,b)=>(a.datum||'').localeCompare(b.datum||''));
+  if(kassa.length) rij(kassa.length===1 ? '1 kassalijst' : kassa.length+' kassalijsten',
+    `${kassa.length===1?'Van':'Oudste van'} ${esc(datumTekst(kassa[0].datum))}, ingevuld door ${esc(kassa[0].ingevoerdDoor||'de klant')}`,
+    tel(kassa,k=>k.totaalOmzetIncl||k.totaalOmzet), naar('kassaoverzicht'));
+
+  // Uren en sales per opdrachtgever en maand, want zo staan ze ook op hun pagina.
+  const groepen = {};
+  (DB.uren||[]).filter(u=>u.status==='ingediend').forEach(u=>{
+    const sales = isSalesIngave(u), maand = (sales ? u.maand : (u.datum||'').slice(0,7)) || '';
+    (groepen[[maand,sales,u.opdrachtgever].join('|')] ||= { sales, maand, naam:u.opdrachtgever||'', lijst:[] }).lijst.push(u);
   });
-  // Reset dropdown als het geen maand is, anders toon geselecteerde maand
-  const sel = document.getElementById('dash-maand-select');
-  if(sel){
-    if(p.startsWith('m')) sel.value = p;
-    else sel.value = '';
-  }
-  renderDashboard();
+  Object.values(groepen).sort((a,b)=>a.maand.localeCompare(b.maand)).forEach(g=>rij(
+    `${g.sales?'Sales':'Uren'} voor ${esc(g.naam)}`,
+    (g.sales ? '' : eenheidAantalTekst(tel(g.lijst,u=>u.uren), eenheidVanOpdrachtgever(g.naam))+' in ') + esc(_salesMaandLabel(g.maand)),
+    tel(g.lijst,u=>u.bedrag), naar(g.sales?'salesoverzicht':'urenoverzicht', g.maand)));
+
+  const bonnen = _nieuweBonnen.bedrijf===huidigBedrijf ? _nieuweBonnen.aantal : 0;
+  if(bonnen) rij(bonnen===1 ? '1 nieuwe bon' : bonnen+' nieuwe bonnen', 'Gestuurd door je klant', null, naar('bonnen'));
+
+  const laat = DB.verkoop.map(f=>({f, dagen:dagenTeLaat(f)})).filter(x=>x.dagen).sort((a,b)=>b.dagen-a.dagen);
+  const bekijk = `<button class="btn btn-secondary btn-sm" onclick="navTo('openposten')">Bekijken</button>`;
+  if(laat.length>3) rij(laat.length+' facturen te laat betaald', 'De oudste is '+dagenTeLaatTekst(laat[0].dagen), tel(laat,x=>openBedrag(x.f,'verkoop')), bekijk, true);
+  else laat.forEach(({f,dagen})=>rij(`${esc(f.klant||'')} heeft ${esc(f.nummer||'')} nog niet betaald`, dagenTeLaatTekst(dagen), openBedrag(f,'verkoop'), bekijk, true));
+
+  el.className = rijen.length ? 'doen' : 'doen-leeg';
+  el.innerHTML = rijen.length ? '<h3>Wacht op jou</h3>'+rijen.join('') : 'Er wacht niets op jou.';
 }
 
-function setDashPeriodeDropdown(p){
-  if(!p) return;
-  // Reset alle knoppen
-  ['ytd','q1','q2','q3','q4','all'].forEach(x=>{
-    const el = document.getElementById('dash-filter-'+x);
-    if(!el) return;
-    el.className = 'btn btn-secondary btn-sm';
-    el.style.background = '';
-    el.style.color = '';
-    el.style.fontWeight = '';
-  });
-  setDashPeriode(p);
+// Opent de pagina op de maand waar het werk staat; de filters daar staan anders op deze maand.
+function gaNakijken(pagina, maand){
+  const filter = document.getElementById({urenoverzicht:'uren-filter-maand', salesoverzicht:'sales-filter-maand'}[pagina]);
+  if(filter && maand) filter.value = maand;
+  navTo(pagina);
+}
+
+// Status in gewone woorden. Rood = te laat, goud = de klant zegt dat hij betaald heeft.
+function factuurStatus(f, type){
+  const soort = (klasse,tekst)=>`<span class="status ${klasse}">${tekst}</span>`;
+  if(f.status==='betaald') return soort('klaar','Betaald');
+  if(type==='verkoop' && _betaalmeldingVan(f.id)?.status==='open') return soort('wacht','Betaling gemeld');
+  const dagen = dagenTeLaat(f);
+  if(dagen) return soort('laat', dagenTeLaatTekst(dagen));
+  const naam = {concept:'Concept', verstuurd:'Verstuurd', gedeeltelijk:'Deels betaald', ontvangen:'Ontvangen', 'te betalen':'Te betalen', verlopen:'Te laat'}[f.status];
+  return soort(f.status==='verlopen'?'laat':'', naam || esc(f.status||''));
 }
 
 function downloadDashboard(){
   const bedrijf = DB.profiel?.bedrijfsnaam || huidigBedrijf;
   const datum = new Date().toLocaleDateString('nl-NL');
-  const jaar = new Date().getFullYear();
-  // Zelfde bron als het dashboard: P&L van dit jaar + grootboeksaldi.
-  const _pl = plVoorMaanden(jaar, null);
+  // Zelfde bron en periode als het dashboard: P&L + grootboeksaldi.
+  const periode = _dashPeriode();
+  const jaar = periode.jaar || new Date().getFullYear();
+  const _pl = plVoorMaanden(periode.jaar, periode.maanden);
   const omzet = _pl.omzet;
   const kosten = _pl.kosten;
   const marge = _pl.resultaat;
@@ -223,24 +210,18 @@ function downloadDashboard(){
 
   // Maanddata
   const maanden = ['Jan','Feb','Mrt','Apr','Mei','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
-  // Maanddata = P&L per maand, telt op tot de jaartotalen hierboven
-  const _plM = plPerMaand(jaar);
+  // P&L per maand van het hele jaar; de totaalregel eronder ook
+  const _plM = plPerMaand(jaar), _plJ = plVoorMaanden(jaar, null);
   const omzetM = _plM.map(x=>x.omzet);
   const kostenM = _plM.map(x=>x.kosten);
+  // Elke maand is apart op centen afgerond; wat dat scheelt met het jaar staat als eigen regel in de tabel.
+  const afrOmzet = rond(omzetM.reduce((s,x)=>s-x, _plJ.omzet)), afrKosten = rond(kostenM.reduce((s,x)=>s-x, _plJ.kosten));
 
-  // Top klanten — facturen van dit jaar (factuurdatum)
-  const klantMap = {};
-  DB.verkoop.forEach(f=>{
-    if(!f.datum || new Date(f.datum).getFullYear()!==jaar) return;
-    const val = parseFloat(f.totaalExcl||0);
-    klantMap[f.klant||'Onbekend'] = (klantMap[f.klant||'Onbekend']||0) + val;
-  });
-  const topK = Object.entries(klantMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const topK = _besteKlanten(periode);
   const maxK = topK[0]?.[1]||1;
 
   // Vervallen
-  const nu = new Date();
-  const vervallen = DB.verkoop.filter(f=>f.status!=='betaald'&&f.vervaldatum&&new Date(f.vervaldatum)<nu);
+  const vervallen = DB.verkoop.filter(f=>dagenTeLaat(f));
 
   const html = `<!DOCTYPE html>
 <html lang="nl">
@@ -314,12 +295,12 @@ function downloadDashboard(){
     <div class="header-right">
       <div class="rapport-label">Gegenereerd op</div>
       <div class="rapport-datum">${datum}</div>
-      <div style="color:rgba(255,255,255,.4);font-size:12px;margin-top:4px;">Boekjaar ${jaar}</div>
+      <div style="color:rgba(255,255,255,.4);font-size:12px;margin-top:4px;">${periode.label}</div>
     </div>
   </div>
 
   <div class="grid4">
-    <div class="stat"><div class="lbl">Omzet excl. BTW</div><div class="val green">${fmt(omzet)}</div><div class="sub">${DB.verkoop.length} facturen</div></div>
+    <div class="stat"><div class="lbl">Omzet excl. BTW</div><div class="val green">${fmt(omzet)}</div><div class="sub">${periode.label}</div></div>
     <div class="stat"><div class="lbl">Kosten</div><div class="val red">${fmt(kosten)}</div><div class="sub">volgens winst-en-verlies</div></div>
     <div class="stat"><div class="lbl">Resultaat</div><div class="val ${marge>=0?'green':'red'}">${fmt(marge)}</div><div class="sub">${margePct}% van omzet</div></div>
     <div class="stat"><div class="lbl">Openstaand</div><div class="val blue">${fmt(openstaand)}</div><div class="sub">Debiteuren</div></div>
@@ -337,12 +318,18 @@ function downloadDashboard(){
             <td class="mono" style="text-align:right;color:#c62828;">${fmt(kostenM[i])}</td>
             <td class="mono" style="text-align:right;font-weight:600;">${fmt(omzetM[i]-kostenM[i])}</td>
           </tr>`:''
-        ).join('')}</tbody>
+        ).join('')}${afrOmzet||afrKosten?`
+          <tr>
+            <td>Afronding</td>
+            <td class="mono" style="text-align:right;">${fmt(afrOmzet)}</td>
+            <td class="mono" style="text-align:right;">${fmt(afrKosten)}</td>
+            <td class="mono" style="text-align:right;">${fmt(afrOmzet-afrKosten)}</td>
+          </tr>`:''}</tbody>
         <tfoot><tr style="border-top:2px solid #e8eaed;">
           <td style="font-weight:600;">Totaal</td>
-          <td class="mono" style="text-align:right;font-weight:600;color:#2e7d32;">${fmt(omzet)}</td>
-          <td class="mono" style="text-align:right;font-weight:600;color:#c62828;">${fmt(kosten)}</td>
-          <td class="mono" style="text-align:right;font-weight:700;font-size:15px;">${fmt(marge)}</td>
+          <td class="mono" style="text-align:right;font-weight:600;color:#2e7d32;">${fmt(_plJ.omzet)}</td>
+          <td class="mono" style="text-align:right;font-weight:600;color:#c62828;">${fmt(_plJ.kosten)}</td>
+          <td class="mono" style="text-align:right;font-weight:700;font-size:15px;">${fmt(_plJ.resultaat)}</td>
         </tr></tfoot>
       </table>
     </div>
@@ -350,7 +337,7 @@ function downloadDashboard(){
       <div class="card-title">Top klanten (omzet)</div>
       ${topK.map(([naam,val])=>`
         <div class="bar-row">
-          <div class="bar-label" title="${naam}">${naam}</div>
+          <div class="bar-label" title="${esc(naam)}">${esc(naam)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${(val/maxK*100).toFixed(0)}%"></div></div>
           <div class="bar-val">${fmt(val)}</div>
         </div>`).join('')}
@@ -360,20 +347,20 @@ function downloadDashboard(){
   ${vervallen.length?`<div class="card">
     <div class="card-title" style="color:#c62828;">⚠ Vervallen facturen (${vervallen.length})</div>
     <table>
-      <thead><tr><th>Nummer</th><th>Klant</th><th>Bedrag</th><th>Vervaldatum</th></tr></thead>
+      <thead><tr><th>Nummer</th><th>Klant</th><th>Nog open</th><th>Vervaldatum</th></tr></thead>
       <tbody>${vervallen.slice(0,10).map(f=>`
         <tr class="verlopen">
-          <td class="mono">${f.nummer||''}</td>
-          <td>${f.klant||''}</td>
-          <td class="mono">${fmt(f.totaalIncl||0)}</td>
-          <td class="mono" style="color:#c62828;">${f.vervaldatum}</td>
+          <td class="mono">${esc(f.nummer||'')}</td>
+          <td>${esc(f.klant||'')}</td>
+          <td class="mono">${fmt(openBedrag(f,'verkoop'))}</td>
+          <td class="mono" style="color:#c62828;">${datumTekst(f.vervaldatum)}</td>
         </tr>`).join('')}
       </tbody>
     </table>
   </div>`:''}
 
   <div class="footer">
-    Rapport gegenereerd door Ledger · ${bedrijf} · ${datum}
+    Gemaakt met YS Boekhouding · ${bedrijf} · ${datum}
   </div>
 </div>
 </body>
@@ -383,7 +370,7 @@ function downloadDashboard(){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Rapport_${bedrijf.replace(/\s+/g,'_')}_${jaar}.html`;
+  a.download = `Rapport_${bedrijf.replace(/\s+/g,'_')}_${periode.label.replace(/\s+/g,'_')}.html`;
   a.click();
   URL.revokeObjectURL(url);
   toast('Rapport gedownload — open het bestand en druk op "Afdrukken" om het als PDF op te slaan.','success');
@@ -1425,38 +1412,99 @@ function berekenTermijnLabel(datum, vervaldatum){
 function filterF(type,v){ if(type==='verkoop') DB.fVK=v; else DB.fIK=v; renderFacturen(type); }
 function filterFS(type,v){ if(type==='verkoop') DB.fsVK=v; else DB.fsIK=v; renderFacturen(type); }
 
+const FACTUUR_FILTERS = [
+  ['', 'Alles', ()=>true],
+  ['open', 'Open', f=>f.status!=='betaald'],
+  ['laat', 'Te laat', f=>dagenTeLaat(f)>0],
+  ['betaald', 'Betaald', f=>f.status==='betaald'],
+];
+
+// Cellen die de factuurlijsten en Open posten delen.
+function factuurNaamCel(f, type){
+  const bijlagen=f.bijlagenMeta?.length||0;
+  return `<td><button class="naamknop" onclick="openFactuurModal('${type}','${f.id}')" title="Openen en bewerken">${esc(f.klant||'Zonder naam')}</button><small>${esc(f.nummer||'')}${
+    bijlagen?`, <button class="tekstknop" onclick="openBijlagenModal('${type}','${f.id}')">${bijlagen===1?'1 bijlage':bijlagen+' bijlagen'}</button>`:''}</small></td>`;
+}
+function factuurMenuCel(f, type){
+  return `<td><button class="menuknop" aria-haspopup="menu" aria-label="Acties voor ${esc(f.nummer||'deze factuur')}" onclick="openFactuurMenu(this,'${type}','${f.id}')">•••</button></td>`;
+}
+
 function renderFacturen(type){
   const isVK=type==='verkoop';
-  let list=isVK?[...DB.verkoop]:[...DB.inkoop];
-  const fq=isVK?DB.fVK:DB.fIK, fs=isVK?DB.fsVK:DB.fsIK;
-  // Defensief filteren — velden kunnen ontbreken na cloud sync
-  list=list.filter(f=>f&&f.id); // verwijder lege rijen
-  if(fq) list=list.filter(f=>(f.klant||'').toLowerCase().includes(fq.toLowerCase())||(f.nummer||'').toLowerCase().includes(fq.toLowerCase()));
-  if(fs) list=list.filter(f=>f.status===fs);
   const tbody=document.getElementById('tbody-'+type);
-  if(!tbody) return; // pagina niet actief
-  const partijLabel=isVK?'Klant':'Leverancier';
-  if(!list.length){ tbody.innerHTML=`<tr><td colspan="9"><div class="empty"><div class="icon">${isVK?'↑':'↓'}</div><p>Geen ${isVK?'verkoop':'inkoop'}facturen gevonden</p></div></td></tr>`; return; }
-  // Zorg dat alle facturen geldige regels hebben
-  list = list.map(f=>({...f, regels: Array.isArray(f.regels)?f.regels:[]}));
-  tbody.innerHTML=list.map(f=>`<tr>
-    <td class="mono nowrap">${f.nummer||''}</td>
-    <td>${f.klant||''}</td>
-    <td class="nowrap">${f.datum||''}</td>
-    <td class="nowrap">${f.vervaldatum||''}</td>
-    <td class="mono nowrap">${fmt(f.totaalExcl||0)}</td>
-    <td class="mono nowrap">${fmt(f.btwBedrag||0)}</td>
-    <td class="mono nowrap"><strong>${fmt(f.totaalIncl||0)}</strong></td>
-    <td>${isVK?badgeFactuur(f):badge(f.status||'')}${f.betaaldDoorKassier?.naam?`<div style="font-size:10px;color:var(--text-dim);margin-top:3px;" title="Op betaald gezet vanuit de app van deze gebruiker — bank ↔ debiteuren is al geboekt.">👤 ${esc(f.betaaldDoorKassier.naam)}</div>`:''}${isVK&&f.status!=='betaald'&&_betaalmeldingVan(f.id)?.status==='open'?'<div style="font-size:10px;color:var(--text-dim);margin-top:3px;">Betaling gemeld</div>':''}</td>
-    <td style="white-space:nowrap;">
-      ${f.bijlagenMeta&&f.bijlagenMeta.length?`<span title="${f.bijlagenMeta.length} bijlage(n)" style="cursor:pointer;margin-right:6px;" onclick="openBijlagenModal('${type}','${f.id}')">📎<span style="font-size:10px;font-family:var(--mono);color:var(--accent);">${f.bijlagenMeta?.length||0}</span></span>`:''}
-      ${!isVK&&f.status!=='betaald'?`<button class="btn btn-secondary btn-sm" onclick="openKoppelVanafFactuur('${f.id}')" style="background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.3);color:#60a5fa;">⇄ Koppel betaling</button>`:''}
-      ${f.status!=='betaald'&&!_getBetalingen(f).length?`<button class="btn btn-secondary btn-sm" onclick="zetFactuurBetaald('${type}','${f.id}')" style="background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.35);color:#16a34a;" title="Markeer als betaald — boekt bank ↔ ${isVK?'debiteuren':'crediteuren'}">✓ Betaald</button>`:''}
-      ${f.status==='betaald'&&f.handmatigBetaald?`<button class="btn btn-secondary btn-sm" onclick="zetFactuurOnbetaald('${type}','${f.id}')" title="Betaling terugdraaien — factuur komt weer open te staan">↩</button>`:''}
-      ${isVK?`<button class="btn btn-secondary btn-sm" onclick="toonVerkoopFactuur('${f.id}')" style="background:rgba(30,58,138,.1);border-color:rgba(30,58,138,.35);color:#1e3a8a;" title="Factuur openen om af te drukken of als PDF op te slaan voor de klant">📄 Factuur</button>`:''}
-      <button class="btn btn-secondary btn-sm" onclick="openFactuurModal('${type}','${f.id}')">Bewerk</button>
-      <button class="btn btn-danger btn-sm" onclick="verwijderFactuur('${type}','${f.id}')">✕</button>
-    </td>
-  </tr>`).join('');
+  if(!tbody) return; // pagina's nog niet geladen
+  const zoek=((isVK?DB.fVK:DB.fIK)||'').toLowerCase(), filter=(isVK?DB.fsVK:DB.fsIK)||'';
+  // Velden kunnen ontbreken na cloud sync
+  const alle=(isVK?DB.verkoop:DB.inkoop).filter(f=>f&&f.id&&(!zoek||((f.klant||'')+' '+(f.nummer||'')).toLowerCase().includes(zoek)));
+  document.getElementById('filters-'+type).innerHTML=FACTUUR_FILTERS.map(([w,naam,past])=>
+    `<button class="filterknop${w===filter?' aan':''}" aria-pressed="${w===filter}" onclick="filterFS('${type}','${w}')">${naam} <span>${alle.filter(past).length}</span></button>`).join('');
+
+  const list=alle.filter(FACTUUR_FILTERS.find(([w])=>w===filter)[2])
+    .sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nummer||'').localeCompare(a.nummer||'',undefined,{numeric:true}));
+  tbody.innerHTML=list.map(f=>{
+    const rest=openBedrag(f,type), deels=f.status!=='betaald'&&Math.abs(rest-(parseFloat(f.totaalIncl)||0))>0.01;
+    return `<tr>
+      ${factuurNaamCel(f,type)}
+      <td class="nowrap">${esc(datumTekst(f.datum))}</td>
+      <td class="nowrap">${esc(datumTekst(f.vervaldatum))}</td>
+      <td class="bedrag">${fmt(f.totaalExcl||0)}</td>
+      <td class="bedrag">${fmt(f.btwBedrag||0)}</td>
+      <td class="bedrag"><strong>${fmt(f.totaalIncl||0)}</strong>${deels?`<small>nog ${fmt(rest)}</small>`:''}</td>
+      <td>${factuurStatus(f,type)}${f.betaaldDoorKassier?.naam?`<small>door ${esc(f.betaaldDoorKassier.naam)}, via de app</small>`:''}</td>
+      ${factuurMenuCel(f,type)}
+    </tr>`;
+  }).join('') || `<tr><td colspan="8" class="leeg">${zoek||filter?'Geen facturen gevonden met deze keuze.':'Nog geen facturen. Maak rechtsboven je eerste.'}</td></tr>`;
+  if(document.getElementById('page-openposten').classList.contains('active')) renderOpenPosten();
 }
+
+// ---- Het menu achter ••• ----
+function openFactuurMenu(knop, type, id){
+  const f=(type==='verkoop'?DB.verkoop:DB.inkoop).find(x=>x.id===id);
+  const wasOpen=knop.getAttribute('aria-expanded')==='true';
+  sluitFactuurMenu();
+  if(!f||wasOpen) return;
+  const betaald=f.status==='betaald';
+  const acties=[
+    type==='verkoop' && ['Factuur bekijken', ()=>toonVerkoopFactuur(id)],
+    ['Bewerken', ()=>openFactuurModal(type,id)],
+    !betaald && !_getBetalingen(f).length && ['Op betaald zetten', ()=>zetFactuurBetaald(type,id)],
+    !betaald && type==='inkoop' && ['Aan bankregel koppelen', ()=>openKoppelVanafFactuur(id)],
+    betaald && f.handmatigBetaald && ['Toch niet betaald', ()=>zetFactuurOnbetaald(type,id)],
+    ['Bijlagen', ()=>openBijlagenModal(type,id)],
+    ['Verwijderen', ()=>verwijderFactuur(type,id), 'weg'],
+  ].filter(Boolean);
+  const menu=document.createElement('div');
+  menu.id='factuur-menu'; menu.className='rijmenu'; menu.setAttribute('role','menu');
+  acties.forEach(([naam,doe,klasse])=>{
+    const b=document.createElement('button');
+    b.textContent=naam; b.setAttribute('role','menuitem'); if(klasse) b.className=klasse;
+    b.onclick=()=>{ sluitFactuurMenu(); doe(); };
+    menu.append(b);
+  });
+  document.body.append(menu);
+  const k=knop.getBoundingClientRect(), onder=k.bottom+4+menu.offsetHeight<=innerHeight;
+  menu.style.top=(onder?k.bottom+4:Math.max(8,k.top-4-menu.offsetHeight))+'px';
+  menu.style.left=Math.max(8,k.right-menu.offsetWidth)+'px';
+  knop.setAttribute('aria-expanded','true');
+  menu.firstChild.focus({preventScroll:true});
+}
+
+function sluitFactuurMenu(){
+  document.getElementById('factuur-menu')?.remove();
+  document.querySelector('.menuknop[aria-expanded="true"]')?.removeAttribute('aria-expanded');
+}
+document.addEventListener('click',e=>{ if(!e.target.closest('#factuur-menu,.menuknop')) sluitFactuurMenu(); });
+document.addEventListener('scroll',sluitFactuurMenu,true);
+document.addEventListener('keydown',e=>{
+  const menu=document.getElementById('factuur-menu');
+  if(!menu) return;
+  if(e.key==='Escape'||e.key==='Tab'){
+    const knop=document.querySelector('.menuknop[aria-expanded="true"]');
+    sluitFactuurMenu(); knop?.focus();
+  }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const rij=[...menu.children];
+    rij[(rij.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1)+rij.length)%rij.length].focus();
+  }
+});
 

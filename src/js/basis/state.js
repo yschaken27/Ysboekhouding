@@ -187,16 +187,14 @@ document.addEventListener('keydown',e=>{
 });
 
 // ===== AUTO FACTUURNUMMER =====
-function nextFactuurNummer(type){
+// Elk jaar begint opnieuw bij 001: alleen nummers van het jaar van de factuurdatum tellen mee.
+function nextFactuurNummer(type, datum=today()){
   // SF = salesfactuur (maakSalesFactuur in kassier.js), eigen reeks naast UF.
-  const prefix={verkoop:'VK', uren:'UF', sales:'SF'}[type] || 'IK';
-  const arr=type==='inkoop'?DB.inkoop:DB.verkoop;
-  if(!arr.length) return `${prefix}-${new Date().getFullYear()}-001`;
-  const nummers=arr
-    .filter(f=>f.nummer?.startsWith(prefix+'-'))
-    .map(f=>{ const m=f.nummer?.match(/(\d+)$/); return m?parseInt(m[1]):0; });
-  const max=Math.max(...nummers,0);
-  return `${prefix}-${new Date().getFullYear()}-${String(max+1).padStart(3,'0')}`;
+  const reeks=`${{verkoop:'VK', uren:'UF', sales:'SF'}[type] || 'IK'}-${String(datum).slice(0,4)}-`;
+  const nummers=(type==='inkoop'?DB.inkoop:DB.verkoop)
+    .filter(f=>f.nummer?.startsWith(reeks))
+    .map(f=>parseInt(f.nummer.match(/(\d+)$/)?.[1])||0);
+  return reeks+String(Math.max(...nummers,0)+1).padStart(3,'0');
 }
 let huidigBedrijf='Persoonlijk';
 

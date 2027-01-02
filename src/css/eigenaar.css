@@ -53,7 +53,13 @@ body.eigenaar-modus{
 }
 .menu .menu-bedrijf:hover{border-color:var(--navy);}
 #sidebar-bedrijf-naam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.menu-groep{font-size:13px;font-weight:600;color:var(--text-mid);margin:10px 12px 2px;}
+.menu .menu-groep{display:flex;align-items:center;gap:8px;width:100%;font-size:13px;font-weight:600;color:var(--text-mid);margin-top:6px;padding:4px 12px;border-radius:6px;}
+.menu .menu-groep:hover{background:#d9e3f3;color:var(--text);}
+.menu-groep::after{content:"";width:6px;height:6px;margin:-3px 4px 0 auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);}
+.menu-groep[aria-expanded="false"]::after{transform:rotate(-45deg);margin-top:0;}
+.menu-groep[aria-expanded="true"] .menu-tel{display:none;}
+/* Dicht, maar de pagina die open staat zit erin. */
+.menu .menu-groep[aria-expanded="false"]:has(+ .menu-items .active){color:var(--navy);font-weight:700;box-shadow:inset 3px 0 0 var(--navy);}
 .menu .menu-item{
   display:flex;justify-content:space-between;align-items:center;
   width:100%;padding:3px 12px;border-radius:6px;
@@ -112,12 +118,12 @@ body.eigenaar-modus{
 .eigenaar-modus input[type="checkbox"]{width:auto;flex:none;}
 .eigenaar-modus .tab{font-size:14px;}
 .eigenaar-modus .modal-overlay{background:rgba(20,33,61,.45);backdrop-filter:none;}
-/* De gekozen filterknop krijgt zijn kleur vanuit JavaScript, soms met zwarte letters */
+/* De gekozen filterknop krijgt zijn kleur vanuit JavaScript, soms met zwarte letters (Bonnen) */
 .eigenaar-modus .btn[style*="background: var(--accent)"],
 .eigenaar-modus .btn[style*="background:var(--accent)"]{color:#fff !important;}
 
-/* Veel schermen zetten een kleine letter rechtstreeks op het element. Tot die schermen zelf
-   aan de beurt zijn (ronde 3 t/m 5) tillen deze regels alles onder 13px op. */
+/* Veel schermen zetten een kleine letter rechtstreeks op het element; deze regels tillen alles
+   onder 13px op. */
 .eigenaar-modus [style*="font-size:9px"],.eigenaar-modus [style*="font-size: 9px"],
 .eigenaar-modus [style*="font-size:10px"],.eigenaar-modus [style*="font-size: 10px"],
 .eigenaar-modus [style*="font-size:11px"],.eigenaar-modus [style*="font-size: 11px"],
@@ -149,3 +155,121 @@ body.eigenaar-modus{
   font-size:13px;text-transform:none;letter-spacing:0;color:var(--text-mid);
 }
 .eigenaar-modus :is(.rec-meta,.entity-sub,.entity-meta,.entity-leeg,.relatie-sug-info,.mapper-col label,.col-sample,.btw-r-label,.btw-r-grondslag,.btw-r-btw,.regel-btw-btn,.betaalmelding-sub,.archief-terug){font-size:13px;}
+
+/* ===== DASHBOARD, FACTUREN EN RAPPORTEN ===== */
+.kop-acties{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.eigenaar-modus .page h3{font-size:16px;font-weight:700;color:var(--text);}
+.eigenaar-modus small{display:block;font-size:13px;color:var(--text-mid);line-height:1.4;}
+.eigenaar-modus .laat{color:var(--danger);font-weight:600;}
+.eigenaar-modus .rustig{font-size:13px;font-weight:400;color:var(--text-mid);}
+.eigenaar-modus .bedrag{text-align:right;white-space:nowrap;}
+.eigenaar-modus table.lijst td.leeg,.eigenaar-modus p.leeg{color:var(--text-mid);padding:18px 0;}
+
+/* Knoppen die eruitzien als tekst */
+.tekstknop,.naamknop{font:inherit;background:none;border:none;padding:0;cursor:pointer;text-align:left;color:var(--navy);}
+.tekstknop{text-decoration:underline;text-underline-offset:2px;}
+.naamknop{color:var(--text);font-weight:600;}
+.naamknop:hover{color:var(--navy);text-decoration:underline;text-underline-offset:2px;}
+.tekstknop.weg{color:var(--danger);}
+.rij-acties{text-align:right;white-space:nowrap;}
+.rij-acties .tekstknop{margin-left:14px;}
+:is(.tekstknop,.naamknop,.menuknop,.filterknop,.stand button,.rijmenu button):focus-visible{outline:2px solid var(--navy);outline-offset:2px;border-radius:3px;}
+
+/* Wacht op jou: het enige gouden vlak */
+.doen{border-left:5px solid var(--goud);background:var(--goud-licht);padding:16px 22px 8px;margin-bottom:30px;}
+.doen h3{margin-bottom:8px;}
+.doen-rij{display:grid;grid-template-columns:1fr 130px 205px;align-items:center;gap:18px;padding:10px 0;border-top:1px solid #efdcae;}
+.doen-rij .bedrag{font-weight:600;}
+.doen-knoppen{display:flex;justify-content:flex-end;gap:8px;}
+.doen-leeg{color:var(--text-mid);margin-bottom:30px;}
+
+.dash-twee{display:grid;grid-template-columns:330px 1fr;gap:56px;margin-bottom:34px;}
+.dash-twee section{min-width:0;}
+.dash-twee h3{margin-bottom:10px;}
+
+/* Een som zoals op papier: streep erboven, dubbele streep onder de uitkomst */
+.som > div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;}
+.som .tot{border-top:1px solid var(--text);border-bottom:4px double var(--text);font-weight:700;font-size:20px;margin-top:4px;}
+.som.smal{max-width:330px;margin-bottom:16px;}
+.som-onder{font-size:13px;color:var(--text-mid);margin-top:10px;}
+
+.staven{display:flex;align-items:flex-end;gap:10px;}
+.staaf{flex:1;min-width:0;text-align:center;font-size:13px;color:var(--text-mid);display:flex;flex-direction:column;justify-content:flex-end;}
+.staaf i{display:block;background:#a9bbe0;border-bottom:1px solid var(--text);margin-top:4px;box-sizing:content-box;}
+.staaf.nu i{background:var(--navy);}
+.staaf.nu span{color:var(--text);font-weight:600;}
+.staaf small{height:38px;padding-top:5px;}
+
+.stand{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:34px;}
+.stand button{font:inherit;color:inherit;text-align:left;background:none;border:none;cursor:pointer;padding:14px 22px;display:flex;flex-direction:column;}
+.stand button:first-child{padding-left:0;}
+.stand button + button{border-left:1px solid var(--border);}
+.stand button:hover b{color:var(--navy);text-decoration:underline;text-underline-offset:3px;}
+.stand span{display:block;font-size:14px;color:var(--text-mid);}
+.stand small span{display:inline;font-size:13px;}
+.stand small .laat{color:var(--danger);}
+.stand b{display:block;font-size:20px;line-height:1.4;}
+.stand.kiezen{grid-template-columns:repeat(2,minmax(0,300px));border-top:none;margin-bottom:18px;}
+.stand.kiezen button{padding:12px 20px;border-left:none;border-bottom:3px solid transparent;margin-bottom:-1px;}
+.stand.kiezen button.active{border-bottom-color:var(--navy);background:var(--surface2);}
+
+/* ---- Lijsten ---- */
+.eigenaar-modus table.lijst td{padding:10px;vertical-align:top;}
+.eigenaar-modus table.lijst th{padding:8px 10px;}
+.eigenaar-modus table.lijst :is(td,th):first-child{padding-left:0;}
+.eigenaar-modus table.lijst :is(td,th):last-child{padding-right:0;}
+.filters{display:flex;gap:6px;flex-wrap:wrap;}
+.filterknop{font:inherit;font-size:14px;font-weight:600;color:var(--text);background:#fff;border:1px solid var(--border-light);border-radius:6px;padding:6px 12px;cursor:pointer;}
+.filterknop span{font-weight:400;color:var(--text-mid);margin-left:3px;}
+.filterknop:hover{border-color:var(--navy);}
+.filterknop.aan{background:var(--text);border-color:var(--text);color:#fff;}
+.filterknop.aan span{color:#d5deeb;}
+.eigenaar-modus .toolbar .filters + .search-input{margin-left:auto;}
+.status{white-space:nowrap;font-weight:600;}
+.status.klaar{color:var(--text-mid);font-weight:400;}
+.status.laat{color:var(--danger);}
+.status.wacht{background:var(--goud-licht);color:#6b4300;border-radius:4px;padding:1px 7px;}
+.menuknop{font:inherit;letter-spacing:1px;color:var(--text-mid);background:none;border:1px solid transparent;border-radius:6px;padding:2px 8px;cursor:pointer;}
+.menuknop:hover,.menuknop[aria-expanded="true"]{background:var(--zij);color:var(--text);}
+.rijmenu{position:fixed;z-index:400;width:220px;background:#fff;border:1px solid var(--border-light);border-radius:8px;padding:5px;box-shadow:0 10px 28px rgba(20,33,61,.18);}
+.rijmenu button{display:block;width:100%;font:inherit;font-size:14px;color:var(--text);text-align:left;background:none;border:none;border-radius:5px;padding:7px 12px;cursor:pointer;}
+.rijmenu button:hover,.rijmenu button:focus{background:var(--zij);}
+.rijmenu .weg{color:var(--danger);border-top:1px solid var(--border);border-radius:0 0 5px 5px;margin-top:5px;padding-top:9px;}
+
+.ingave-knoppen{display:inline-flex;gap:10px;align-items:center;white-space:nowrap;}
+.eigenaar-modus #bonnen-lijst table{text-align:left;}
+.eigenaar-modus #bonnen-bedrijf-keuze{width:auto;}
+
+/* ---- Rapporten ---- */
+.eigenaar-modus .page .report-section h3{font-size:16px;color:var(--text);}
+.eigenaar-modus .report-row.subtotal .indent{padding-left:0;color:inherit;}
+.twee-gelijk{display:grid;grid-template-columns:1fr 1fr;gap:48px;}
+.eigenaar-modus .report-row{font-size:14px;gap:16px;}
+.eigenaar-modus .report-row > :last-child{white-space:nowrap;}
+.eigenaar-modus .report-row.subtotal{font-weight:700;color:var(--text);border-bottom:none;}
+.eigenaar-modus .report-row.subtotal:last-child{border-top:1px solid var(--text);}
+.eigenaar-modus .report-row.total,.eigenaar-modus .btw-totaal{border-top:1px solid var(--text);border-bottom:4px double var(--text);color:var(--text);font-weight:700;font-size:17px;}
+.eigenaar-modus .report-row[onclick]:hover{background:var(--surface2);}
+.eigenaar-modus .btw-rubriek-row:not(.btw-totaal){border-bottom:1px solid var(--border);}
+.eigenaar-modus .btw-rubriek-row :is(.btw-r-label,.btw-r-grondslag,.btw-r-btw){font-size:14px;color:var(--text);}
+.eigenaar-modus .btw-totaal :is(.btw-r-label,.btw-r-btw){font-size:17px;font-weight:700;}
+.btw-kop{font-weight:600;}
+.btw-kop span + span{text-align:right;}
+/* Gewone bedragen zijn geen goed of slecht nieuws: geen groen en rood, geen paars voor privé */
+.eigenaar-modus :is(.amount-pos,.amount-neg),
+.eigenaar-modus .stat-card .value:is(.green,.red),
+.eigenaar-modus [style*="color:#7c3aed"]{color:var(--text) !important;}
+.eigenaar-modus [style*="background:#f5f3ff"],.eigenaar-modus [style*="background:#ede9fe"]{background:var(--surface2) !important;border-color:var(--border) !important;}
+
+@media (max-width:1180px){
+  .dash-twee{grid-template-columns:1fr;gap:30px;}
+  .twee-gelijk{grid-template-columns:1fr;gap:20px;}
+}
+@media (max-width:700px){
+  .doen-rij{grid-template-columns:1fr auto;gap:6px 14px;}
+  .doen-knoppen{grid-column:1/-1;justify-content:flex-start;}
+  .stand:not(.kiezen){grid-template-columns:1fr;}
+  .stand:not(.kiezen) button{padding-left:0;}
+  .stand:not(.kiezen) button + button{border-left:none;border-top:1px solid var(--border);}
+  .staaf:nth-child(-n+6){display:none;}
+}

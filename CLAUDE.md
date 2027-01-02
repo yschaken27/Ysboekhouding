@@ -55,7 +55,7 @@ de mobiele app is; de vaste activa zitten er ook in. De laadvolgorde staat in `i
 | `boekhouding/facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
 | `boekhouding/bank.js` | Banktransacties, CSV-import, reconciliatie |
 | `boekhouding/btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
-| `klant/activa.js` | Vaste activa, afschrijvingsschema's, het menu (`navTo`, `werkMenuBij` = tellers en zichtbaarheid van Uren/Sales), en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
+| `klant/activa.js` | Vaste activa, afschrijvingsschema's, het menu (`navTo`, `werkMenuBij` = tellers en zichtbaarheid van Uren/Sales, `klapMenuGroep` = koppen in- en uitklappen, per computer onthouden), en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
 | `klant/kassier.js` | Desktop kassa, kassaoverzicht, urenoverzicht (eigenaar), `maakUrenFactuur()`, mobiele uren-invoer, sales-module (`maakSalesFactuur()`) |
 | `basis/firebase-config.js` | Firebase init, `window.FB`/`window.FBAuth` (alle Firestore/Storage-aanroepen). De wrapper `fbAanroep` zelf staat in `state.js` |
 
@@ -687,7 +687,7 @@ Elke saldo-mutatie hoort een tegenboeking te hebben:
   debiteuren/crediteuren tegen 8900. Te veel betaald wordt altijd afgeboekt; een tekort alleen
   onder `AFBOEKGRENS_BETALINGSVERSCHIL` (€2) — daarboven is het een deelbetaling die open blijft
   staan. `t.betalingsverschil` bewaart het bedrag, zodat `draaiBoekingTerug` exact spiegelt.
-- **Privé-opname/storting** (`inlineBevestigPrive`): privérekeningen zijn `eigen_vermogen` en dus
+- **Privé-opname/storting** (`inlineBevestigPrive`, weigert een soort die niet bij de richting van de bankregel past): privérekeningen zijn `eigen_vermogen` en dus
   credit-normaal (#17) — een opname VERLAAGT het saldo (`-= abs`), een storting verhoogt het.
   De terugdraai in `draaiBoekingTerug` moet die tekens exact spiegelen én dezelfde rekening
   kiezen (opname → 3000, storting → 3100).
@@ -736,6 +736,9 @@ bestaand document raken, dan wijst hij het zelf aan.
 - Een Promise-dialoog moet ALTIJD resolven. De globale Escape-handler in `state.js` sluit elke
   open modal maar kent je Promise niet; zonder eigen Escape-afhandeling blijft de aanroeper
   eeuwig hangen. Zie de keydown-listener bij `_ufnAnnuleer()`.
+
+**Nummering:** `nextFactuurNummer(type, datum)` begint elk jaar bij 001 en telt alleen nummers van het jaar van de factuurdatum (jan 2027;
+daarvoor werd na UF-2026-008 het eerste nummer UF-2027-009). Al verstuurde nummers nooit wijzigen.
 
 ### 30. Een nieuwe boekingsflow moet de rekenformules van `slaFactuurOp()` kopiëren
 Terugdraaien is alleen een exacte spiegel (#21.4) als het terugdraaien dezelfde som maakt als het
@@ -797,6 +800,9 @@ sleutel (alleen nog als vluchtige DOM-rij-id).
 Okt 2026: P&L, jaaropgave, eigenaar-dashboard en kassier-dashboard rekenden elk hun eigen versie
 van omzet en kosten uit losse documenten. Daardoor liepen ze stil uit elkaar (bankkosten ontbraken
 op de dashboards, terugbetalingen in de P&L, de jaaropgave miste memoriaal). De regel nu:
+- **Dashboard** (jan 2027, facturen.js): `_dashPeriode()` is de ene periodekeuze, ook voor het rapport. "Wacht op jou" (`renderWachtOpJou`,
+  ook vanuit `werkMenuBij`) telt alleen op wat al vastligt. Wat van een factuur open staat = `openBedrag(f,type)`, te laat = `dagenTeLaat(f)`,
+  status in woorden = `factuurStatus(f,type)`, datum tonen = `datumTekst()`: gebruik die ook in nieuwe lijsten.
 - **Omzet / kosten / resultaat komen alleen uit `berekenPLVoorPeriode`**, via `plVoorMaanden(jaar, maanden)`
   en `plPerMaand(jaar)` (btw-rapport.js). Dashboard-tegels, maandgrafieken, het downloadrapport en de
   jaaropgave gebruiken die. Een uitsplitsing per bron (jaaropgave) mag, maar sluit met een restregel
