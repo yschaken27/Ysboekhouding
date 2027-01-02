@@ -1,67 +1,59 @@
 ﻿// ===== VASTE ACTIVA =====
 
-// ===== TOPBAR NAVIGATIE =====
-var _navGroepMap = {
-  verkoop:'facturen', inkoop:'facturen',
-  bank:'financieel', grootboek:'financieel', regels:'financieel',
-  memoriaal:'financieel', vasteactiva:'financieel',
-  mutaties:'rapportages', openposten:'rapportages',
-  balans:'rapportages', pl:'rapportages', btwaangifte:'rapportages',
-};
-
-var _tabGroepen = {
-  dashboard: null,
-  facturen: ['verkoop','inkoop'],
-  financieel: ['bank','grootboek','regels','memoriaal','vasteactiva'],
-  rapportages: ['mutaties','openposten','balans','pl','btwaangifte','jaaropgave','kassaoverzicht'],
-};
-
+// ===== MENU VAN DE BOEKHOUDER =====
 function navTo(pagina){
-  // Sluit alle dropdowns
-  sluitAllDrops();
-  // Activeer pagina
+  // Wat er net met bonnen gedaan is, moet ook in de teller van het menu staan.
+  if(document.querySelector('.page.active')?.id==='page-bonnen' && pagina!=='bonnen') telNieuweBonnen(huidigBedrijf);
+  toggleMenu(false);
   showPage(pagina);
-  // Update tab highlighting
-  updateNavState(pagina);
 }
 
 function updateNavState(pagina){
-  // Reset alle tabs
-  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active','has-active'));
-  // Reset dropdown items
-  document.querySelectorAll('.nav-dropdown-item').forEach(t=>t.classList.remove('active'));
-
-  if(pagina==='dashboard'){
-    document.getElementById('nav-tab-dashboard')?.classList.add('active');
-    return;
-  }
-  const groep = _navGroepMap[pagina];
-  if(groep){
-    document.getElementById('nav-tab-'+groep)?.classList.add('has-active');
-    document.getElementById('nav-item-'+pagina)?.classList.add('active');
-  }
-}
-
-function toggleDrop(naam){
-  const menu = document.getElementById('nav-drop-'+naam);
-  const tab  = document.getElementById('nav-tab-'+naam);
-  if(!menu||!tab) return;
-  const wasOpen = menu.classList.contains('open');
-  sluitAllDrops();
-  if(!wasOpen){
-    menu.classList.add('open');
-    tab.classList.add('open');
-  }
-}
-
-function sluitAllDrops(){
-  ['facturen','financieel','rapportages'].forEach(n=>{
-    document.getElementById('nav-drop-'+n)?.classList.remove('open');
-    document.getElementById('nav-tab-'+n)?.classList.remove('open');
+  document.querySelectorAll('.menu-item').forEach(knop=>{
+    const open = knop.id==='nav-item-'+pagina;
+    knop.classList.toggle('active', open);
+    if(open) knop.setAttribute('aria-current','page'); else knop.removeAttribute('aria-current');
   });
+  werkMenuBij();
 }
 
-// Sluit dropdowns bij klik buiten — wacht op DOM
+// Alleen op een smal scherm zichtbaar; op een laptop staat het menu altijd open.
+function toggleMenu(open){
+  const menu = document.getElementById('menu');
+  const isOpen = menu.classList.toggle('open', open);
+  document.getElementById('menu-knop').setAttribute('aria-expanded', isOpen);
+}
+
+let _nieuweBonnen = { bedrijf:null, aantal:0 };
+
+// Bonnen staan niet in DB, dus de teller vraagt ze apart op: bij het openen van een
+// bedrijf en na een bezoek aan de bonnenpagina.
+function telNieuweBonnen(bedrijf){
+  if(_loginRol!=='eigenaar') return;
+  fbAanroep(fb=>fb.laadUploads(bedrijf)).then(json=>{
+    if(bedrijf!==huidigBedrijf) return; // intussen van bedrijf gewisseld
+    _nieuweBonnen = { bedrijf, aantal: JSON.parse(json||'[]').filter(b=>(b.status||'nieuw')==='nieuw').length };
+    werkMenuBij();
+  }).catch(err=>console.warn('[menu] bonnen tellen mislukt', err));
+}
+
+// Welke onderdelen dit bedrijf gebruikt, en hoeveel er van klanten nog nagekeken moet worden.
+function werkMenuBij(){
+  if(_loginRol!=='eigenaar') return;
+  const ingediend = (DB.uren||[]).filter(u=>u.status==='ingediend');
+  const toon = (id,aan)=>{ document.getElementById('nav-item-'+id).style.display = aan ? '' : 'none'; };
+  const tel = (id,n)=>{
+    const el = document.getElementById('menu-tel-'+id);
+    el.textContent = n || '';
+    el.title = n ? n+' nog na te kijken' : '';
+  };
+  toon('urenoverzicht', isUrenAan());
+  toon('salesoverzicht', isSalesInGebruik());
+  tel('kassaoverzicht', alleKassalijsten().filter(k=>k.status==='ingediend').length);
+  tel('urenoverzicht', ingediend.filter(u=>!isSalesIngave(u)).length);
+  tel('salesoverzicht', ingediend.filter(isSalesIngave).length);
+  tel('bonnen', _nieuweBonnen.bedrijf===huidigBedrijf ? _nieuweBonnen.aantal : 0);
+}
 
 // PWA install prompt opslaan voor later
 let _pwaInstallPrompt = null;
@@ -87,17 +79,6 @@ function installPWA(){
   }
 }
 
-document.addEventListener('DOMContentLoaded', function(){
-  window.addEventListener('click', function(e){
-    if(!e.target.closest('.nav-dropdown')&&!e.target.closest('.nav-tab')){
-      sluitAllDrops();
-    }
-  }, true);
-});
-
-// Legacy wrappers zodat bestaande showPage calls blijven werken
-function toggleNavGroep(n){ toggleDrop(n); }
-function openNavGroep(n){ updateNavState(n); }
 
 
 let _dqFactuur=null; let _dqGb=null;

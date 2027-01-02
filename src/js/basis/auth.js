@@ -658,35 +658,8 @@ function pasNavAanRol(){
     document.body.classList.remove('kassier-mobiel');
     if(eigenaarApp) eigenaarApp.style.display = 'flex';
   }
-  // Kassier ziet alleen dashboard en kassa invullen
-  const kassiertabs = ['facturen','financieel','rapportages'];
-  kassiertabs.forEach(t=>{
-    const el = document.getElementById('nav-tab-'+t);
-    if(el) el.style.display = isKassier ? 'none' : '';
-    const drop = document.getElementById('nav-dropdown-'+t);
-    if(drop) drop.style.display = isKassier ? 'none' : '';
-  });
-  // Kassier tab tonen/verbergen
-  const kassierTab = document.getElementById('nav-tab-kassalijst');
-  if(kassierTab) kassierTab.style.display = isKassier ? 'flex' : 'none';
-  // Wisselpijl verbergen voor kassier — die kan niet van bedrijf wisselen.
-  const wisselBtn = document.getElementById('wissel-btn');
-  if(wisselBtn) wisselBtn.style.display = isKassier ? 'none' : '';
-  // De HELE pil, niet de naam erin: anders houdt de pil hover en cursor:pointer
-  // en lijkt hij klikbaar, terwijl de onclick (index.html) alleen iets doet voor
-  // een eigenaar. Met .is-vast wordt het een rustig label (components.css).
-  const bedrijfKnop = document.getElementById('topbar-bedrijf-knop');
-  if(bedrijfKnop){
-    bedrijfKnop.classList.toggle('is-vast', isKassier);
-    bedrijfKnop.title = isKassier ? '' : 'Wissel van bedrijf';
-  }
-  // Instellingen knop alleen voor eigenaar
-  const instBtn = document.getElementById('inst-btn');
-  if(instBtn) instBtn.style.display = isKassier ? 'none' : '';
-  // Urenoverzicht-navitem alleen tonen als uren-registratie aan staat voor dit bedrijf
-  const urenNav = document.getElementById('nav-item-urenoverzicht');
-  if(urenNav) urenNav.style.display = (!isKassier && isUrenAan()) ? '' : 'none';
-  updateSalesNav();
+  // Zet de stijl van de boekhouder aan (eigenaar.css); de klantkant houdt zijn eigen uiterlijk.
+  document.body.classList.toggle('eigenaar-modus', !isKassier);
 
   // Gebruiker gaat naar kassa invullen, eigenaar naar dashboard
   if(isKassier){
@@ -751,16 +724,14 @@ async function _uitloggenKern(){
   if(st) st.style.display = 'none';
   // Toon login overlay
   document.getElementById('login-overlay').style.display = 'flex';
-  // Verberg uitloggen en instellingen knop
-  const instBtn = document.getElementById('inst-btn');
-  if(instBtn) instBtn.style.display = 'none';
+  document.body.classList.remove('eigenaar-modus');
 }
 
 // ===== KASSIER BEHEER =====
 
 function renderGebruikersBeheer(){
   // Draait na elke gebruikerswijziging: module 'sales' aan/uit → menu-item mee.
-  updateSalesNav();
+  werkMenuBij();
   // Vul bedrijven checkboxes in voor nieuwe kassier
   const bedrijven = getBedrijven();
   const nkBedrijven = document.getElementById('nk-bedrijven');

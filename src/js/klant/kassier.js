@@ -521,6 +521,7 @@ function _urenPeriodeLabel(){
 }
 
 function renderUrenoverzicht(){
+  werkMenuBij();
   const lijst = _urenVanMaand();
 
   // Afgewezen uren komen niet op de factuur en tellen dus ook niet mee in de totalen.
@@ -874,6 +875,9 @@ function vraagUrenFactuurGegevens(voorstel){
     document.getElementById('ufn-nummer').value        = voorstel.nummer || '';
     document.getElementById('ufn-datum').value         = voorstel.datum || '';
     document.getElementById('ufn-vervaldatum').value   = voorstel.vervaldatum || '';
+    // Alleen bij samengevoegde uren: de andere regels krijgen hun naam van het tarief of de notitie.
+    document.getElementById('ufn-naam-rij').style.display = voorstel.naam ? '' : 'none';
+    document.getElementById('ufn-naam').value          = voorstel.naam || '';
     openModal('modal-uren-factuurnr');
     _ufnControleer();
   });
@@ -920,7 +924,8 @@ function _ufnBevestig(){
   if(verval && verval < datum){ toast('De vervaldatum ligt vóór de factuurdatum.','error'); return; }
   closeModal('modal-uren-factuurnr');
   const r = _ufnResolve; _ufnResolve = null;
-  if(r) r({ nummer:nr, datum, vervaldatum: verval || datum });
+  const naam = document.getElementById('ufn-naam').value.trim();
+  if(r) r({ nummer:nr, datum, vervaldatum: verval || datum, naam });
 }
 
 function _ufnAnnuleer(){
@@ -939,16 +944,17 @@ document.addEventListener('keydown', e=>{
 // uren × tarief. Verschilt het (toeslag), dan wordt het 1 × het totaalbedrag en staat
 // het aantal uren in `gewerkt`: een gemiddeld tarief zou door afronding niet meer
 // precies op het totaal uitkomen. `opbouw` noemt de uren per tarief: de prijs per uur
-// moet op de factuur staan (art. 35a Wet OB), ook als alles op één regel staat.
+// moet op de factuur staan (art. 35a Wet OB), en een kolom met het uurtarief is er dan niet.
 function _voegUrenRegelsSamen(regels, eenheid){
   const uren   = Math.round(regels.reduce((a,r)=>a+r.uren,0)*100)/100;
   const tarief = regels[0].tarief;
-  if(regels.every(r=>r.tarief===tarief)) return { uren, tarief, bedrag: uren*tarief };
+  const deel = (n,prijs)=>`${eenheidAantalTekst(n, eenheid)} × ${fmt(prijs)}`;
+  if(regels.every(r=>r.tarief===tarief)) return { uren, tarief, bedrag: uren*tarief, opbouw: deel(uren,tarief) };
   // Uren en tarief hebben elk 2 decimalen, dus 4 decimalen is het exacte bedrag.
   const totaal = Math.round(regels.reduce((a,r)=>a+r.bedrag,0)*10000)/10000;
   const perTarief = new Map();
   regels.forEach(r=>perTarief.set(r.tarief, (perTarief.get(r.tarief)||0)+r.uren));
-  const opbouw = [...perTarief].map(([prijs,n])=>`${eenheidAantalTekst(n, eenheid)} × ${fmt(prijs)}`).join(' + ');
+  const opbouw = [...perTarief].map(([prijs,n])=>deel(n,prijs)).join(' + ');
   return { uren:1, tarief:totaal, bedrag:totaal, gewerkt:uren, opbouw };
 }
 
@@ -1051,10 +1057,12 @@ async function maakUrenFactuur(opdrEnc){
       : `Factuur voor ${esc(opdr)} over ${esc(maandLabel)} — ${fmt(totaalIncl)} incl. BTW.`,
     nummer: bestaande?.nummer || nextFactuurNummer('uren'),
     datum: standaardDatum,
-    vervaldatum: standaardVerval
+    vervaldatum: standaardVerval,
+    naam: samen ? (opdrObj.urenNaam || eInfo.gewerkt) : ''
   });
   if(!keuze) return;
 
+  const urenNaam       = keuze.naam || eInfo.gewerkt; // leeggemaakt: een factuurregel is nooit leeg
   const factuurNr      = keuze.nummer;
   const datumISO       = keuze.datum;
   const betaaldatumISO = keuze.vervaldatum;
@@ -1087,16 +1095,14 @@ async function maakUrenFactuur(opdrEnc){
     // Uit de datums zelf: de vervaldatum is nu vrij te kiezen, dus een vaste
     // "30 dagen" op de factuur zou een onwaarheid kunnen worden.
     termijnLabel: berekenTermijnLabel(datumISO, betaaldatumISO),
-    kolommen: perDienst
-      ? ['Omschrijving','Datum','Aantal',eInfo.tariefLabel,'Bedrag']
-      : ['Omschrijving','Periode','Aantal',eInfo.tariefLabel,'Bedrag'],
+    kolommen: ['Omschrijving', perDienst?'Datum':'Periode', 'Aantal', ...(samen?[]:[eInfo.tariefLabel]), 'Bedrag'],
     rijen: regelLijst.map(r=>[
       perDienst
         ? r.label
-        : samen ? eInfo.gewerkt+(r.opbouw?` (${r.opbouw})`:'') : `${eInfo.gewerkt} — ${r.label}`,
+        : samen ? { tekst:urenNaam, klein:r.opbouw } : `${eInfo.gewerkt} — ${r.label}`,
       perDienst ? _factuurDatumKort(r.datum) : maandLabel,
       eenheidAantalTekst(r.gewerkt ?? r.uren, eInfo.eenheid),
-      r.opbouw ? 'Zie omschrijving' : fmt(r.tarief)+eInfo.per,
+      ...(samen ? [] : [fmt(r.tarief)+eInfo.per]),
       fmt(r.bedrag)
     ]),
     subtotaalExcl,
@@ -1114,7 +1120,7 @@ async function maakUrenFactuur(opdrEnc){
     omschrijving: perDienst
       ? `${r.label}${r.datum?' — '+_factuurDatumKort(r.datum):''}`
       : samen
-        ? `${eInfo.gewerkt} ${maandLabel}${r.opbouw?`, totaal ${eenheidAantalTekst(r.gewerkt, eInfo.eenheid)} (${r.opbouw})`:''}`
+        ? `${urenNaam} (${maandLabel})${r.gewerkt!=null?`: ${r.opbouw}`:''}`
         : `${eInfo.gewerkt} — ${r.label} (${maandLabel})`,
     aantal: r.uren,          // al afgerond op 2 decimalen, en r.bedrag = aantal × tarief
     prijs: parseFloat(r.tarief)||0,
@@ -1308,12 +1314,6 @@ function isSalesInGebruik(){
     (k.modules||[]).includes('sales') && (k.bedrijven||[]).includes(huidigBedrijf));
 }
 
-function updateSalesNav(){
-  const nav = document.getElementById('nav-item-salesoverzicht');
-  const isEigenaar = typeof _loginRol !== 'undefined' && _loginRol === 'eigenaar';
-  if(nav) nav.style.display = (isEigenaar && isSalesInGebruik()) ? '' : 'none';
-}
-
 // ---- Kassier (telefoon) ----
 function renderMobSales(){
   const sel = document.getElementById('mob-sales-opdrachtgever');
@@ -1435,6 +1435,7 @@ function salesVink(id, aan){
 }
 
 function renderSalesoverzicht(){
+  werkMenuBij();
   const maand = _salesFilterMaand();
   const lijst = (DB.uren||[]).filter(u=>isSalesIngave(u) && u.maand===maand);
   const geldig = lijst.filter(u=>u.status!=='afgewezen');
@@ -1815,6 +1816,7 @@ function _werkSalesFactuurBij(id, nieuweVelden){
 
 // ── Kassaoverzicht (eigenaar) ──
 function renderKassaoverzicht(){
+  werkMenuBij();
   const filter = document.getElementById('kassa-filter-status')?.value||'';
   const alle = alleKassalijsten();
   let lijst = [...alle].sort((a,b)=>b.datum.localeCompare(a.datum));

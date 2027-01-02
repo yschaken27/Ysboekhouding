@@ -1,31 +1,5 @@
 /* ===== MOBIEL KASSIER VIEW ===== */
 @media (max-width: 600px) {
-  /* Verberg alleen de bovenste topbar rij, houd de nav tabs zichtbaar */
-  .topbar-row1 { display: none !important; }
-  /* Nav tabs onderaan vastzetten als mobiele bottom bar */
-  .topbar {
-    position: fixed !important;
-    bottom: 0 !important;
-    top: auto !important;
-    left: 0 !important;
-    right: 0 !important;
-    z-index: 200 !important;
-    border-top: 1px solid var(--border) !important;
-    border-bottom: none !important;
-    box-shadow: 0 -2px 8px rgba(30,42,59,0.10) !important;
-  }
-  .topbar-row2 {
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
-    flex-wrap: nowrap !important;
-    padding: 0 8px !important;
-    height: 52px !important;
-  }
-  .topbar-row2::-webkit-scrollbar { display: none; }
-  .nav-tab { font-size: 12px !important; padding: 0 12px !important; white-space: nowrap !important; }
-  /* Zorg dat main content niet achter de bottom bar valt */
-  .main { padding-bottom: calc(52px + env(safe-area-inset-bottom)) !important; }
   .content { padding: 20px 12px; }
   .page { padding: 0; }
 
@@ -79,40 +53,11 @@
 
 
 /* ===== MOBIELE UI OPTIMALISATIE — alleen kassier modus ===== */
-/* Eigenaar op laptop ziet altijd de desktop versie */
-@media (max-width: 768px) {
-  /* Alleen van toepassing als kassier ingelogd is */
-  body:not(.kassier-modus) .nav-row { flex-wrap: wrap; }
-}
-
 .kassier-modus {
 
   /* Algemeen */
   body { font-size: 15px; }
   .content { padding: 12px; }
-
-  /* Topbar — compacter op mobiel */
-  .topbar {
-    padding: 8px 12px;
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-  }
-  .topbar img { height: 28px !important; }
-  /* Op mobiel moet de knop smal blijven; de naam zelf krijgt de ellipsis. */
-  .topbar-bedrijf { font-size: 11px; padding: 3px 7px; }
-  .topbar-bedrijf-naam { max-width: 90px; }
-
-  /* Nav rij — horizontaal scrollbaar op mobiel */
-  .nav-row {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    flex-wrap: nowrap;
-    padding: 0 8px;
-  }
-  .nav-row::-webkit-scrollbar { display: none; }
-  .nav-tab { font-size: 13px; padding: 8px 12px; white-space: nowrap; }
 
   /* Cards — volle breedte */
   .card { padding: 14px; border-radius: 10px; margin-bottom: 12px; }
@@ -231,23 +176,15 @@
     right: 8px;
   }
 
-  /* Hamburger navigatie hint */
-  .nav-row::after {
-    content: '';
-    min-width: 20px;
-    display: block;
-  }
 }
 
 /* Extra klein (iPhone SE etc.) — alleen kassier */
 @media (max-width: 375px) {
   .kassier-modus .stat-grid { grid-template-columns: 1fr !important; }
-  .kassier-modus .topbar-bedrijf { display: none; }
 }
 
 /* iOS standalone modus extra padding — alleen kassier */
 @media (display-mode: standalone) {
-  .kassier-modus .topbar { padding-top: max(8px, env(safe-area-inset-top)); }
   .kassier-modus .content { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 
@@ -255,11 +192,6 @@
 /* ============================================================
    MOBIELE KASSIER INTERFACE — volledig herontwerp
    ============================================================ */
-
-/* Verberg alles desktop voor mobiele kassier */
-body.kassier-mobiel .nav-row,
-body.kassier-mobiel .sidebar,
-body.kassier-mobiel .topbar { display: none !important; }
 
 /* Verberg desktop pagina-content */
 body.kassier-mobiel .content { display: none !important; }

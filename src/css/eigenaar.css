@@ -1,0 +1,151 @@
+/* ===== KANT VAN DE BOEKHOUDER =====
+   Alles hier staat onder body.eigenaar-modus (gezet in pasNavAanRol, auth.js). De klantkant
+   deelt de andere stylesheets, maar merkt niets van dit bestand.
+   Goud = wacht op jou. Rood = te laat, mislukt of verwijderen. Niet voor versiering gebruiken. */
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap');
+
+body.eigenaar-modus{
+  --navy:#1e3a8a;
+  --zij:#e8eef8;
+  --goud:#f59e0b;
+  --goud-licht:#fff3d6;
+
+  --bg:#ffffff;
+  --surface:#ffffff;
+  --surface2:#f4f7fc;
+  --surface3:#e8eef8;
+  --border:#d5deeb;
+  --border-light:#b9c6da;
+  --accent:#1e3a8a;
+  --accent-dim:#e8eef8;
+  --danger:#b42318;
+  --danger-dim:#fdf0ee;
+  --text:#14213d;
+  --text-mid:#4a5a72;
+  --text-dim:#4a5a72; /* lichter grijs was op wit niet te lezen (contrast 2,6) */
+  --sans:'Hanken Grotesk',system-ui,sans-serif;
+  --mono:var(--sans);  /* één lettertype; cijfers staan recht door tabular-nums */
+  --radius:6px;
+  --radius-lg:8px;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---- Indeling ---- */
+.eigenaar-modus .app{flex-direction:row;}
+.eigenaar-modus .main{min-width:0;}
+.eigenaar-modus .page{padding:28px 40px 40px;max-width:1440px;}
+
+/* ---- Menu ---- */
+.menu{
+  width:232px;flex-shrink:0;overflow-y:auto;
+  background:var(--zij);padding:16px 12px;
+  display:flex;flex-direction:column;
+}
+.menu-logo{width:150px;margin:0 8px 12px;display:block;}
+.menu-knop{display:none;}
+.menu-lijst{flex:1;display:flex;flex-direction:column;}
+.menu button{font:inherit;color:inherit;text-align:left;cursor:pointer;border:none;background:none;}
+.menu .menu-bedrijf{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  background:#fff;border:1px solid var(--border);border-radius:6px;
+  padding:8px 12px;margin-bottom:8px;font-weight:600;
+}
+.menu .menu-bedrijf:hover{border-color:var(--navy);}
+#sidebar-bedrijf-naam{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.menu-groep{font-size:13px;font-weight:600;color:var(--text-mid);margin:10px 12px 2px;}
+.menu .menu-item{
+  display:flex;justify-content:space-between;align-items:center;
+  width:100%;padding:3px 12px;border-radius:6px;
+}
+.menu .menu-item:hover{background:#d9e3f3;}
+.menu .menu-item.active{background:var(--navy);color:#fff;font-weight:600;}
+.menu button:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
+.menu-tel{
+  background:var(--goud);color:#3b2600;
+  font-size:13px;font-weight:700;line-height:20px;
+  border-radius:10px;padding:0 8px;
+}
+.menu-tel:empty{display:none;}
+.menu-onder{margin-top:auto;padding-top:14px;font-size:14px;color:var(--text-mid);}
+.menu-sync{display:block;padding:4px 12px;font-size:13px;}
+.menu-sync.fout{color:var(--danger);font-weight:600;}
+/* Het zwevende blokje zegt hetzelfde als de regel onderin het menu. Alleen een fout blijft
+   zweven: op een lage laptop kan die regel buiten beeld staan. */
+.eigenaar-modus #sync-status:not(.fout){display:none !important;}
+
+/* ---- Koppen ---- */
+.eigenaar-modus .page-header{border-bottom:none;padding-bottom:0;margin-bottom:22px;gap:16px;flex-wrap:wrap;}
+.eigenaar-modus .page-header h2{font-size:27px;font-weight:700;letter-spacing:-.01em;line-height:1.2;color:var(--text);}
+.eigenaar-modus .page-header p{font-size:14px;}
+.eigenaar-modus .page-header select,.eigenaar-modus .page-header input[type="month"]{width:auto;}
+.eigenaar-modus .card-title{font-size:16px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin-bottom:12px;}
+.eigenaar-modus .modal-header h3{font-size:19px;font-weight:700;}
+
+/* ---- Cijferblokken ---- */
+.eigenaar-modus .stat-card{padding:12px 14px;}
+.eigenaar-modus .stat-card::before{display:none;}
+.eigenaar-modus .stat-card[onclick]:hover{transform:none;box-shadow:none;border-color:var(--navy);}
+.eigenaar-modus .stat-card .label{font-size:14px;text-transform:none;letter-spacing:0;color:var(--text-mid);}
+.eigenaar-modus .stat-card .value{font-size:18px;font-weight:700;letter-spacing:0;}
+
+/* ---- Tabellen ---- */
+.eigenaar-modus th{
+  font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;
+  background:none;border-bottom:1px solid var(--text);border-radius:0;padding:8px 12px;
+}
+.eigenaar-modus td{font-size:14px;padding:9px 12px;}
+.eigenaar-modus .badge{font-size:13px;letter-spacing:0;font-weight:600;padding:2px 9px;}
+.eigenaar-modus .badge-green{color:#166534;}
+.eigenaar-modus .badge-orange{color:#8a4b00;}
+.eigenaar-modus .badge-red{color:var(--danger);}
+.eigenaar-modus .badge-gray{color:var(--text-mid);}
+
+/* ---- Knoppen en velden ---- */
+.eigenaar-modus .btn{font-size:14px;font-weight:600;border-radius:6px;}
+.eigenaar-modus .btn-sm{font-size:13px;padding:5px 11px;}
+.eigenaar-modus .btn-secondary{border-color:var(--border-light);}
+.eigenaar-modus .btn:focus-visible,
+.eigenaar-modus .tab:focus-visible{outline:2px solid var(--navy);outline-offset:2px;}
+.eigenaar-modus label{font-size:14px;letter-spacing:0;color:var(--text-mid);}
+.eigenaar-modus input,.eigenaar-modus select,.eigenaar-modus textarea{font-size:14px;}
+.eigenaar-modus input[type="checkbox"]{width:auto;flex:none;}
+.eigenaar-modus .tab{font-size:14px;}
+.eigenaar-modus .modal-overlay{background:rgba(20,33,61,.45);backdrop-filter:none;}
+/* De gekozen filterknop krijgt zijn kleur vanuit JavaScript, soms met zwarte letters */
+.eigenaar-modus .btn[style*="background: var(--accent)"],
+.eigenaar-modus .btn[style*="background:var(--accent)"]{color:#fff !important;}
+
+/* Veel schermen zetten een kleine letter rechtstreeks op het element. Tot die schermen zelf
+   aan de beurt zijn (ronde 3 t/m 5) tillen deze regels alles onder 13px op. */
+.eigenaar-modus [style*="font-size:9px"],.eigenaar-modus [style*="font-size: 9px"],
+.eigenaar-modus [style*="font-size:10px"],.eigenaar-modus [style*="font-size: 10px"],
+.eigenaar-modus [style*="font-size:11px"],.eigenaar-modus [style*="font-size: 11px"],
+.eigenaar-modus [style*="font-size:12px"],.eigenaar-modus [style*="font-size: 12px"]{font-size:13px !important;}
+.eigenaar-modus [style*="text-transform:uppercase"]{text-transform:none !important;letter-spacing:0 !important;}
+
+/* ---- Smal scherm: het menu klapt open onder een balk ---- */
+@media (max-width:900px){
+  .eigenaar-modus .app{flex-direction:column;}
+  .menu{width:auto;padding:10px 14px;max-height:100vh;}
+  .menu-kop{display:flex;justify-content:space-between;align-items:center;}
+  .menu-logo{width:120px;margin:0;}
+  .menu .menu-knop{
+    display:block;background:#fff;border:1px solid var(--border-light);border-radius:6px;
+    padding:8px 16px;font-weight:600;
+  }
+  .menu-lijst{display:none;padding-top:10px;}
+  .menu.open .menu-lijst{display:flex;}
+  .menu .menu-item{padding:9px 12px;}
+  .eigenaar-modus .page{padding:20px 16px 32px;}
+  .eigenaar-modus #sync-status:not(.fout){display:flex !important;}
+}
+@media (prefers-reduced-motion:reduce){
+  .eigenaar-modus .page.active,.eigenaar-modus .modal-overlay.open{animation:none;}
+}
+
+/* ---- Kleine hoofdletter-labels uit components.css ---- */
+.eigenaar-modus :is(.invoice-line-header span,.mapper-title,.report-section h3,.form-groep-kop,.rec-label,.rec-bedrag-col span:first-child,.list-telling){
+  font-size:13px;text-transform:none;letter-spacing:0;color:var(--text-mid);
+}
+.eigenaar-modus :is(.rec-meta,.entity-sub,.entity-meta,.entity-leeg,.relatie-sug-info,.mapper-col label,.col-sample,.btw-r-label,.btw-r-grondslag,.btw-r-btw,.regel-btw-btn,.betaalmelding-sub,.archief-terug){font-size:13px;}

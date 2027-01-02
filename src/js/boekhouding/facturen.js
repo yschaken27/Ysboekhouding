@@ -1213,10 +1213,13 @@ function bouwFactuurHtml(o){
   const p = o.p || {};
   const eur = fmt;  // € 3.000,00 — Nederlandse notatie
   // esc() doet (s||'').replace(...) en klapt dus op een number — altijd eerst String().
-  const cel = c => esc(String(c==null?'':c));
+  // Vaste spatie na €: anders breekt een smalle kolom het teken los van het bedrag.
+  const cel = c => esc(String(c==null?'':c)).replace(/€ /g,'€\u00a0');
   const adresBlok = (o.klantRegels||[]).filter(r=>r&&String(r).trim()).map(cel).join('<br>');
   const kop = (o.kolommen||[]).map(k=>`<th>${cel(k)}</th>`).join('');
-  const rijen = (o.rijen||[]).map(r=>`<tr>${(r||[]).map(c=>`<td>${cel(c)}</td>`).join('')}</tr>`).join('');
+  // Een cel mag ook {tekst, klein} zijn: `klein` komt dan als kleine regel eronder.
+  const celInhoud = c => c?.klein ? `${cel(c.tekst)}<div class="klein">${cel(c.klein)}</div>` : cel(c);
+  const rijen = (o.rijen||[]).map(r=>`<tr>${(r||[]).map(c=>`<td>${celInhoud(c)}</td>`).join('')}</tr>`).join('');
   const totaalRijen = o.zonderBtw
     ? `<tr class="scheidslijn eindtotaal"><td>Totaal</td><td>${eur(o.totaalIncl)}</td></tr>`
     : `<tr><td>Subtotaal excl. BTW</td><td>${eur(o.subtotaalExcl)}</td></tr>
@@ -1248,6 +1251,7 @@ function bouwFactuurHtml(o){
   table.regels th:not(:first-child){text-align:right;}
   table.regels td{padding:9px 12px;font-size:12px;border-bottom:1px solid #e2e8f0;}
   table.regels td:not(:first-child){text-align:right;}
+  table.regels .klein{font-size:11px;color:#64748b;margin-top:2px;}
   table.regels tbody tr:nth-child(even){background:#f8fafc;}
   .totaal-sectie{display:flex;justify-content:flex-end;margin-top:16px;}
   .totaal-tabel{border-collapse:collapse;min-width:280px;}

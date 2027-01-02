@@ -84,6 +84,7 @@ src/css/base.css
 src/css/components.css
 src/css/pages.css
 src/css/branding.css
+src/css/eigenaar.css
 index.html
 src/pages/*.html
 firebase/functions/*.js

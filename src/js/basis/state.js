@@ -334,12 +334,16 @@ function _heeftOnbevestigdeSave(){ return !!(_pendingSaveData || _saveInFlight);
 // Generatie van de save-wachtrij. _kickSave legt hem vast bij het versturen; is hij bij
 // de afloop veranderd, dan raakt die afloop _saveInFlight/_pendingSaveData niet meer.
 let _saveEpoch = 0;
+// Laatste save mislukt en nog niet opnieuw geprobeerd: toonSyncStatus laat de fout dan staan,
+// ook als daarna data geladen wordt of een snapshot binnenkomt.
+let _saveMislukt = false;
 // Alleen voor "Toch uitloggen" met offline wijzigingen (uitloggen, auth.js). Een write die
 // al aan Firestore is overgedragen kun je niet annuleren, maar zijn afloop mag de wachtrij
 // van de volgende sessie niet meer vullen (.catch zette hem anders terug) of diens lopende
 // write overschrijven (.then zette _saveInFlight op null) — dat brak de seriële save (#15).
 function _gooiOnbevestigdeSaveWeg(){
   _saveEpoch++;
+  _saveMislukt = false;
   clearTimeout(_saveTimer);
   _pendingSaveData = null;
   _saveInFlight = null;
@@ -425,6 +429,7 @@ async function controleerKassierBoekingen(){
 }
 
 function toonSyncStatus(status){
+  if(_saveMislukt) status = 'fout';
   let el = document.getElementById('sync-status');
   if(!el){
     el = document.createElement('div');
@@ -454,14 +459,15 @@ function toonSyncStatus(status){
     lokaal:     'Lokaal opgeslagen',
   };
   el.style.cssText += stijlen[status]||stijlen.lokaal;
+  el.classList.toggle('fout', status==='fout');
   el.style.opacity = '1';
   el.innerHTML = `<span>${iconen[status]||'◉'}</span><span>${tekst[status]||status}</span>`;
 
-  // Ook topbar sync indicator updaten
+  // Ook de regel onderin het menu
   const topEl = document.getElementById('sync-status-top');
   if(topEl){
     topEl.textContent = tekst[status]||'';
-    topEl.style.color = status==='opgeslagen'?'rgba(255,255,255,.9)':status==='fout'?'#fca5a5':'rgba(255,255,255,.6)';
+    topEl.classList.toggle('fout', status==='fout');
   }
 
   // Verberg na 3 seconden bij succes, bij fout blijft hij staan
@@ -731,10 +737,11 @@ function _kickSave(){
   if(!_pendingSaveData) return Promise.resolve();
   // Zonder internet: laat de wachtende data staan (blijft ook in localStorage) en
   // probeer later opnieuw. Niets wordt weggegooid.
-  if(!checkOnline()){ toonSyncStatus('fout'); return Promise.resolve(); }
+  if(!checkOnline()){ _saveMislukt = true; toonSyncStatus('fout'); return Promise.resolve(); }
   const { bedrijf, data } = _pendingSaveData;
   _pendingSaveData = null;
   const epoch = _saveEpoch; // zie _gooiOnbevestigdeSaveWeg
+  _saveMislukt = false;
   toonSyncStatus('opslaan');
   _saveInFlight = fbAanroep(fb=>fb.slaAllesOp(bedrijf, data))
     .then(()=>{
@@ -757,6 +764,7 @@ function _kickSave(){
       // hier — dat zou bij een aanhoudende fout gaan rondtollen. De volgende save() of
       // flushSave() (bij wisselen) pikt de wachtende data weer op.
       if(!_pendingSaveData) _pendingSaveData = { bedrijf, data };
+      _saveMislukt = true;
       toonSyncStatus('fout');
       toast('Opslaan mislukt — controleer je internetverbinding en probeer opnieuw.','error');
       console.error('Save fout:', err);
@@ -927,9 +935,7 @@ function loadCloud(){
         if(actiefeMobTab === 'kassa') verversMobKassa();
         if(actiefeMobTab === 'facturen' && typeof renderMobFacturen === 'function') renderMobFacturen();
       } else {
-        const urenNav = document.getElementById('nav-item-urenoverzicht');
-        if(urenNav) urenNav.style.display = isUrenAan() ? '' : 'none';
-        updateSalesNav();
+        werkMenuBij();
       }
       const actievePagina = document.querySelector('.page.active')?.id?.replace('page-','');
       if(actievePagina && actievePagina!=='dashboard') showPage(actievePagina);
@@ -942,6 +948,7 @@ function loadCloud(){
 
   _stopCloudListeners();
   if(!window.FB){ toonSyncStatus('fout'); return; }
+  telNieuweBonnen(huidigBedrijf);
   const stopMeldingen = luisterBetaalmeldingen(huidigBedrijf);
   const stopKassa = luisterKassaIngediend(huidigBedrijf);
   const stopAccounts = luisterVerwijderdeAccounts();
@@ -1362,13 +1369,19 @@ function _tekenOpdrachtgeversModal(){
         </label>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-mid);">
           Regels op de factuur
-          <select onchange="_cpOpdrachtgevers[${i}].regelPerDienst=this.value==='dienst';_cpOpdrachtgevers[${i}].allesOpEenRegel=this.value==='samen'"
+          <select onchange="_cpOpdrachtgevers[${i}].regelPerDienst=this.value==='dienst';_cpOpdrachtgevers[${i}].allesOpEenRegel=this.value==='samen';_tekenOpdrachtgeversModal()"
             style="flex:1;font-size:12px;padding:5px 7px;">
             <option value="tarief">Eén regel per tarief (toeslag apart)</option>
             <option value="samen" ${o.allesOpEenRegel?'selected':''}>Alles samen op één regel</option>
             <option value="dienst" ${o.regelPerDienst?'selected':''}>Elke dienst een eigen regel, met notitie</option>
           </select>
         </label>
+        ${o.allesOpEenRegel?`<label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--text-mid);">
+          Omschrijving van die regel
+          <input type="text" maxlength="120" value="${esc(o.urenNaam||'')}" placeholder="${eenheidInfo(o.eenheid).gewerkt}"
+            oninput="_cpOpdrachtgevers[${i}].urenNaam=this.value"
+            style="flex:1;font-size:12px;padding:5px 7px;">
+        </label>`:''}
         <div style="margin-top:6px;">
           <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px;">Tarieven</div>
           ${(o.tarieven||[]).map((t,ti)=>`
@@ -1400,7 +1413,7 @@ function _opmVerwijderTarief(i,ti){
 }
 
 function voegOpdrachtgeverModalToe(){
-  _cpOpdrachtgevers.push({ naam:'', straat:'', postcode:'', stad:'', btwNummer:'', email:'', eenheid:'uur', flexibelTarief:false, regelPerDienst:false, allesOpEenRegel:false, tarieven:[{naam:'', bedrag:null}] });
+  _cpOpdrachtgevers.push({ naam:'', straat:'', postcode:'', stad:'', btwNummer:'', email:'', eenheid:'uur', flexibelTarief:false, regelPerDienst:false, allesOpEenRegel:false, urenNaam:'', tarieven:[{naam:'', bedrag:null}] });
   _tekenOpdrachtgeversModal();
 }
 
@@ -1422,6 +1435,7 @@ function slaOpdrachtgeversModalOp(){
       flexibelTarief: !!o.flexibelTarief,
       regelPerDienst: !!o.regelPerDienst,
       allesOpEenRegel: !!o.allesOpEenRegel && !o.regelPerDienst,
+      urenNaam: (o.urenNaam||'').trim(),
       tarieven: (o.tarieven||[]).map(t=>({naam:(t.naam||'').trim(), bedrag:parseFloat(t.bedrag)||0})).filter(t=>t.bedrag>0||t.naam),
     }))
     .filter(o=>o.naam);

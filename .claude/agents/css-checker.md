@@ -19,6 +19,7 @@ Stap 2: Lees alle CSS bestanden:
 - `src/css/components.css`
 - `src/css/pages.css`
 - `src/css/branding.css`
+- `src/css/eigenaar.css` (alleen onder `body.eigenaar-modus` of `.menu*`)
 
 Neem ook klassen mee die JS genereert in template-literals (`class="..."` in `src/js/**/*.js`),
 bv. de mobiele dashboard-grafiek en het BTW-blok in activa.js.
@@ -103,7 +104,8 @@ Verplichte volgorde:
 1. src/css/base.css       (variabelen en reset — moet eerst)
 2. src/css/components.css (bouwt op base)
 3. src/css/pages.css      (bouwt op components)
-4. src/css/branding.css   (overschrijft kleuren — moet laatst)
+4. src/css/branding.css   (overschrijft kleuren)
+5. src/css/eigenaar.css   (kant van de boekhouder — moet laatst)
 ```
 
 Als de volgorde afwijkt, rapporteer welke file verplaatst moet worden.

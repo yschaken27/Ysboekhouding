@@ -6,12 +6,6 @@
   --ys-gold:   #f59e0b;
 }
 
-/* Topbar verfijning */
-.topbar {
-  background: var(--ys-navy) !important;
-  box-shadow: 0 2px 8px rgba(30,58,138,0.18);
-}
-
 /* Primaire knoppen in YS navy */
 .btn-primary {
   background: var(--ys-navy) !important;
@@ -24,12 +18,6 @@
 
 /* Accent kleur in heel de app */
 .badge-blue, .amount-pos { color: var(--ys-navy) !important; }
-
-/* Nav actief item */
-.nav-tab.active, .nav-dropdown-item.active {
-  color: var(--ys-navy) !important;
-  border-color: var(--ys-navy) !important;
-}
 
 /* Card titels */
 .card-title { color: var(--ys-navy); }

@@ -18,7 +18,7 @@ Gebruik in UI-teksten "gebruiker", niet "medewerker".
 
 De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is gesliced naar losse bestanden.
 `index.html` is nu de shell (~1.270 regels): laadt CSS/JS in en bevat de vaste HTML-structuur
-(topbar, sidebar) plus ALLE modals — die modals zijn het leeuwendeel van de regels.
+(het menu links) plus ALLE modals — die modals zijn het leeuwendeel van de regels.
 **Werk altijd in de `src/`-bestanden, nooit in de backup of de root-`index.html` van de parent-map.**
 
 ## Bestandskaart — wat staat waar
@@ -26,7 +26,7 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 ### Voordeur
 | Bestand | Inhoud |
 |---|---|
-| `index.html` | HTML-shell: laadt CSS + JS in, bevat topbar, sidebar, navigatie en ALLE modals |
+| `index.html` | HTML-shell: laadt CSS + JS in, bevat het menu (`#menu`) en ALLE modals |
 
 ### CSS — `src/css/`
 | Bestand | Inhoud |
@@ -35,6 +35,7 @@ De app was oorspronkelijk één grote `index.html` (~11.500 regels) en is geslic
 | `components.css` | Knoppen, modals, tabellen, badges |
 | `pages.css` | Mobiel kassier-scherm, media queries |
 | `branding.css` | YS navy/blue kleurschema |
+| `eigenaar.css` | Alles voor de kant van de boekhouder: menu links, letters, kleuren. Staat onder `body.eigenaar-modus` (`pasNavAanRol`), zodat de klantkant niets merkt. Goud = wacht op jou, rood = te laat of fout |
 
 ### JavaScript — `src/js/`
 Drie mappen: `basis/` (opstarten, inloggen, opslaan, Firebase), `boekhouding/` (rekenen en rapporten) en
@@ -54,7 +55,7 @@ de mobiele app is; de vaste activa zitten er ook in. De laadvolgorde staat in `i
 | `boekhouding/facturen.js` | Dashboard, verkoop/inkoop CRUD, BTW-helpers, gedeelde factuurtemplate `bouwFactuurHtml` / `bouwVerkoopFactuurDocument` |
 | `boekhouding/bank.js` | Banktransacties, CSV-import, reconciliatie |
 | `boekhouding/btw-rapport.js` | BTW-aangifte (berekening in `berekenBtwPeriode`), grootboek(kaart), balans, P&L, jaaropgave |
-| `klant/activa.js` | Vaste activa, afschrijvingsschema's, `navTo`, en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
+| `klant/activa.js` | Vaste activa, afschrijvingsschema's, het menu (`navTo`, `werkMenuBij` = tellers en zichtbaarheid van Uren/Sales), en de mobiele kassier-app: navigatie, dashboard (jaar/maand/BTW), facturen-tab, bonnen, kassa-invoer |
 | `klant/kassier.js` | Desktop kassa, kassaoverzicht, urenoverzicht (eigenaar), `maakUrenFactuur()`, mobiele uren-invoer, sales-module (`maakSalesFactuur()`) |
 | `basis/firebase-config.js` | Firebase init, `window.FB`/`window.FBAuth` (alle Firestore/Storage-aanroepen). De wrapper `fbAanroep` zelf staat in `state.js` |
 
@@ -241,6 +242,8 @@ verwijderd. Een nieuw veld moet op drie plekken mee: `_tekenOpdrachtgeversModal`
 - `allesOpEenRegel` (jan 2027): alle uren samen op één regel (`_voegUrenRegelsSamen`, kassier.js). Sluit `regelPerDienst` uit;
   beide zitten in één keuzelijst "Regels op de factuur". Verschillende tarieven worden 1 × het totaal (nooit een gemiddeld
   tarief: dat komt door afronding niet op het totaal uit), met de uren en prijs per tarief in de omschrijving (art. 35a Wet OB).
+  `urenNaam` = de omschrijving van die regel, aan te passen per factuur in `modal-uren-factuurnr`. De factuur heeft dan geen kolom
+  Uurtarief; uren × prijs staan klein onder de omschrijving (cel `{tekst, klein}` in `bouwFactuurHtml`). Die regel nooit weglaten.
 
 ### Relaties (klanten + leveranciers, `DB.profiel.relaties`, nov 2026)
 Eén lijst `{naam, adres, kvk, btwnr}` per bedrijf, gedeeld door verkoop- en inkoopfacturen (facturen.js,
@@ -262,8 +265,8 @@ volgen het ook.
 ## Sales-module (okt 2026)
 Een gebruiker met module `sales` (vinkje bij de gebruiker) vult in het Facturen-tabblad van de
 kassier-app per opdrachtgever per maand één bedrag excl. BTW in; eigenaar keurt goed in
-Rapportages → Salesoverzicht (alleen zichtbaar als een gebruiker van dit bedrijf de module heeft of er
-nog sales-ingaves staan, `updateSalesNav()`) en maakt per opdrachtgever per maand een factuur (`maakSalesFactuur`,
+menu Van klanten → Sales (alleen zichtbaar als een gebruiker van dit bedrijf de module heeft of er
+nog sales-ingaves staan, `werkMenuBij()`) en maakt per opdrachtgever per maand een factuur (`maakSalesFactuur`,
 type `'sales'`, reeks `SF-`, regels aantal 1 × bedrag). Logica in kassier.js, sectie "SALES"; de
 tab- en sectiezichtbaarheid in activa.js.
 - **Opslag: sales-ingaves staan in `DB.uren` met `soort:'sales'`** (zelfde transactionele
